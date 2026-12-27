@@ -104,7 +104,7 @@ export function MapStudioApp() {
   const [view, setView] = useState<{ cx: number; cy: number; zoom: number }>({
     cx: 1800,
     cy: 1300,
-    zoom: 0.34,
+    zoom: 0.25,
   });
 
   const dragRef = useRef<{ active: boolean; startX: number; startY: number; cx: number; cy: number; moved: boolean }>({
@@ -135,7 +135,11 @@ export function MapStudioApp() {
   };
 
   const resetView = (def: CityDef = mapDef) => {
-    setView({ cx: def.worldWidth / 2, cy: def.worldHeight / 2, zoom: 0.32 });
+    setView({
+      cx: def.worldWidth / 2,
+      cy: def.worldHeight / 2,
+      zoom: Math.min(0.26, 920 / def.worldWidth),
+    });
   };
 
   const applyPreset = (kind: 'ski' | 'valley' | 'island') => {
@@ -823,12 +827,12 @@ export function MapStudioApp() {
                   <option value="highway-bridge">Highway Bridge</option>
                 </select>
               </div>
-              <div className="studio-field">
+              <div className="studio-field" style={{ gridColumn: '1 / -1' }}>
                 <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Hub Name</span>
                 <input
                   type="text"
                   className="text-input"
-                  style={{ height: 34, fontSize: 12 }}
+                  style={{ height: 34, fontSize: 12, width: '100%' }}
                   value={mapDef.hubName}
                   onChange={(e) => setMapDef((prev) => ({ ...prev, hubName: e.target.value }))}
                 />

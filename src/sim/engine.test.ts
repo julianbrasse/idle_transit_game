@@ -47,7 +47,12 @@ import {
   getAchievementFareMultiplier,
   getLineModeChangeCost,
   getLineScheduleForecast,
+  formatFare,
+  getCityHiddenStats,
+  getLineFareReceipt,
   getLineTicketFare,
+  getLineZoneInfo,
+  roundDisplayFare,
   getLineTrackServiceCost,
   getLineTrafficSpeedMult,
   getLineVehicleCap,
@@ -431,9 +436,9 @@ describe('Idle Transit v12 simulation core', () => {
     // Per-mode fare pricing + elasticity
     const defaultBusPrice = MODE_FARE_PRESETS.bus.defaultPrice;
     const fareAtDefault = getLineTicketFare(city, state.company, b1);
-    expect(setModeFarePrice(state, 'bus', 6).ok).toBe(true);
+    expect(setModeFarePrice(state, 'bus', 6.5).ok).toBe(true);
     expect(getLineTicketFare(city, state.company, b1)).toBeGreaterThan(fareAtDefault);
-    expect(getModeFareElasticity('bus', 6)).toBeLessThan(1.0);
+    expect(getModeFareElasticity('bus', 6.5)).toBeLessThan(1.0);
     expect(getModeFareElasticity('bus', defaultBusPrice - 2)).toBeGreaterThan(1.0);
 
     // Morale breakdown factors
@@ -1386,5 +1391,59 @@ describe('Idle Transit v12 simulation core', () => {
     expect(migrated.company?.masterplanRanks['unit-capacity']).toBe(0);
     expect(migrated.cities['valenbrook-valley'].depots[0].mode).toBe('bus');
     expect(migrated.cities['valenbrook-valley'].lines[0].trackCondition).toBe(100);
+  });
+
+  it('v0.9.0: VBZ zone pricing, $0.25 fare rounding, fare receipts, hidden telemetry & balanced districts', () => {
+    expect(roundDisplayFare(0)).toBe(0);
+    expect(roundDisplayFare(3.62)).toBe(3.5);
+    expect(roundDisplayFare(3.68)).toBe(3.75);
+    expect(roundDisplayFare(12.4)).toBe(12);
+    expect(formatFare(3.75)).toBe('$3.75');
+    expect(formatFare(5)).toBe('$5');
+    expect(formatFare(14.7)).toBe('$15');
+
+    const state = createNewGame({
+      companyName: 'Zurich Zone Transit',
+      emblem: 'compass',
+      liveryColor: TRANSIT_COLORS[0].hex,
+      startingCityId: 'vespera-bay',
+      startingMode: 'bus',
+      startingVariantId: 'solaris-urbino-12',
+    });
+    const city = state.cities['vespera-bay'];
+    const line = city.lines[0];
+
+    const zStarter = getLineZoneInfo(city, line);
+    expect(zStarter.zones).toBeGreaterThanOrEqual(2);
+    expect(zStarter.zoneMult).toBeGreaterThanOrEqual(1.35);
+
+    const gw = city.stations.find((st) => st.isInternationalGateway)!;
+    const prevZoneMult = zStarter.zoneMult;
+    line.stopIds.push(gw.id);
+    const zWithGw = getLineZoneInfo(city, line);
+    expect(zWithGw.hasGateway).toBe(true);
+    expect(zWithGw.zoneMult).toBeGreaterThan(prevZoneMult);
+
+    const receipt = getLineFareReceipt(city, state.company, line);
+    expect(receipt.basePrice).toBe(MODE_FARE_PRESETS.bus.defaultPrice);
+    expect(receipt.zoneMult).toBe(zWithGw.zoneMult);
+    expect(receipt.displayFare).toBe(roundDisplayFare(receipt.rawNetFare));
+    expect(receipt.rawNetFare).toBeCloseTo(getLineTicketFare(city, state.company, line), 4);
+
+    const stats = getCityHiddenStats(city, state.company);
+    expect(stats.baseCatchmentPx).toBe(175);
+    expect(stats.dwellTimeSec).toBeCloseTo(0.65, 2);
+    expect(stats.boardingRatePerSec).toBeGreaterThan(0);
+    expect(stats.trafficReliefPct).toBeGreaterThan(0);
+
+    for (const def of CITY_LIST) {
+      const areas = def.districts.map((d) => {
+        const xs = d.polygon.map((p) => p.x);
+        const ys = d.polygon.map((p) => p.y);
+        return (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys));
+      });
+      const ratio = Math.max(...areas) / Math.min(...areas);
+      expect(ratio, 'District area ratio for ' + def.id).toBeLessThanOrEqual(4.0);
+    }
   });
 });

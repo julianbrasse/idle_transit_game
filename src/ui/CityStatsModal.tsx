@@ -1,20 +1,24 @@
 import { useState } from 'react';
 import {
+  GATEWAY_ZONE_BONUS,
   MODE_FARE_PRESETS,
   MODE_META,
   MODE_ORDER,
+  VBZ_ZONE_MULTIPLIERS,
   createDefaultModeFarePrices,
 } from '../sim/catalog';
 import { getCityDef } from '../sim/cities';
 import {
+  formatFare,
   formatMoney,
   formatRate,
-  getLineTicketFare,
+  getCityHiddenStats,
+  getLineFareReceipt,
   getLineTrafficSpeedMult,
   getModeFareElasticity,
 } from '../sim/engine';
 import type { CityState, CompanyState, TransitMode } from '../sim/types';
-import { IconAnalytics, IconLock, IconMinus, IconPlus, ModeIcon } from './Icons';
+import { IconAnalytics, IconChevronDown, IconChevronUp, IconLock, IconMinus, IconPlus, ModeIcon } from './Icons';
 import { Badge, Button, Card, IconButton, Modal, SegmentedTabs } from './kit';
 
 interface CityStatsModalProps {
@@ -35,6 +39,7 @@ export function CityStatsModal({
   onUnlockDistrict,
 }: CityStatsModalProps) {
   const [tab, setTab] = useState<'morale' | 'finance'>(initialTab);
+  const [expandedReceiptId, setExpandedReceiptId] = useState<string | null>(null);
   const cityDef = getCityDef(city.cityId);
   const t = city.telemetry;
   const fares = city.modeFarePrices ?? createDefaultModeFarePrices();
@@ -43,6 +48,7 @@ export function CityStatsModal({
   const activeModes = MODE_ORDER.filter(
     (m) => city.unlockedModes.includes(m) || (company.unlockedTechModes ?? []).includes(m)
   );
+  const hiddenStats = getCityHiddenStats(city, company);
 
   return (
     <Modal
@@ -94,6 +100,37 @@ export function CityStatsModal({
               </span>
             </div>
           </div>
+
+          <Card>
+            <div className="panel-row">
+              <span className="section-label">Network Telemetry</span>
+              <Badge tone="cyan">Live Mechanics</Badge>
+            </div>
+            <div className="stats-kpi-grid" style={{ marginTop: 2 }}>
+              <div className="stats-kpi">
+                <span className="stats-kpi-label">Boarding</span>
+                <span className="stats-kpi-val">{hiddenStats.boardingRatePerSec}/s</span>
+                <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Fleet Lv {city.fleetLevel ?? 1}</span>
+              </div>
+              <div className="stats-kpi">
+                <span className="stats-kpi-label">Stop Dwell</span>
+                <span className="stats-kpi-val">{hiddenStats.dwellTimeSec}s</span>
+                <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Normal platform</span>
+              </div>
+              <div className="stats-kpi">
+                <span className="stats-kpi-label">Traffic Relief</span>
+                <span className="stats-kpi-val" style={{ color: 'var(--signal-emerald)' }}>
+                  -{hiddenStats.trafficReliefPct}%
+                </span>
+                <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Stops + Lanes</span>
+              </div>
+              <div className="stats-kpi">
+                <span className="stats-kpi-label">Catchment</span>
+                <span className="stats-kpi-val">~{hiddenStats.baseCatchmentPx}m</span>
+                <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Walk radius</span>
+              </div>
+            </div>
+          </Card>
 
           <Card>
             <div className="panel-row">
@@ -223,18 +260,57 @@ export function CityStatsModal({
 
           <Card>
             <div className="panel-row">
-              <span className="section-label">Ticket Pricing by Mode</span>
-              <Badge tone="cyan">{t.globalFareMult.toFixed(2)}x Mult</Badge>
+              <span className="section-label">VBZ Zone Tariff</span>
+              <Badge tone="gold">+{Math.round(GATEWAY_ZONE_BONUS * 100)}% Gateway Hub</Badge>
             </div>
             <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
-              Lower fares raise demand &amp; Happiness; higher fares boost ticket yield but trim ridership.
+              Lines crossing more city districts automatically charge a higher zone pass — inspired by Zurich&apos;s VBZ fare zones.
+            </div>
+            <div className="vbz-zone-grid">
+              {[
+                { label: '1 Zone', mult: VBZ_ZONE_MULTIPLIERS[1] },
+                { label: '2 Zones', mult: VBZ_ZONE_MULTIPLIERS[2] },
+                { label: '3 Zones', mult: VBZ_ZONE_MULTIPLIERS[3] },
+                { label: '4+ Zones', mult: VBZ_ZONE_MULTIPLIERS[4] },
+              ].map((z) => (
+                <div key={z.label} className="vbz-zone-pill">
+                  <span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 700 }}>{z.label}</span>
+                  <span className="mono" style={{ fontSize: 13, fontWeight: 900, color: 'var(--signal-cyan)' }}>
+                    {z.mult.toFixed(2)}×
+                  </span>
+                </div>
+              ))}
+            </div>
+          </Card>
+
+          <Card>
+            <div className="panel-row">
+              <span className="section-label">Ticket Pricing by Mode</span>
+              <Badge tone="cyan">{t.globalFareMult.toFixed(2)}× Mult</Badge>
+            </div>
+            <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+              Fares use clean $0.25 steps below $10. Lower fares raise demand &amp; Happiness; higher fares boost ticket yield.
             </div>
             <div className="factor-list">
               {activeModes.map((m) => {
                 const preset = MODE_FARE_PRESETS[m];
                 const cur = fares[m] ?? preset.defaultPrice;
-                const idx = Math.max(0, preset.prices.indexOf(cur));
+                let idx = preset.prices.indexOf(cur);
+                if (idx < 0) {
+                  let bestDiff = Infinity;
+                  idx = 0;
+                  preset.prices.forEach((p, i) => {
+                    const diff = Math.abs(p - cur);
+                    if (diff < bestDiff) {
+                      bestDiff = diff;
+                      idx = i;
+                    }
+                  });
+                }
                 const demandMult = getModeFareElasticity(m, cur);
+                const ratio = cur / Math.max(1, preset.defaultPrice);
+                const happyHint =
+                  ratio <= 0.05 ? '+10 Happiness' : ratio < 0.9 ? '+5 Happiness' : ratio > 1.3 ? '-12 Happiness' : ratio > 1.05 ? '-6 Happiness' : 'Neutral';
                 return (
                   <div key={m} className="fare-row">
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
@@ -242,7 +318,10 @@ export function CityStatsModal({
                       <div>
                         <div style={{ fontWeight: 800, fontSize: 13 }}>{MODE_META[m].label}</div>
                         <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                          Demand {Math.round(demandMult * 100)}% · Net ${(cur * t.globalFareMult).toFixed(1)}/rider
+                          Demand {Math.round(demandMult * 100)}% · Net {formatFare(cur * t.globalFareMult)} (1Z) ·{' '}
+                          <span style={{ color: ratio < 0.9 ? 'var(--signal-emerald)' : ratio > 1.05 ? 'var(--signal-coral)' : 'var(--text-muted)' }}>
+                            {happyHint}
+                          </span>
                         </div>
                       </div>
                     </div>
@@ -257,7 +336,7 @@ export function CityStatsModal({
                         <IconMinus size={13} />
                       </IconButton>
                       <span className="fare-price" id={`fare-val-${m}`}>
-                        ${cur}
+                        {formatFare(cur)}
                       </span>
                       <IconButton
                         id={`fare-inc-${m}`}
@@ -276,25 +355,79 @@ export function CityStatsModal({
           </Card>
 
           <Card>
-            <span className="section-label">Per-Line Performance</span>
+            <div className="panel-row">
+              <span className="section-label">Per-Line Fare Receipts</span>
+              <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Tap a line to inspect</span>
+            </div>
             <div className="factor-list">
               {city.lines.map((ln) => {
-                const ticket = getLineTicketFare(city, company, ln);
+                const receipt = getLineFareReceipt(city, company, ln);
                 const earned = city.analytics?.lineEarnings?.[ln.id] ?? 0;
-                const trafMult = getLineTrafficSpeedMult(city, ln);
+                const trafMult = getLineTrafficSpeedMult(city, ln, company);
+                const isOpen = expandedReceiptId === ln.id;
                 return (
-                  <div key={ln.id} className="factor-row">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span className="line-toggle-dot" style={{ background: ln.color }} />
-                      <strong className="mono">{ln.code}</strong>
-                      <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                        ${ticket.toFixed(1)}/rider · {Math.round(ln.loadFactor * 100)}% load
-                        {trafMult < 0.99 ? ` · -${Math.round((1 - trafMult) * 100)}% traffic` : ''}
-                      </span>
-                    </div>
-                    <span className="mono" style={{ fontWeight: 900, color: 'var(--signal-emerald)' }}>
-                      {formatMoney(earned)}
-                    </span>
+                  <div key={ln.id} className="fare-receipt-wrap">
+                    <button
+                      type="button"
+                      id={`fare-receipt-toggle-${ln.code}`}
+                      className="factor-row fare-receipt-head"
+                      onClick={() => setExpandedReceiptId(isOpen ? null : ln.id)}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flexWrap: 'wrap' }}>
+                        <span className="line-toggle-dot" style={{ background: ln.color }} />
+                        <strong className="mono">{ln.code}</strong>
+                        <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                          {formatFare(receipt.displayFare)} · {receipt.zoneLabel} · {Math.round(ln.loadFactor * 100)}% load
+                          {trafMult < 0.99 ? ` · -${Math.round((1 - trafMult) * 100)}% traffic` : ''}
+                        </span>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                        <span className="mono" style={{ fontWeight: 900, color: 'var(--signal-emerald)' }}>
+                          {formatMoney(earned)}
+                        </span>
+                        {isOpen ? <IconChevronUp size={13} /> : <IconChevronDown size={13} />}
+                      </div>
+                    </button>
+                    {isOpen && (
+                      <div className="fare-receipt-body" id={`fare-receipt-body-${ln.code}`}>
+                        <div className="receipt-line">
+                          <span>Base ticket ({MODE_META[ln.mode].label})</span>
+                          <span className="mono">{formatFare(receipt.basePrice)}</span>
+                        </div>
+                        <div className="receipt-line">
+                          <span>Zone pass ({receipt.zoneLabel})</span>
+                          <span className="mono">{receipt.zoneMult.toFixed(2)}×</span>
+                        </div>
+                        <div className="receipt-line">
+                          <span>City &amp; global multipliers</span>
+                          <span className="mono">{receipt.globalMult.toFixed(2)}×</span>
+                        </div>
+                        {receipt.lineMgrMult > 1.001 && (
+                          <div className="receipt-line">
+                            <span>Assigned line manager</span>
+                            <span className="mono">{receipt.lineMgrMult.toFixed(2)}×</span>
+                          </div>
+                        )}
+                        {receipt.rapidMult > 1.001 && (
+                          <div className="receipt-line">
+                            <span>Express Routing R&amp;D</span>
+                            <span className="mono">{receipt.rapidMult.toFixed(2)}×</span>
+                          </div>
+                        )}
+                        {receipt.nightMult > 1.001 && (
+                          <div className="receipt-line">
+                            <span>Night surcharge</span>
+                            <span className="mono">{receipt.nightMult.toFixed(2)}×</span>
+                          </div>
+                        )}
+                        <div className="receipt-line receipt-total">
+                          <span>Net fare / rider</span>
+                          <span className="mono" style={{ color: 'var(--signal-emerald)' }}>
+                            {formatFare(receipt.displayFare)}
+                          </span>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 );
               })}

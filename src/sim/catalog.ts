@@ -219,6 +219,9 @@ export const MODE_UNLOCK_COST: Record<TransitMode, number> = {
   elevated: 10000,
 };
 
+export const VBZ_ZONE_MULTIPLIERS = [1, 1.0, 1.35, 1.75, 2.15] as const;
+export const GATEWAY_ZONE_BONUS = 0.35;
+
 export const MODE_FARE_PRESETS: Record<
   TransitMode,
   {
@@ -226,12 +229,12 @@ export const MODE_FARE_PRESETS: Record<
     defaultPrice: number;
   }
 > = {
-  bus: { prices: [0, 2, 3, 4, 5, 6], defaultPrice: 4 },
-  tram: { prices: [0, 4, 5, 6, 8, 10], defaultPrice: 6 },
-  ferry: { prices: [0, 5, 6, 8, 10, 12], defaultPrice: 8 },
-  cable: { prices: [0, 5, 6, 8, 10, 12], defaultPrice: 8 },
-  metro: { prices: [0, 6, 8, 10, 12, 15], defaultPrice: 10 },
-  elevated: { prices: [0, 10, 12, 15, 18, 22], defaultPrice: 15 },
+  bus: { prices: [0, 1.5, 2.25, 3, 3.75, 4.5, 5.5, 6.5], defaultPrice: 3.75 },
+  tram: { prices: [0, 2, 2.75, 3.5, 4.25, 5, 6, 7], defaultPrice: 5 },
+  ferry: { prices: [0, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 9], defaultPrice: 6.5 },
+  cable: { prices: [0, 3, 4, 5, 6, 7, 8.5, 10], defaultPrice: 7 },
+  metro: { prices: [0, 3.5, 4.5, 5.5, 6.5, 7.5, 9, 11], defaultPrice: 7.5 },
+  elevated: { prices: [0, 4.5, 6, 7.5, 9, 10.5, 12, 14], defaultPrice: 10.5 },
 };
 
 export function createDefaultModeFarePrices(): Record<TransitMode, number> {

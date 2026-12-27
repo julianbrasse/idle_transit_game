@@ -11,6 +11,7 @@ import { getCityDef } from '../sim/cities';
 import {
   formatMoney,
   formatRate,
+  getCityHiddenStats,
   getCityTransferLimit,
   getLineVehicleCap,
   getLinesServingStation,
@@ -112,6 +113,9 @@ export function StationInspector({
     if (clean) onRenameStation(station.id, clean);
     setEditingName(false);
   };
+
+  const hiddenStats = getCityHiddenStats(city, company);
+  const catchmentM = Math.round(station.catchmentRadius || hiddenStats.baseCatchmentPx);
 
   return (
     <div className="inspector-card" id="station-inspector" role="dialog" aria-label={station.name}>
@@ -225,6 +229,12 @@ export function StationInspector({
             Demand: <strong>{station.effectiveDemandPerMin}/m</strong>
           </span>
         )}
+        <span>
+          Catchment: <strong>~{catchmentM}m</strong>
+        </span>
+        <span>
+          Boarding: <strong>{hiddenStats.boardingRatePerSec}/s</strong>
+        </span>
         {icMult > 1.0 && (
           <Badge tone="emerald">
             Transfer +{Math.round((icMult - 1) * 100)}%

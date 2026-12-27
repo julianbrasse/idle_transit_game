@@ -109,14 +109,14 @@ export function LinesModal({
   return (
     <Modal
       id="lines-modal"
-      title="Lines & Fleet"
+      title="Lines"
       icon={<IconLines size={18} />}
       onClose={onClose}
       closeLabel="Close Lines"
       headerRight={
         <>
           <Badge tone={city.vehicles.length > totalDepotBays ? 'coral' : 'cyan'}>
-            {depotCount} Depots · {city.vehicles.length}/{totalDepotBays} bays
+            {depotCount}D · {city.vehicles.length}/{totalDepotBays}
           </Badge>
           {onOpenFares && (
             <Button variant="surface" size="sm" onClick={onOpenFares}>

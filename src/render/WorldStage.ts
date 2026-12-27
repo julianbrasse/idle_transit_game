@@ -614,6 +614,7 @@ export class WorldStage {
   private ambientLayer: Graphics;
   private boundsLayer: Graphics;
   private boundsMask: Graphics;
+  private buildingsLayer: Graphics | null = null;
   private heatmapLayer: Graphics;
   private linesLayer: Graphics;
   private placementLayer: Graphics;
@@ -788,12 +789,22 @@ export class WorldStage {
     this.selectedDepotId = depotId;
   }
 
-  public panTo(worldPos: Vec2, zoom?: number): void {
-    const clamped = this.clampCamera(worldPos.x, worldPos.y);
-    this.targetCamX = clamped.x;
-    this.targetCamY = clamped.y;
+  public panTo(worldPos: Vec2, zoom?: number, instant = false): void {
+    const prevZoom = this.zoom;
     if (typeof zoom === 'number') {
       this.targetZoom = Math.max(0.22, Math.min(1.9, zoom));
+    }
+    const effectiveZoom = typeof zoom === 'number' ? this.targetZoom : this.zoom;
+    this.zoom = effectiveZoom;
+    const clamped = this.clampCamera(worldPos.x, worldPos.y);
+    this.zoom = instant ? effectiveZoom : prevZoom;
+    this.targetCamX = clamped.x;
+    this.targetCamY = clamped.y;
+    if (instant) {
+      this.camX = this.targetCamX;
+      this.camY = this.targetCamY;
+      this.zoom = this.targetZoom;
+      this.applyCameraTransform();
     }
   }
 
@@ -865,7 +876,7 @@ export class WorldStage {
       text: label,
       resolution: 3,
       style: new TextStyle({
-        fontFamily: "ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace",
+        fontFamily: "'Martian Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace",
         fontSize: 22,
         fontWeight: '800',
         fill: colorHex,
@@ -938,6 +949,9 @@ export class WorldStage {
       this.viewWidth * 0.5 - this.camX * this.zoom,
       this.viewHeight * 0.5 - this.camY * this.zoom
     );
+    if (this.buildingsLayer) {
+      this.buildingsLayer.visible = this.zoom >= 0.25;
+    }
   }
 
   private screenToWorld(sx: number, sy: number): Vec2 {
@@ -1221,6 +1235,7 @@ export class WorldStage {
     }
 
     this.cartoLayer.removeChildren().forEach((c) => c.destroy({ children: true }));
+    this.buildingsLayer = null;
     this.districtLabels = [];
     for (const b of this.districtLockBadges.values()) b.destroy();
     this.districtLockBadges.clear();
@@ -1301,7 +1316,7 @@ export class WorldStage {
         g.beginPath();
         g.poly(poly.flatMap((p) => [p.x, p.y]), true);
         g.fill(pal.land);
-        g.stroke({ width: 3.6, color: pal.shoreStroke, alpha: 0.92 });
+        g.stroke({ width: 3.6, color: pal.shoreStroke, alpha: this.theme === 'dark' && cityId === 'aurelia-crossing' ? 0.42 : 0.92 });
       }
     }
 
@@ -1354,13 +1369,13 @@ export class WorldStage {
       for (const lake of lakesToDraw) {
         g.beginPath();
         g.poly(lake.flatMap((p) => [p.x, p.y]), true);
-        g.stroke({ width: 6.8, color: pal.shoreStroke, alpha: 0.92, join: 'round' });
+        g.stroke({ width: 6.8, color: pal.shoreStroke, alpha: this.theme === 'dark' && cityId === 'aurelia-crossing' ? 0.42 : 0.92, join: 'round' });
       }
       for (const rv of extendedRivers) {
         g.beginPath();
         g.moveTo(rv.pts[0].x, rv.pts[0].y);
         for (let i = 1; i < rv.pts.length; i++) g.lineTo(rv.pts[i].x, rv.pts[i].y);
-        g.stroke({ width: rv.width + 6.4, color: pal.shoreStroke, alpha: 0.92, cap: 'round', join: 'round' });
+        g.stroke({ width: rv.width + 6.4, color: pal.shoreStroke, alpha: this.theme === 'dark' && cityId === 'aurelia-crossing' ? 0.42 : 0.92, cap: 'round', join: 'round' });
       }
 
       // Pass 3: Seamless deep water fills (rivers + lakes share exact pal.ocean fill)
@@ -1493,7 +1508,12 @@ export class WorldStage {
     }
 
     // 9. Lit architectural city blocks (taller stepped skyscrapers in core, sparse suburbs outside)
-    const builtBuildings = this.drawCityBlocks(g, def, rand, pal);
+    this.cartoLayer.addChild(g);
+    const bldgG = new Graphics();
+    const builtBuildings = this.drawCityBlocks(bldgG, def, rand, pal);
+    this.buildingsLayer = bldgG;
+    this.cartoLayer.addChild(bldgG);
+    g = new Graphics();
 
     // 9b. Custom International Gateway footprint (Airport / Cruise Port / Euro-Rail)
     this.drawGatewayFootprint(g, def, pal);
@@ -1734,7 +1754,7 @@ export class WorldStage {
         text: d.name.toUpperCase(),
         resolution: 3,
         style: new TextStyle({
-          fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif",
+          fontFamily: "'Archivo Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
           fontSize: 24,
           fontWeight: '800',
           letterSpacing: 3.0,
@@ -2005,7 +2025,7 @@ export class WorldStage {
     for (const l of city.lines) this.frameLineById.set(l.id, l);
 
     // Hide district labels cleanly when any station overlaps their label span (zero text collisions!)
-    const baseLabelAlpha = this.networkDraft || this.depotPlaceMode ? 0.88 : Math.max(0.42, Math.min(0.76, this.zoom * 1.45));
+    const baseLabelAlpha = this.networkDraft || this.depotPlaceMode ? 0.92 : Math.max(0.62, Math.min(0.84, this.zoom * 1.65));
     for (const lbl of this.districtLabels) {
       const halfW = Math.max(85, (lbl.text.width || 180) * 0.5 + 48);
       const blocked = city.stations.some(
@@ -2060,12 +2080,86 @@ export class WorldStage {
     this.renderTimeTint(city);
   }
 
+  private collectMergedBorderSegments(
+    rawEdges: Array<{ a: Vec2; b: Vec2; priority: 1 | 2 }>,
+  ): Array<{ a: Vec2; b: Vec2; priority: 1 | 2 }> {
+    const hBuckets = new Map<number, Array<{ s: number; e: number; priority: 1 | 2 }>>();
+    const vBuckets = new Map<number, Array<{ s: number; e: number; priority: 1 | 2 }>>();
+    const diag: Array<{ a: Vec2; b: Vec2; priority: 1 | 2 }> = [];
+
+    for (const edge of rawEdges) {
+      if (Math.abs(edge.a.y - edge.b.y) < 1) {
+        const y = Math.round(edge.a.y);
+        const s = Math.min(edge.a.x, edge.b.x);
+        const e = Math.max(edge.a.x, edge.b.x);
+        if (e - s < 2) continue;
+        const arr = hBuckets.get(y) ?? [];
+        arr.push({ s, e, priority: edge.priority });
+        hBuckets.set(y, arr);
+      } else if (Math.abs(edge.a.x - edge.b.x) < 1) {
+        const x = Math.round(edge.a.x);
+        const s = Math.min(edge.a.y, edge.b.y);
+        const e = Math.max(edge.a.y, edge.b.y);
+        if (e - s < 2) continue;
+        const arr = vBuckets.get(x) ?? [];
+        arr.push({ s, e, priority: edge.priority });
+        vBuckets.set(x, arr);
+      } else {
+        diag.push(edge);
+      }
+    }
+
+    const out: Array<{ a: Vec2; b: Vec2; priority: 1 | 2 }> = [...diag];
+    const resolveAxis = (
+      coord: number,
+      spans: Array<{ s: number; e: number; priority: 1 | 2 }>,
+      horiz: boolean,
+    ) => {
+      const cuts = Array.from(new Set(spans.flatMap((sp) => [sp.s, sp.e]))).sort((m, n) => m - n);
+      let runStart = 0;
+      let runEnd = 0;
+      let runPrio: 0 | 1 | 2 = 0;
+      const flush = () => {
+        if (runPrio === 0 || runEnd - runStart < 2) return;
+        out.push(
+          horiz
+            ? { a: { x: runStart, y: coord }, b: { x: runEnd, y: coord }, priority: runPrio }
+            : { a: { x: coord, y: runStart }, b: { x: coord, y: runEnd }, priority: runPrio },
+        );
+      };
+      for (let i = 0; i < cuts.length - 1; i++) {
+        const p0 = cuts[i];
+        const p1 = cuts[i + 1];
+        if (p1 - p0 < 2) continue;
+        const mid = (p0 + p1) * 0.5;
+        let best: 0 | 1 | 2 = 0;
+        for (const sp of spans) {
+          if (sp.s <= mid && sp.e >= mid && sp.priority > best) best = sp.priority;
+        }
+        if (best === runPrio && best !== 0 && Math.abs(p0 - runEnd) < 1) {
+          runEnd = p1;
+        } else {
+          flush();
+          runStart = p0;
+          runEnd = p1;
+          runPrio = best;
+        }
+      }
+      flush();
+    };
+
+    for (const [y, spans] of hBuckets.entries()) resolveAxis(y, spans, true);
+    for (const [x, spans] of vBuckets.entries()) resolveAxis(x, spans, false);
+    return out;
+  }
+
   private renderPlayBoundsFrame(city: CityState): void {
     const g = this.boundsLayer;
     g.clear();
     const def = getCityDef(city.cityId);
     const unlockedSet = new Set(city.unlockedDistrictIds ?? []);
     const activeBadgeIds = new Set<string>();
+    const rawLockedEdges: Array<{ a: Vec2; b: Vec2; priority: 1 | 2 }> = [];
 
     for (const d of def.districts) {
       if (unlockedSet.has(d.id)) {
@@ -2078,7 +2172,7 @@ export class WorldStage {
       }
       activeBadgeIds.add(d.id);
 
-      // Subtle shaded veil + crisp dashed perimeter border marking locked expansion territory
+      // Subtle shaded veil marking locked expansion territory; edges merged & deduplicated below
       const poly = d.polygon;
       if (poly.length >= 3) {
         const unlockable = isDistrictUnlockable(def, city, d.id).ok;
@@ -2090,26 +2184,14 @@ export class WorldStage {
           color: this.theme === 'dark' ? 0x050a12 : 0x334155,
           alpha: this.theme === 'dark' ? 0.28 : 0.11,
         });
-        g.beginPath();
+        const priority: 1 | 2 = unlockable ? 2 : 1;
         for (let i = 0; i < poly.length; i++) {
-          const a = poly[i];
-          const b = poly[(i + 1) % poly.length];
-          const segLen = Math.hypot(b.x - a.x, b.y - a.y);
-          const dashLen = 28;
-          const gapLen = 18;
-          const step = dashLen + gapLen;
-          for (let s = 0; s < segLen; s += step) {
-            const t0 = s / Math.max(1, segLen);
-            const t1 = Math.min(1, (s + dashLen) / Math.max(1, segLen));
-            g.moveTo(a.x + (b.x - a.x) * t0, a.y + (b.y - a.y) * t0);
-            g.lineTo(a.x + (b.x - a.x) * t1, a.y + (b.y - a.y) * t1);
-          }
+          rawLockedEdges.push({
+            a: poly[i],
+            b: poly[(i + 1) % poly.length],
+            priority,
+          });
         }
-        g.stroke({
-          width: unlockable ? 3.5 : 2.5,
-          color: unlockable ? 0xfbbf24 : 0x64748b,
-          alpha: unlockable ? 0.85 : 0.55,
-        });
       }
 
       const costStr = d.unlockCost >= 1000 ? `$${(d.unlockCost / 1000).toFixed(d.unlockCost % 1000 === 0 ? 0 : 1)}K` : `$${d.unlockCost}`;
@@ -2129,7 +2211,7 @@ export class WorldStage {
           text: `UNLOCK ${costStr}${banTag}`,
           resolution: 3,
           style: new TextStyle({
-            fontFamily: "ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace",
+            fontFamily: "'Martian Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace",
             fontSize: 22,
             fontWeight: '800',
             fill: '#FBBF24',
@@ -2148,6 +2230,31 @@ export class WorldStage {
       badge.alpha = this.networkDraft ? 0.25 : canAfford ? 0.94 : 0.7;
     }
 
+    // Draw deduplicated dashed borders: distant steel first, unlockable gold on top
+    const mergedEdges = this.collectMergedBorderSegments(rawLockedEdges);
+    for (const prio of [1, 2] as const) {
+      const group = mergedEdges.filter((e) => e.priority === prio);
+      if (group.length === 0) continue;
+      g.beginPath();
+      const dashLen = 24;
+      const gapLen = 16;
+      const step = dashLen + gapLen;
+      for (const { a, b } of group) {
+        const segLen = Math.hypot(b.x - a.x, b.y - a.y);
+        for (let s = 0; s < segLen; s += step) {
+          const t0 = s / Math.max(1, segLen);
+          const t1 = Math.min(1, (s + dashLen) / Math.max(1, segLen));
+          g.moveTo(a.x + (b.x - a.x) * t0, a.y + (b.y - a.y) * t0);
+          g.lineTo(a.x + (b.x - a.x) * t1, a.y + (b.y - a.y) * t1);
+        }
+      }
+      g.stroke({
+        width: prio === 2 ? 2.5 : 1.8,
+        color: prio === 2 ? 0xfbbf24 : 0x64748b,
+        alpha: prio === 2 ? 0.88 : 0.55,
+      });
+    }
+
     for (const [id, badge] of this.districtLockBadges.entries()) {
       if (!activeBadgeIds.has(id)) {
         badge.destroy();
@@ -2163,7 +2270,7 @@ export class WorldStage {
 
     const def = getCityDef(city.cityId);
     const pulse = 1 + Math.sin(this.animTime * 2.8) * 0.05;
-    const vivid = this.heatmapEnabled ? 1.0 : 0.72;
+    const vivid = this.heatmapEnabled ? 1.0 : this.depotPlaceMode ? 0.22 : 0.72;
 
     // 1. District base demand halos (stronger when uncovered!)
     for (const d of def.districts) {
@@ -2828,7 +2935,7 @@ export class WorldStage {
         text: '0',
         resolution: 3,
         style: new TextStyle({
-          fontFamily: "ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace",
+          fontFamily: "'Martian Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace",
           fontSize: st.isHub || isGw ? 24 : 21,
           fontWeight: '800',
           fill: pal.stationCountFill,
@@ -2840,7 +2947,7 @@ export class WorldStage {
         text: st.name,
         resolution: 3,
         style: new TextStyle({
-          fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif",
+          fontFamily: "'Archivo Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
           fontSize: 19,
           fontWeight: st.isHub || isGw ? '800' : '700',
           fill: st.isHub ? pal.stationLabelHub : isGw ? '#FBBF24' : pal.stationLabel,
@@ -2872,7 +2979,7 @@ export class WorldStage {
           text: gwLvl === 0 ? 'INTL LOCKED' : `INTL L${gwLvl}`,
           resolution: 3,
           style: new TextStyle({
-            fontFamily: "ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace",
+            fontFamily: "'Martian Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace",
             fontSize: 14,
             fontWeight: '900',
             fill: gwLvl === 0 ? '#FBBF24' : '#34D399',
@@ -2903,7 +3010,7 @@ export class WorldStage {
             text: 'NO LINE',
             resolution: 3,
             style: new TextStyle({
-              fontFamily: "ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace",
+              fontFamily: "'Martian Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace",
               fontSize: 13,
               fontWeight: '900',
               fill: '#F59E0B',

@@ -2,7 +2,7 @@
 
 Idle Transit includes **5 built-in infinite-edge persistent cities** (4 coastal islands + 1 landlocked river valley) plus full support for **custom player-built maps** created in the standalone [Map Studio](https://julianbrasse.github.io/idle_transit_game/map-builder.html).
 
-Every built-in city features **7 non-overlapping districts** (2 starter unlocked + 5 unlocked via **adjacency charters** priced `$600`–`$9,500`), **6 landmarks** placed `>= 85px` clear of roads, infinite-edge aprons & road/river extensions, and an undeletable **International Gateway** with **animated vehicles continuing past the screen edge**.
+Every built-in city features **7 balanced, non-overlapping districts** (2 starter unlocked + 5 unlocked via **adjacency charters** priced `$600`–`$9,500`) with **deduplicated dashed perimeter borders** (shared borders draw once, amber/gold for adjacent unlockable zones over steel for distant ones), **6 landmarks** placed `>= 85px` clear of roads, infinite-edge aprons & road/river extensions, and an undeletable **International Gateway** with **animated vehicles continuing past the screen edge**.
 
 ## 1. Vespera Bay (Island)
 - **Biome:** Oceanic Coastal Estuary

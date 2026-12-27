@@ -1,6 +1,7 @@
 import {
   ACHIEVEMENTS,
   BASE_LINE_VEHICLE_CAP,
+  CATCHMENT_RADIUS,
   COMPANY_PRESTIGE_REQ,
   DAY_PERIODS,
   DEPOT_AUTO_REPAIR_SEC,
@@ -10,7 +11,9 @@ import {
   DEPOT_UPGRADE_COSTS,
   GATEWAY_MAX_LEVEL,
   GATEWAY_TRANSFER_LIMITS,
+  GATEWAY_ZONE_BONUS,
   LANE_TIER_META,
+  VBZ_ZONE_MULTIPLIERS,
   MAX_DEPOT_LEVEL,
   MAX_LINE_LANE_LEVEL,
   MODE_BASE_LINE_COST,
@@ -58,6 +61,20 @@ export function formatRate(value: number): string {
   const sign = value < 0 ? '-' : '';
   if (abs >= 1000) return `${sign}$${(abs / 1000).toFixed(1)}K/s`;
   return `${sign}$${abs.toFixed(abs >= 10 ? 0 : 1)}/s`;
+}
+
+export function roundDisplayFare(value: number): number {
+  if (value <= 0) return 0;
+  if (value < 10) return Math.round(value * 4) / 4;
+  return Math.round(value);
+}
+
+export function formatFare(value: number): string {
+  if (value <= 0) return '$0';
+  const rounded = roundDisplayFare(value);
+  if (rounded >= 1000) return `$${(rounded / 1000).toFixed(1)}K`;
+  if (rounded >= 10 || Number.isInteger(rounded)) return `$${Math.round(rounded).toLocaleString()}`;
+  return `$${rounded.toFixed(2)}`;
 }
 
 export function getMasterplanBonus(
@@ -648,6 +665,26 @@ export function getGlobalFareBreakdown(
   return { totalMult: Math.round(totalMult * 100) / 100, factors };
 }
 
+export function getLineZoneInfo(
+  city: CityState,
+  line: TransitLineState,
+): { zones: number; zoneMult: number; hasGateway: boolean; label: string } {
+  const districtSet = new Set<string>();
+  let hasGateway = false;
+  for (const sid of line.stopIds) {
+    const st = city.stations.find((s) => s.id === sid);
+    if (!st) continue;
+    if (st.districtId) districtSet.add(st.districtId);
+    if (st.isInternationalGateway) hasGateway = true;
+  }
+  const zones = Math.max(1, districtSet.size);
+  const baseIdx = Math.min(VBZ_ZONE_MULTIPLIERS.length - 1, zones);
+  const zoneMult =
+    Math.round((VBZ_ZONE_MULTIPLIERS[baseIdx] + (hasGateway ? GATEWAY_ZONE_BONUS : 0)) * 100) / 100;
+  const label = `${zones >= 4 ? '4+' : zones} Zone${zones > 1 ? 's' : ''}${hasGateway ? ' + Hub' : ''}`;
+  return { zones, zoneMult, hasGateway, label };
+}
+
 export function getLineTicketFare(
   city: CityState,
   company: CompanyState | null,
@@ -655,13 +692,82 @@ export function getLineTicketFare(
 ): number {
   const fares = city.modeFarePrices ?? createDefaultModeFarePrices();
   const basePrice = fares[line.mode] ?? MODE_FARE_PRESETS[line.mode].defaultPrice;
+  const zone = getLineZoneInfo(city, line);
   const { totalMult } = getGlobalFareBreakdown(city, company);
   const lineMgr = getLineManagerPassive(city, line.id);
   const expressMpMult = getMasterplanBonus(company, 'express-routing', 0.15);
   const rapidMult = isRapidMode(line.mode) ? expressMpMult : 1;
   const isNight = getDayPeriodForHour(city.clockHour ?? 7.5) === 'night';
   const nightMult = isNight ? 1 + (line.nightFareSurchargePct ?? 0) / 100 : 1;
-  return basePrice * totalMult * lineMgr.fareMult * rapidMult * nightMult;
+  return basePrice * zone.zoneMult * totalMult * lineMgr.fareMult * rapidMult * nightMult;
+}
+
+export function getLineFareReceipt(
+  city: CityState,
+  company: CompanyState | null,
+  line: TransitLineState,
+): {
+  basePrice: number;
+  zoneLabel: string;
+  zoneMult: number;
+  globalFactors: Array<{ label: string; mult: number }>;
+  globalMult: number;
+  lineMgrMult: number;
+  rapidMult: number;
+  nightMult: number;
+  rawNetFare: number;
+  displayFare: number;
+} {
+  const fares = city.modeFarePrices ?? createDefaultModeFarePrices();
+  const basePrice = fares[line.mode] ?? MODE_FARE_PRESETS[line.mode].defaultPrice;
+  const zone = getLineZoneInfo(city, line);
+  const global = getGlobalFareBreakdown(city, company);
+  const lineMgr = getLineManagerPassive(city, line.id);
+  const expressMpMult = getMasterplanBonus(company, 'express-routing', 0.15);
+  const rapidMult = isRapidMode(line.mode) ? expressMpMult : 1;
+  const isNight = getDayPeriodForHour(city.clockHour ?? 7.5) === 'night';
+  const nightMult = isNight ? 1 + (line.nightFareSurchargePct ?? 0) / 100 : 1;
+  const rawNetFare =
+    basePrice * zone.zoneMult * global.totalMult * lineMgr.fareMult * rapidMult * nightMult;
+  return {
+    basePrice,
+    zoneLabel: zone.label,
+    zoneMult: zone.zoneMult,
+    globalFactors: global.factors,
+    globalMult: global.totalMult,
+    lineMgrMult: Math.round(lineMgr.fareMult * 100) / 100,
+    rapidMult: Math.round(rapidMult * 100) / 100,
+    nightMult: Math.round(nightMult * 100) / 100,
+    rawNetFare,
+    displayFare: roundDisplayFare(rawNetFare),
+  };
+}
+
+export function getCityHiddenStats(
+  city: CityState,
+  company: CompanyState | null,
+): {
+  boardingRatePerSec: number;
+  dwellTimeSec: number;
+  trafficReliefPct: number;
+  baseCatchmentPx: number;
+} {
+  const fleetLv = Math.max(1, city.fleetLevel ?? 1);
+  const dwellUpg = Math.max(0.6, 1 - Math.max(0, fleetLv - 1) * 0.05);
+  const dwellTimeSec = Math.round(0.65 * dwellUpg * 100) / 100;
+  const boardingRatePerSec = Math.round((12 + (fleetLv - 1) * 2) * 10) / 10;
+  const rawRelief = Math.min(35, city.stations.length * 1.8 + city.vehicles.length * 1.4);
+  const laneRank = company?.masterplanRanks?.['dedicated-lanes'] ?? 0;
+  const laneMult = Math.max(0.4, 1 - laneRank * 0.15);
+  const trafficReliefPct = Math.round(
+    Math.min(75, rawRelief + (1 - laneMult) * 100 * 0.45),
+  );
+  return {
+    boardingRatePerSec,
+    dwellTimeSec,
+    trafficReliefPct,
+    baseCatchmentPx: CATCHMENT_RADIUS,
+  };
 }
 
 export function getAverageFarePerRider(city: CityState, company: CompanyState | null): number {

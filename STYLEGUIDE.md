@@ -62,12 +62,13 @@ Every visual element serves immediate gameplay readability:
 
 ---
 
-## 3. Typography
+## 3. Typography & Modular Stylesheets
 
-- **Zero external font CDN dependency** (100% offline guaranteed).
-- **UI Headings & Labels:** `'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif` — clean neo-grotesk with tight tracking (`-0.015em`) on titles and crisp uppercase micro-tracking (`0.08em`) on panel labels.
-- **Numeric Telemetry:** `'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace` with `font-variant-numeric: tabular-nums` enforced on **every** live counter (cash, `$/s`, `riders/min`, station fill, cooldown timers) so digits never jitter horizontally.
+- **Zero external font CDN dependency (100% offline guaranteed):** Both variable fonts are bundled locally via `@fontsource-variable/*` packages (full `wdth` + `wght` axes).
+- **UI Headings & Labels (`--font-sans`):** `'Archivo Variable'` (neo-grotesk transit signage with `wdth` 62–125 & `wght` 100–900 axes, crisp `-0.015em` title tracking, and `0.08em` uppercase micro-labels).
+- **Numeric Telemetry (`--font-mono`):** `'Martian Mono Variable'` (`wdth` 75–112.5 & `wght` 100–800 axes) with `font-variant-numeric: tabular-nums` enforced on **every** live counter (cash, `$/s`, `riders/min`, station fill, fare receipts, cooldown timers) so digits never jitter horizontally.
 - **Minimum font size:** `12px` across all UI components and map labels.
+- **Modular CSS (`src/styles/`):** `app.css` imports 6 focused stylesheets in strict cascade order — `base.css`, `topbar.css`, `inspectors.css`, `console.css`, `modals.css`, and `editor.css` — on top of `tokens.css` and `kit.css`.
 
 ---
 

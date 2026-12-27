@@ -1,0 +1,434 @@
+/* =========================================================
+   TACTILE COMMAND CONSOLE
+   ========================================================= */
+.console-pane {
+  flex: 0 0 auto;
+  min-height: 0;
+  max-height: 48%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 9px 9px calc(8px + var(--safe-bottom));
+  background: var(--surface-console);
+  border-top: 2px solid var(--border-steel-hi);
+  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.35);
+  z-index: 18;
+  overflow: hidden;
+  transition: flex-basis 240ms var(--ease-ui), max-height 240ms var(--ease-ui);
+}
+
+.workspace-body.placing .console-pane,
+.workspace-body.editing .console-pane {
+  flex: 0 0 auto;
+  min-height: 0;
+  max-height: min(52%, 380px);
+  overflow-y: auto;
+}
+
+.bottleneck-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  flex: 1;
+  min-height: 0;
+}
+
+.stage-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 8px 7px 7px;
+  background: var(--surface-card);
+  border: 1.5px solid var(--border-steel);
+  border-radius: var(--radius-md);
+  box-shadow: 0 3px 0 var(--bevel-card), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  min-width: 0;
+}
+
+.stage-card.is-bottleneck {
+  border-color: var(--signal-amber);
+}
+
+.stage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+}
+
+.stage-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stage-card.is-bottleneck .stage-label {
+  color: var(--signal-amber);
+}
+
+.stage-lv {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+
+.stage-rate-wrap {
+  margin: 2px 0;
+}
+
+.stage-rate {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 18px;
+  font-weight: 900;
+  color: var(--text-primary);
+  line-height: 1.05;
+}
+
+.stage-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stage-meter {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-well);
+  border: 1px solid var(--border-steel);
+  overflow: hidden;
+  margin: 3px 0 4px;
+}
+
+.stage-meter-fill {
+  height: 100%;
+  border-radius: 2px;
+  transition: width 180ms ease;
+}
+
+.stage-upgrade-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 100%;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-card-hi);
+  border: 1.5px solid var(--border-steel-hi);
+  box-shadow: 0 3px 0 var(--bevel-card);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--text-secondary);
+  transition: transform 80ms var(--ease-ui), box-shadow 80ms var(--ease-ui);
+}
+
+.stage-upgrade-btn.ready {
+  background: var(--signal-emerald);
+  border-color: #34D399;
+  box-shadow: 0 3px 0 var(--signal-emerald-lip), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  color: #031912;
+}
+
+.stage-card.is-bottleneck .stage-upgrade-btn.ready {
+  background: var(--signal-amber);
+  border-color: #FCD34D;
+  box-shadow: 0 3px 0 var(--signal-amber-lip), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  color: #1F1202;
+}
+
+.stage-upgrade-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--bevel-card);
+}
+
+.breakdown-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  background: var(--signal-crimson-soft);
+  border: 1.5px solid var(--signal-crimson);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--signal-crimson);
+  flex-shrink: 0;
+}
+
+/* Tactile Arcade Hold-to-Dispatch Bar */
+.surge-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  border: 2px solid var(--signal-cyan);
+  box-shadow: 0 4px 0 var(--signal-cyan-lip), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+  touch-action: none;
+  flex-shrink: 0;
+  transition: transform 80ms var(--ease-ui), box-shadow 80ms var(--ease-ui);
+}
+
+.surge-bar.holding {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--signal-cyan-lip);
+}
+
+.surge-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: linear-gradient(90deg, rgba(34, 211, 238, 0.28) 0%, rgba(56, 189, 248, 0.42) 100%);
+  pointer-events: none;
+  transition: width 110ms linear;
+}
+
+.surge-content {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.surge-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-primary);
+}
+
+.surge-mult {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  font-weight: 900;
+  color: var(--signal-cyan);
+}
+
+/* Tactile 6-Button Game Dock */
+.action-dock {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.dock-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 48px;
+  padding: 0 2px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-card);
+  border: 1.5px solid var(--border-steel-hi);
+  box-shadow: 0 3px 0 var(--bevel-card), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  transition: transform 80ms var(--ease-ui), box-shadow 80ms var(--ease-ui);
+}
+
+.dock-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--bevel-card);
+}
+
+.dock-btn.primary {
+  background: var(--signal-cyan);
+  border-color: #67E8F9;
+  box-shadow: 0 3px 0 var(--signal-cyan-lip), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  color: #041521;
+}
+
+.dock-badge {
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--signal-amber);
+  border: 1.5px solid var(--surface-console);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 900;
+  color: #1B1002;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.dock-badge.gold {
+  background: var(--signal-gold);
+}
+
+/* Placement Mode Tray */
+
+.placement-info-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.placement-district {
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--text-primary);
+}
+
+.placement-meta {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.placement-meta.invalid {
+  color: var(--signal-crimson);
+  font-weight: 800;
+}
+
+.placement-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.placement-desktop-guide {
+  display: none;
+}
+
+/* Tactile 3D Shared Buttons */
+.btn-primary,
+.btn-secondary,
+.btn-danger,
+.btn-amber {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 40px;
+  min-height: 40px;
+  flex-shrink: 0;
+  padding: 0 14px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  transition: transform 80ms var(--ease-ui), box-shadow 80ms var(--ease-ui);
+}
+
+.btn-primary {
+  flex: 1 0 auto;
+  background: var(--signal-cyan);
+  border: 1.5px solid #67E8F9;
+  box-shadow: 0 3px 0 var(--signal-cyan-lip), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  color: #041521;
+}
+
+.btn-amber {
+  flex: 1 0 auto;
+  background: var(--signal-amber);
+  border: 1.5px solid #FCD34D;
+  box-shadow: 0 3px 0 var(--signal-amber-lip), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  color: #1F1202;
+}
+
+.btn-secondary {
+  background: var(--surface-card-hi);
+  border: 1.5px solid var(--border-steel-hi);
+  box-shadow: 0 3px 0 var(--bevel-card);
+  color: var(--text-primary);
+}
+
+.btn-danger {
+  background: var(--signal-crimson);
+  border: 1.5px solid #FCA5A5;
+  box-shadow: 0 3px 0 var(--signal-crimson-lip);
+  color: #FFFFFF;
+}
+
+.btn-sm {
+  height: 34px;
+  min-height: 34px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.btn-primary:active:not(:disabled),
+.btn-amber:active:not(:disabled),
+.btn-secondary:active:not(:disabled),
+.btn-danger:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+
+
+/* v0.9.0 Desktop City Depots Overview (when + Depot active) */
+.depot-overview-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.depot-overview-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.depot-overview-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-subtle);
+}
+.depot-mode-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(34, 211, 238, 0.14);
+  color: var(--signal-cyan);
+  flex-shrink: 0;
+}
+.depot-overview-row button {
+  padding: 5px 8px;
+  font-size: 11px;
+}

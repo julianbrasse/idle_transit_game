@@ -572,12 +572,11 @@ export function CompanyModal({
               style={{ display: 'none' }}
               onChange={handleImportFile}
             />
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div className="backup-grid">
               <button
                 id="export-save-file-btn"
                 type="button"
                 className="btn-primary btn-sm"
-                style={{ flex: 1 }}
                 onClick={handleExportFile}
               >
                 <IconDownload size={14} />
@@ -587,19 +586,16 @@ export function CompanyModal({
                 id="import-save-file-btn"
                 type="button"
                 className="btn-secondary btn-sm"
-                style={{ flex: 1 }}
                 onClick={() => fileInputRef.current?.click()}
               >
                 <IconUpload size={14} />
                 Import File
               </button>
-            </div>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button type="button" className="btn-secondary btn-sm" style={{ flex: 1 }} onClick={handleCopyExport}>
+              <button type="button" className="btn-secondary btn-sm" onClick={handleCopyExport}>
                 Copy JSON
               </button>
-              <button type="button" className="btn-secondary btn-sm" style={{ flex: 1 }} onClick={handleImport}>
-                Import Pasted JSON
+              <button type="button" className="btn-secondary btn-sm" onClick={handleImport}>
+                Paste JSON
               </button>
             </div>
 
@@ -668,63 +664,70 @@ export function CompanyModal({
             {feedback && <div style={{ fontSize: 12, color: 'var(--signal-cyan)' }}>{feedback}</div>}
           </div>
 
-          <div className="panel-block" id="hq-gist-sync-panel">
-            <div className="section-label">Cloud Sync (GitHub Gist · Optional)</div>
-            <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-              Zero-server cross-device sync using your own private GitHub Gist. Your token stays strictly on this device.
-            </div>
-            <input
-              id="gist-token-input"
-              type="password"
-              className="text-input mono"
-              placeholder="GitHub token (gist scope)"
-              value={gistCfg.token}
-              onChange={(e) => {
-                const next = { ...gistCfg, token: e.target.value };
-                setGistCfg(next);
-                saveGistSyncConfig(next);
-              }}
-            />
-            <input
-              id="gist-id-input"
-              type="text"
-              className="text-input mono"
-              placeholder="Gist ID (auto-created on first push)"
-              value={gistCfg.gistId}
-              onChange={(e) => {
-                const next = { ...gistCfg, gistId: e.target.value.trim() };
-                setGistCfg(next);
-                saveGistSyncConfig(next);
-              }}
-            />
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button
-                id="gist-push-btn"
-                type="button"
-                className="btn-secondary btn-sm"
-                style={{ flex: 1 }}
-                disabled={gistBusy || !gistCfg.token.trim()}
-                onClick={handleGistPush}
-              >
-                {gistBusy ? 'Syncing...' : 'Push to Gist'}
-              </button>
-              <button
-                id="gist-pull-btn"
-                type="button"
-                className="btn-secondary btn-sm"
-                style={{ flex: 1 }}
-                disabled={gistBusy || !gistCfg.gistId.trim()}
-                onClick={handleGistPull}
-              >
-                {gistBusy ? 'Syncing...' : 'Pull from Gist'}
-              </button>
-            </div>
-            {gistCfg.lastSyncUtcMs && (
-              <div className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                Last synced: {new Date(gistCfg.lastSyncUtcMs).toLocaleString()}
+          <details className="panel-block gist-details" id="hq-gist-sync-panel">
+            <summary className="gist-summary">
+              <span className="section-label" style={{ margin: 0 }}>Cloud Sync (GitHub Gist · Optional)</span>
+              <span className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                {gistCfg.gistId ? 'Linked' : 'Off'} ▾
+              </span>
+            </summary>
+            <div className="gist-details-body">
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                Zero-server cross-device sync using your own private GitHub Gist. Your token stays strictly on this device.
               </div>
-            )}
-          </div>
+              <input
+                id="gist-token-input"
+                type="password"
+                className="text-input mono"
+                placeholder="GitHub token (gist scope)"
+                value={gistCfg.token}
+                onChange={(e) => {
+                  const next = { ...gistCfg, token: e.target.value };
+                  setGistCfg(next);
+                  saveGistSyncConfig(next);
+                }}
+              />
+              <input
+                id="gist-id-input"
+                type="text"
+                className="text-input mono"
+                placeholder="Gist ID (auto-created on first push)"
+                value={gistCfg.gistId}
+                onChange={(e) => {
+                  const next = { ...gistCfg, gistId: e.target.value.trim() };
+                  setGistCfg(next);
+                  saveGistSyncConfig(next);
+                }}
+              />
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  id="gist-push-btn"
+                  type="button"
+                  className="btn-secondary btn-sm"
+                  style={{ flex: 1 }}
+                  disabled={gistBusy || !gistCfg.token.trim()}
+                  onClick={handleGistPush}
+                >
+                  {gistBusy ? 'Syncing...' : 'Push to Gist'}
+                </button>
+                <button
+                  id="gist-pull-btn"
+                  type="button"
+                  className="btn-secondary btn-sm"
+                  style={{ flex: 1 }}
+                  disabled={gistBusy || !gistCfg.gistId.trim()}
+                  onClick={handleGistPull}
+                >
+                  {gistBusy ? 'Syncing...' : 'Pull from Gist'}
+                </button>
+              </div>
+              {gistCfg.lastSyncUtcMs && (
+                <div className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                  Last synced: {new Date(gistCfg.lastSyncUtcMs).toLocaleString()}
+                </div>
+              )}
+            </div>
+          </details>
 
           <div className="panel-block">
             <div className="panel-row">

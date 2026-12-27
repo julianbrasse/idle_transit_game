@@ -40,10 +40,13 @@ Idle Transit charges **`$0` passive cash upkeep** — fleet logistics revolve ar
 
 Outer districts expand outward organically from unlocked areas via **adjacency charters** (`adjacentDistrictIds`). The **District Charter Card** highlights adjacent districts ready to unlock and displays any terrain restrictions (`car-free`, `alpine-steep`, `no-metro`, `no-elevated`).
 
-## 6. Exact Fare Accounting, Hold-to-Boost & Offline Progress
+## 6. VBZ Zone Tariff, Fare Receipts, Network Telemetry & Offline Progress
 
+- **VBZ Zone Tariff (Zurich-inspired):** Lines serving multiple districts automatically scale ticket yield (`1Z 1.00×`, `2Z 1.35×`, `3Z 1.75×`, `4+Z 2.15×`), plus **`+0.35×`** when serving an **International Gateway Hub**.
+- **Clean `$0.25` Fare Steps & Receipts:** Mode base fares step in crisp **`$0.25` increments below `$10`** and whole dollars `>= $10`. Tap the **Fare Receipt** pill inside **Line Details** or any row inside **Fares & Finance** to inspect the exact breakdown (`Base → Zone Pass → Global Mults → Line Manager → Rapid R&D → Night Surcharge = Net Fare`).
+- **Transparent Network Telemetry:** **Commuter Happiness** displays exact live simulation metrics: **Boarding rate (`/s`)**, **Stop Dwell (`s`)**, **Traffic Relief (`%`)**, and **Walk Catchment (`175m` base)**.
 - Non-Hub stops pay fares immediately on alighting; Central Hub fares escrow into `hubPendingCash` and clear through the Hub gates.
-- **Per-Mode Ticket Pricing:** Tune ticket prices per mode with demand elasticity and Happiness feedback.
+- **Per-Mode Ticket Pricing:** Tune ticket prices per mode with demand elasticity and live Happiness impact hints (`+10` free / `+5` affordable / `-6` higher / `-12` premium).
 - **Hold-to-Boost:** Holding Boost (or **`Space`**) ramps smoothly up to **`+100%`** base (higher with *Dispatch Overdrive*), boosting speed, Hub clearing, and fare income; sustains a **25% floor** when energy depletes.
 - **Offline Progress & Pause-Safe Planning:** Monotonic UTC timestamps guard offline earnings (`2h → 6h → 12h → 24h → Unlimited` via *Offline Vault Cap* Research). Zero offline losses or upkeep. Pan, zoom, and draft/drag-connect routes freely even while **Paused**.
 

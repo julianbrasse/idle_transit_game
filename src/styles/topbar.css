@@ -1,0 +1,347 @@
+/* =========================================================
+   APP SHELL
+   ========================================================= */
+.game-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100dvh;
+  background: var(--bg-ocean);
+  overflow: hidden;
+}
+
+.top-chrome {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--safe-top);
+  background: var(--surface-top);
+  border-bottom: 2px solid var(--border-steel);
+  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.28);
+  z-index: 25;
+}
+
+.top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  height: 52px;
+  padding: 0 8px;
+}
+
+.city-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 9px;
+  background: var(--surface-card);
+  border: 1.5px solid var(--border-steel-hi);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 3px 0 var(--bevel-card), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text-primary);
+  white-space: nowrap;
+  max-width: 152px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: transform 80ms var(--ease-ui), box-shadow 80ms var(--ease-ui);
+}
+
+.city-pill:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--bevel-card);
+}
+
+.treasury-pill {
+  flex: 1;
+  max-width: 260px;
+  min-width: 0;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 10px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-well);
+  border: 1.5px solid var(--border-steel);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.35);
+  line-height: 1.05;
+}
+
+.treasury-cash {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--text-primary);
+  letter-spacing: -0.02em;
+}
+
+.treasury-cash.debt {
+  color: var(--signal-crimson);
+}
+
+.treasury-sub {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--signal-emerald);
+}
+
+.treasury-sub .fine-tag {
+  color: var(--signal-crimson);
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.morale-dial {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.morale-dial span {
+  position: absolute;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--text-primary);
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-card);
+  border: 1.5px solid var(--border-steel-hi);
+  box-shadow: 0 3px 0 var(--bevel-card), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  color: var(--text-secondary);
+  transition: transform 80ms var(--ease-ui), box-shadow 80ms var(--ease-ui), color 120ms;
+}
+
+.icon-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--bevel-card);
+}
+
+.icon-btn:hover {
+  color: var(--text-primary);
+}
+
+/* Gazette Breaking Ticker */
+.gazette-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 29px;
+  padding: 0 10px;
+  background: var(--surface-well);
+  border-top: 1px solid var(--border-steel);
+  text-align: left;
+}
+
+.gazette-kicker {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--signal-amber-soft);
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--signal-amber);
+  line-height: 1;
+}
+
+.gazette-kicker.crisis {
+  background: var(--signal-crimson-soft);
+  border-color: rgba(239, 68, 68, 0.7);
+  color: var(--signal-crimson);
+}
+
+.gazette-headline {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gazette-strip-cta {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--signal-cyan);
+  text-transform: uppercase;
+}
+
+
+/* =========================================================
+   V9: UNIFORM TOPBAR HEIGHTS, PAUSE, SETTINGS, CITY PULSE,
+       UNIFIED PLAN & BUILD EDITOR
+   ========================================================= */
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.top-actions .morale-dial,
+.top-actions .morale-dial > svg,
+.top-actions .bp-pill,
+.top-actions .it-icon-btn,
+.top-actions .pause-btn {
+  height: 36px;
+  min-height: 36px;
+  box-sizing: border-box;
+}
+
+.top-actions .morale-dial,
+.top-actions .morale-dial > svg {
+  width: 36px;
+}
+
+.top-actions .it-icon-btn,
+.top-actions .pause-btn {
+  width: 36px;
+}
+
+.top-actions .bp-pill {
+  padding: 0 9px;
+}
+
+@media (max-width: 600px) {
+  .top-actions {
+    gap: 4px;
+  }
+  .top-actions .morale-dial,
+  .top-actions .morale-dial > svg,
+  .top-actions .bp-pill,
+  .top-actions .it-icon-btn,
+  .top-actions .pause-btn {
+    height: 32px;
+    min-height: 32px;
+  }
+  .top-actions .morale-dial,
+  .top-actions .morale-dial > svg {
+    width: 32px;
+  }
+  .top-actions .it-icon-btn,
+  .top-actions .pause-btn {
+    width: 32px;
+  }
+  .top-actions .bp-pill {
+    padding: 0 7px;
+    font-size: 11px;
+  }
+}
+
+.pause-btn.paused {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: var(--signal-amber);
+  color: var(--signal-amber);
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.4);
+}
+
+.surge-bar.is-paused {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+
+/* =========================================================
+   IDLE TRANSIT v10 — CLEAN COMPONENT STYLES
+   ========================================================= */
+
+.city-map-preview {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: calc(var(--radius-sm) - 2px);
+  background: var(--bg-ocean);
+}
+
+.city-map-preview.interactive {
+  cursor: pointer;
+}
+
+/* Rounded-rect Happiness pill matching Cash / BP / Pause controls */
+.topbar-happiness-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  min-width: 60px;
+  padding: 0 9px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-card);
+  border: 1.5px solid var(--border-steel-hi);
+  box-shadow: 0 2px 0 var(--bevel-card);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text-primary);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.topbar-happiness-pill:hover {
+  border-color: var(--signal-cyan);
+}
+
+.topbar-happiness-pill .happiness-bar-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.topbar-happiness-pill .happiness-bar-fill {
+  display: block;
+  height: 100%;
+  transition: width 200ms var(--ease-ui);
+}
+
+@media (max-width: 899px) {
+  .topbar-happiness-pill {
+    height: 32px;
+    min-width: 52px;
+    padding: 0 7px;
+    font-size: 11px;
+  }
+}
+

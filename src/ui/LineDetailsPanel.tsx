@@ -14,14 +14,17 @@ import {
   getVariantsForMode,
 } from '../sim/catalog';
 import {
+  formatFare,
   formatMoney,
   getDayPeriodForHour,
   getLineEffectiveCapacity,
+  getLineFareReceipt,
   getLineModeChangeCost,
   getLineScheduleForecast,
   getLineTicketFare,
   getLineTrackServiceCost,
   getLineVehicleCap,
+  getLineZoneInfo,
   getModeDepotCapacity,
   getVariantEffectiveStats,
   getVariantSwitchCost,
@@ -113,6 +116,7 @@ export function LineDetailsPanel({
   const [tab, setTab] = useState<LineDetailTab>('fleet');
   const [editingCode, setEditingCode] = useState(false);
   const [draftCode, setDraftCode] = useState('');
+  const [showReceipt, setShowReceipt] = useState(false);
 
   const activeVar = getVariantById(line.variantId);
   const vehicles = city.vehicles.filter((v) => v.lineId === line.id);
@@ -129,6 +133,8 @@ export function LineDetailsPanel({
   const unlockedVarSet = new Set(company.unlockedVariantIds ?? []);
   const canLoop = line.stopIds.length >= 3;
   const fare = fareDisplay ?? getLineTicketFare(city, company, line);
+  const zoneInfo = getLineZoneInfo(city, line);
+  const receipt = getLineFareReceipt(city, company, line);
   const effectiveCap = getLineEffectiveCapacity(line, activeVar.capacity, company);
   const scheduleMatrix = line.scheduleMatrix ?? createDefaultScheduleMatrix();
   const activePreset = line.schedulePreset ?? 'balanced';
@@ -210,8 +216,18 @@ export function LineDetailsPanel({
 
             {/* Compact 1-Row Model Switcher (Permanent Mk upgrades live in Research!) */}
             <Stack gap={1}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span className="section-label">Vehicle Model · Fare ${fare.toFixed(2)}</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <span className="section-label">Vehicle Model</span>
+                  <button
+                    type="button"
+                    id={`line-receipt-pill-${line.code}`}
+                    className={`receipt-pill ${showReceipt ? 'is-open' : ''}`}
+                    onClick={() => setShowReceipt((v) => !v)}
+                  >
+                    Fare {formatFare(fare)} · {zoneInfo.label} {showReceipt ? '▴' : '▾'}
+                  </button>
+                </div>
                 <div style={{ display: 'flex', gap: 6 }}>
                   {onOpenFares && (
                     <button type="button" className="link-inline-btn" onClick={onOpenFares}>
@@ -225,6 +241,46 @@ export function LineDetailsPanel({
                   )}
                 </div>
               </div>
+              {showReceipt && (
+                <div className="fare-receipt-body" id={`line-receipt-box-${line.code}`}>
+                  <div className="receipt-line">
+                    <span>Base ({MODE_META[line.mode].label})</span>
+                    <span className="mono">{formatFare(receipt.basePrice)}</span>
+                  </div>
+                  <div className="receipt-line">
+                    <span>Zone Pass ({receipt.zoneLabel})</span>
+                    <span className="mono">{receipt.zoneMult.toFixed(2)}×</span>
+                  </div>
+                  <div className="receipt-line">
+                    <span>Global Mults</span>
+                    <span className="mono">{receipt.globalMult.toFixed(2)}×</span>
+                  </div>
+                  {receipt.lineMgrMult > 1.001 && (
+                    <div className="receipt-line">
+                      <span>Line Manager</span>
+                      <span className="mono">{receipt.lineMgrMult.toFixed(2)}×</span>
+                    </div>
+                  )}
+                  {receipt.rapidMult > 1.001 && (
+                    <div className="receipt-line">
+                      <span>Rapid R&amp;D</span>
+                      <span className="mono">{receipt.rapidMult.toFixed(2)}×</span>
+                    </div>
+                  )}
+                  {receipt.nightMult > 1.001 && (
+                    <div className="receipt-line">
+                      <span>Night Surcharge</span>
+                      <span className="mono">{receipt.nightMult.toFixed(2)}×</span>
+                    </div>
+                  )}
+                  <div className="receipt-line receipt-total">
+                    <span>Net Fare</span>
+                    <span className="mono" style={{ color: 'var(--signal-emerald)' }}>
+                      {formatFare(fare)}
+                    </span>
+                  </div>
+                </div>
+              )}
               <div className="model-switch-strip">
                 {variants.map((v) => {
                   const isActive = line.variantId === v.id;

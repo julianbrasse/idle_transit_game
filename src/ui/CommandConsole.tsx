@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import {
+  DEPOT_BAY_CAPACITY,
+  MAX_DEPOT_LEVEL,
+  MODE_DEPOT_META,
   MODE_META,
   getVariantsForMode,
 } from '../sim/catalog';
@@ -33,6 +36,7 @@ import {
   IconTrash,
   IconEditRoute,
   IconLines,
+  IconMove,
   IconPlus,
   IconRecenter,
   IconRename,
@@ -40,6 +44,7 @@ import {
   IconUsers,
   IconWarning,
   IconWrench,
+  ModeIcon,
 } from './Icons';
 import { LineDetailsPanel } from './LineDetailsPanel';
 import { NetworkEditorTray } from './NetworkEditorTray';
@@ -97,6 +102,8 @@ interface CommandConsoleProps {
   onToggleDepotBuild?: () => void;
   onSelectDepotBuildMode?: (mode: TransitMode) => void;
   onStartBuildDepot?: (mode?: TransitMode) => void;
+  onFocusDepot?: (depotId: string) => void;
+  onMoveDepot?: (depotId: string) => void;
   onFocusStation: (stationId: string) => void;
   onRenameStation: (stationId: string, name: string) => void;
   onBoostStation: (stationId: string) => void;
@@ -165,6 +172,8 @@ export function CommandConsole({
   onToggleDepotBuild,
   onSelectDepotBuildMode,
   onStartBuildDepot,
+  onFocusDepot,
+  onMoveDepot,
   onFocusStation,
   onRenameStation,
   onBoostStation,
@@ -246,49 +255,110 @@ export function CommandConsole({
         />
 
         <div className="desktop-editor-details" id="desktop-editor-details">
-          {editingLine && (
-            <SegmentedTabs
-              idPrefix="desktop-editor-tab"
-              value={activeTab}
-              onChange={setEditorTab}
-              options={[
-                { id: 'line', label: `${editingLine.code} Details` },
-                { id: 'stations', label: `Stations (${city.stations.length})` },
-              ]}
-            />
-          )}
+          {depotBuildActive ? (
+            <div className="depot-overview-panel" id="desktop-city-depots">
+              <div className="panel-row">
+                <span className="section-label" style={{ margin: 0 }}>City Depots ({(city.depots ?? []).length})</span>
+                <Badge tone="cyan">{getCityDepotCapacity(city, company)} bays total</Badge>
+              </div>
+              {(city.depots ?? []).length === 0 ? (
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+                  No depots built yet. Pick a mode above and tap a roadside site (or waterfront for Marine Drydock) to place your first depot.
+                </div>
+              ) : (
+                <div className="depot-overview-list">
+                  {(city.depots ?? []).map((dp) => {
+                    const mode = dp.mode ?? 'bus';
+                    const lvl = Math.max(1, Math.min(MAX_DEPOT_LEVEL, Math.round(dp.level ?? 1)));
+                    const bays = DEPOT_BAY_CAPACITY[lvl] ?? 4;
+                    return (
+                      <div key={dp.id} className="depot-overview-row">
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                          <span className="depot-mode-icon">
+                            <ModeIcon mode={mode} size={14} />
+                          </span>
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontWeight: 800, fontSize: 12.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {dp.name}
+                            </div>
+                            <div className="mono" style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
+                              {MODE_DEPOT_META[mode].shortName} · Lv {lvl} · {bays} bays
+                            </div>
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+                          {onFocusDepot && (
+                            <Button
+                              size="sm"
+                              variant="surface"
+                              icon={<IconRecenter size={12} />}
+                              onClick={() => onFocusDepot(dp.id)}
+                            >
+                              Pan
+                            </Button>
+                          )}
+                          {onMoveDepot && (
+                            <Button
+                              size="sm"
+                              variant="surface"
+                              icon={<IconMove size={12} />}
+                              onClick={() => onMoveDepot(dp.id)}
+                            >
+                              Move
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          ) : (
+            <>
+              {editingLine && (
+                <SegmentedTabs
+                  idPrefix="desktop-editor-tab"
+                  value={activeTab}
+                  onChange={setEditorTab}
+                  options={[
+                    { id: 'line', label: `${editingLine.code} Details` },
+                    { id: 'stations', label: `Stations (${city.stations.length})` },
+                  ]}
+                />
+              )}
 
-          {editingLine && activeTab === 'line' && (
-            <LineDetailsPanel
-              company={company}
-              city={city}
-              line={editingLine}
-              hideIdentityControls
-              onBuyVehicle={onBuyVehicle}
-              onSellVehicle={onSellVehicle}
-              onRecallVehicle={onRecallVehicle}
-              onServiceTrack={onServiceTrack}
-              onSetAutoRecall={onSetAutoRecall}
-              onSetNightFareSurcharge={onSetNightFareSurcharge}
-              onSelectVariant={onSelectVariant}
-              onUnlockVariant={onUnlockVariant}
-              onUpgradeVariant={onUpgradeVariant}
-              onToggleLoop={onToggleLoop}
-              onSetLineCode={onSetLineCode}
-              onSetLineColor={onSetLineColor}
-              onReorderStop={onReorderStop}
-              onRemoveStop={onRemoveStop}
-              onChangeLineMode={onChangeLineMode}
-              onSetLineSchedulePreset={onSetLineSchedulePreset}
-              onSetLinePeriodFrequency={onSetLinePeriodFrequency}
-              onStartBuildDepot={onStartBuildDepot}
-              onOpenResearch={onOpenResearch}
-              onFocusStation={onFocusStation}
-              onOpenFares={() => onOpenStats('finance')}
-            />
-          )}
+              {editingLine && activeTab === 'line' && (
+                <LineDetailsPanel
+                  company={company}
+                  city={city}
+                  line={editingLine}
+                  hideIdentityControls
+                  onBuyVehicle={onBuyVehicle}
+                  onSellVehicle={onSellVehicle}
+                  onRecallVehicle={onRecallVehicle}
+                  onServiceTrack={onServiceTrack}
+                  onSetAutoRecall={onSetAutoRecall}
+                  onSetNightFareSurcharge={onSetNightFareSurcharge}
+                  onSelectVariant={onSelectVariant}
+                  onUnlockVariant={onUnlockVariant}
+                  onUpgradeVariant={onUpgradeVariant}
+                  onToggleLoop={onToggleLoop}
+                  onSetLineCode={onSetLineCode}
+                  onSetLineColor={onSetLineColor}
+                  onReorderStop={onReorderStop}
+                  onRemoveStop={onRemoveStop}
+                  onChangeLineMode={onChangeLineMode}
+                  onSetLineSchedulePreset={onSetLineSchedulePreset}
+                  onSetLinePeriodFrequency={onSetLinePeriodFrequency}
+                  onStartBuildDepot={onStartBuildDepot}
+                  onOpenResearch={onOpenResearch}
+                  onFocusStation={onFocusStation}
+                  onOpenFares={() => onOpenStats('finance')}
+                />
+              )}
 
-          {!editingLine && (
+              {!editingLine && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <div className="section-label">
                 {MODE_META[networkDraft.mode].shortLabel} Fleet Models
@@ -413,6 +483,8 @@ export function CommandConsole({
                 })}
               </div>
             </div>
+          )}
+            </>
           )}
         </div>
       </section>

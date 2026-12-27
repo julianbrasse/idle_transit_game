@@ -1053,7 +1053,7 @@ export function GameShell({
     const gw = city.stations.find((s) => s.isInternationalGateway);
     if (gw) {
       setSelectedStationId(gw.id);
-      stageRef.current?.panTo(gw.pos, 0.72);
+      stageRef.current?.panTo(gw.pos, 0.72, true);
     }
   };
 
@@ -1564,6 +1564,14 @@ export function GameShell({
           onToggleDepotBuild={handleToggleDepotBuild}
           onSelectDepotBuildMode={handleSelectDepotBuildMode}
           onStartBuildDepot={handleStartBuildDepot}
+          onFocusDepot={(depotId) => {
+            const dp = city.depots?.find((d) => d.id === depotId);
+            if (!dp) return;
+            setSelectedDepotId(depotId);
+            stageRef.current?.setSelectedDepotId(depotId);
+            stageRef.current?.panTo(dp.pos, 0.78, true);
+          }}
+          onMoveDepot={handleMoveDepot}
           onSelectVariant={(lineId, variantId) => {
             const res = setLineVariant(stateRef.current, lineId, variantId);
             handleSimEvents(res.events);
