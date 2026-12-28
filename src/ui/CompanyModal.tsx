@@ -42,6 +42,7 @@ interface CompanyModalProps {
   onClose: () => void;
   onOpenResearch: () => void;
   onOpenManual: () => void;
+  onReplayGuide?: () => void;
   onRenameCompany: (name: string) => void;
   onToggleTheme: () => void;
   onToggleColorblind?: () => void;
@@ -60,6 +61,7 @@ export function CompanyModal({
   onClose,
   onOpenResearch,
   onOpenManual,
+  onReplayGuide,
   onRenameCompany,
   onToggleTheme,
   onToggleColorblind,
@@ -281,10 +283,15 @@ export function CompanyModal({
                       {company.colorblindPalette ? 'CB Palette: On' : 'CB Palette: Off'}
                     </button>
                   )}
-                  <button id="settings-manual-btn" type="button" className="btn-secondary btn-sm" style={{ gridColumn: '1 / -1', justifyContent: 'center' }} onClick={onOpenManual}>
+                  <button id="settings-manual-btn" type="button" className="btn-secondary btn-sm" style={{ justifyContent: 'center', gridColumn: onReplayGuide ? undefined : '1 / -1' }} onClick={onOpenManual}>
                     <IconBook size={14} />
                     Field Manual
                   </button>
+                  {onReplayGuide && (
+                    <button id="settings-replay-guide-btn" type="button" className="btn-secondary btn-sm" style={{ justifyContent: 'center' }} onClick={onReplayGuide}>
+                      Starter Guide
+                    </button>
+                  )}
                 </div>
               </div>
               <div className="settings-row settings-row-stack">

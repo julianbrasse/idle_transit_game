@@ -6,7 +6,7 @@ Idle Transit maps are pure JSON data structures (`CityDef`), and you can design,
 
 Open **Map Studio** from the Founding screen, **Settings & HQ → Custom Maps**, **Cities → Open Map Studio**, or directly at `./map-builder.html`:
 
-1. **Choose a Preset or Built-in Template (`v0.8.0`):**
+1. **Choose a Preset or Built-in Template:**
    - **Clone any of the 5 built-in cities** (*Vespera Bay*, *Aurelia Crossing*, *Montclair Basin*, *Solara Peninsula*, *Valenbrook Valley*) as an editable `(Remix)` map!
    - **Silverpine Valley (`4000×2800` Landlocked):** Winding rivers feeding a central glacial lake, forested banks, car-free *Chalet Terrace*, and an eastern Euro-Rail corridor.
    - **Landlocked Valley:** Continental valley map with a central lake and rail terminus.
@@ -43,6 +43,6 @@ Every official and community map follows the **[Map Style & Submission Guide](ht
 To submit a map via Pull Request:
 1. Export your `.json` from Map Studio using a lowercase hyphenated `id` (e.g., `alpine-fjord.json`).
 2. Save it to **`community-maps/<id>.json`** in a fork of the repo.
-3. Open a Pull Request — `.github/workflows/validate-community-map.yml` automatically runs `scripts/validate-map.ts` and posts pass/fail checks!
+3. Open a Pull Request — `.github/workflows/validate-community-map.yml` automatically runs `scripts/validate-map.ts` and posts pass/fail checks! Once merged, Vite `import.meta.glob` automatically bundles your map into the game for all players.
 
 Prefer not to use Git/PRs? Share it in [GitHub Discussions](https://github.com/julianbrasse/idle_transit_game/discussions) or via the [Custom Map Issue Template](https://github.com/julianbrasse/idle_transit_game/issues/new?template=custom_map.yml)!

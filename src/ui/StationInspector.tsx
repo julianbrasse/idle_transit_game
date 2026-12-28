@@ -40,7 +40,6 @@ interface StationInspectorProps {
   station: StationState;
   onClose: () => void;
   onBoostPlatform: (stationId: string) => void;
-  onUpgradeInterchange: (stationId: string) => void;
   onEmergencyRelief: (stationId: string) => void;
   onMoveStation: (stationId: string) => void;
   onDeleteStation: (stationId: string) => void;

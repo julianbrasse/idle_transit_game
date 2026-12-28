@@ -46,6 +46,7 @@ import {
   IconWrench,
   ModeIcon,
 } from './Icons';
+import { HistorySparkline } from './HistorySparkline';
 import { LineDetailsPanel } from './LineDetailsPanel';
 import { NetworkEditorTray } from './NetworkEditorTray';
 import { VehicleModelCard } from './VehicleModelCard';
@@ -676,6 +677,28 @@ export function CommandConsole({
             {city.vehicles.length}/{cityBayCap}
           </span>
         </div>
+      </button>
+
+      {/* v0.11.0 Desktop-only compact Live Sparkline mini-widget */}
+      <button
+        id="desktop-sparkline-widget"
+        type="button"
+        className="desktop-sparkline-widget"
+        onClick={() => onOpenStats('finance')}
+        title="Open Fares & Finance telemetry"
+        aria-label="Live 5-minute earnings and ridership sparkline"
+      >
+        <div className="desktop-sparkline-head mono">
+          <span>5-MIN PULSE</span>
+          <span style={{ color: 'var(--signal-cyan)' }}>
+            {Math.round(city.telemetry.netCashPerSec * 60).toLocaleString()} $/m ·{' '}
+            {Math.round(
+              city.historyBuckets?.[city.historyBuckets.length - 1]?.ridersPerMin ??
+                Math.min(city.telemetry.concourseRate, city.telemetry.fleetRate, city.telemetry.hubRate)
+            ).toLocaleString()} r/m
+          </span>
+        </div>
+        <HistorySparkline buckets={city.historyBuckets} height={42} />
       </button>
 
       <button

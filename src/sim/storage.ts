@@ -172,7 +172,7 @@ export function serializeLeanBackup(state: GameState): string {
   return JSON.stringify({
     format: 'idle-transit-backup',
     backupVersion: 2,
-    appVersion: '0.10.0',
+    appVersion: '0.11.0',
     exportedAtUtcMs: Date.now(),
     state: clone,
   });
@@ -252,8 +252,14 @@ export function parseGameState(raw: string): GameState | null {
       if (!VALID_EMBLEMS.includes(parsed.company.emblem)) {
         parsed.company.emblem = 'compass';
       }
-      if (typeof parsed.company.onboardingStep !== 'number') {
-        parsed.company.onboardingStep = 3;
+      const foundedCityCount = Object.values(parsed.cities ?? {}).filter((c) => c && c.founded).length;
+      if (
+        typeof parsed.company.onboardingStep !== 'number' ||
+        parsed.company.onboardingStep >= 3 ||
+        (parsed.company.prestigeCount ?? 0) > 0 ||
+        foundedCityCount > 1
+      ) {
+        parsed.company.onboardingStep = 6;
       }
       if (typeof parsed.company.notificationsEnabled !== 'boolean') {
         parsed.company.notificationsEnabled = false;

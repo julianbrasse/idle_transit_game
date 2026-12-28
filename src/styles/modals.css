@@ -1225,34 +1225,6 @@
 }
 
 /* Research Tree Modal */
-.rd-tabs {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.rd-tab-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  height: 38px;
-  padding: 0 8px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-well);
-  border: 1.5px solid var(--border-steel);
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 800;
-  white-space: nowrap;
-}
-
-.rd-tab-btn.active {
-  background: rgba(34, 211, 238, 0.14);
-  border-color: var(--signal-cyan);
-  color: var(--text-primary);
-}
-
 .rd-tree {
   display: flex;
   flex-direction: column;

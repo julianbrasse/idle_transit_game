@@ -1,33 +1,32 @@
 # Idle Transit
 
-An offline-first, **zero-dark-patterns** idle public transit tycoon built with React, TypeScript, and PixiJS v8 — inspired by *Mini Metro*, *Egg, Inc.*, *Idle Miner Tycoon*, *Idle Flight Manager*, *Cookie Clicker*, *Cities: Skylines*, and the open-source spirit of *Mindustry*.
+An offline-first, **zero-dark-patterns** idle public transit tycoon built with React, TypeScript, and PixiJS v8 — inspired by *Mini Metro*, *Egg, Inc.*, *Idle Miner Tycoon*, *Idle Flight Manager*, *Cookie Clicker*, *Cities: Skylines*, *VBZ Zurich*, and the open-source spirit of *Mindustry*.
 
 **[Play Live on GitHub Pages](https://julianbrasse.github.io/idle_transit_game/)** | **[Map Studio](https://julianbrasse.github.io/idle_transit_game/map-builder.html)** | **[Download Android APK](https://github.com/julianbrasse/idle_transit_game/releases/latest)** | **[Wiki](https://github.com/julianbrasse/idle_transit_game/wiki)** | **[Discussions](https://github.com/julianbrasse/idle_transit_game/discussions)** | **[Issues](https://github.com/julianbrasse/idle_transit_game/issues)**
 
 ![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)
-![Version](https://img.shields.io/badge/Pre--release-v0.10.0-22D3EE.svg)
+![Version](https://img.shields.io/badge/Pre--release-v0.11.0-22D3EE.svg)
 
 ---
 
 ## Zero-Dark-Patterns Charter
 
 - **100% offline-capable PWA & Android APK** — installs and runs locally with zero server dependency after initial load.
-- **Zero ads** — no interstitials, banners, rewarded videos, or tracking SDKs.
-- **Zero IAP / premium currencies** — one transparent operating currency per city plus earned Blueprints.
-- **Zero artificial wait timers & zero cash upkeep taxes** — upgrades, repairs, and route changes apply immediately with `$0` passive maintenance drain.
-- **Zero offline punishment** — offline earnings use monotonic UTC timestamps (expandable from `2h` up to **Unlimited** via Research) and never charge fines, drop Happiness, or break down vehicles offline.
+- **Zero ads & zero IAP** — no interstitials, banners, rewarded videos, premium currencies, or tracking SDKs.
+- **Zero artificial wait timers & `$0` passive upkeep** — upgrades, repairs, and route edits apply immediately with zero recurring cash maintenance drain.
+- **Zero offline punishment** — offline earnings use monotonic UTC timestamps (`2h → 6h → 12h → 24h → Unlimited` via Research) and never charge fines, lower Happiness, or break down vehicles offline.
 
 ---
 
-## Features (v0.10.0 Pre-release)
+## Highlights (`v0.11.0` Pre-release)
 
-- **IBM Plex Brand Typography & Accessible Light/Dark Themes:** Bundled 100% offline **`IBM Plex Sans Variable`** + **`IBM Plex Mono`** (Web, PWA, APK, Map Studio, and PixiJS canvas), WCAG-legible light-mode amber/gold/coral overrides, **zero undefined CSS variables** (enforced in tests & CI), and an optional **Okabe-Ito colorblind-safe 12-color transit line palette**.
-- **Express Skip-Stop, Live Wear Telemetry & 5-Minute Sparkline:** Toggle **Express Skip-Stop** on multi-stop lines (`+35%` speed, `+20%` fare receipt bonus, serves Hub/Gateway/Terminus/Interchanges). View live **`%/min` wear rate & reasons**, **`Est. $/m`** fare stepper previews, **5-minute rolling `$/m` + `riders/m` sparklines**, translucent **175m station catchment rings**, and **Recall Worn / Dispatch All** depot quick actions.
-- **VBZ Zone Tariff, `$0.25` Fare Rounding & Live Receipts:** Multi-district lines charge higher zone passes (`1Z 1.00×`, `2Z 1.35×`, `3Z 1.75×`, `4+Z 2.15×`, plus `+0.35×` Gateway Hub bonus) with `$0.25` steps below `$10` (Elevated Rail default `$10`) and expandable **Fare Receipts**.
-- **Unified UI Kit & 100% Kit Modals:** Every modal (`Lines`, `Research`, `Contracts`, `Staff`, `Cities`, `Gazette`, `Offline`, `City Status`, `Settings & HQ`) and every upgrade row (incl. International Gateways & Depots) shares identical reusable `src/ui/kit/` anatomy. Fixed schedule matrix styling, opaque floating inspectors, 2×2 Depot stat grid, and unclipped mobile CTAs.
-- **Clean Gateway Aprons & Balanced Valenbrook Valley:** Gateways & landmarks render **on top of** roads so approach roads cleanly meet airport aprons, cruise quays, and rail concourses. All 5 built-in cities now sit **`<= 2.5×` district area ratio** with deduplicated dashed borders and zoom-compensated labels.
-- **Community Map Style Guide & Automated PR Validator:** Standardized cartography rules in **[docs/MAP_STYLE_GUIDE.md](./docs/MAP_STYLE_GUIDE.md)** plus **`scripts/validate-map.ts`** and **`.github/workflows/validate-community-map.yml`** checking PRs into `community-maps/*.json`.
-- **Reliable In-Place Android Updates & Node 24 CI:** Signed deterministically with `android/community-debug.keystore` (`0.10.0` / `versionCode 1000`), built on GitHub Actions using Node 24 action versions (`checkout@v7`, `setup-node@v7`, `upload-artifact@v7`, `action-gh-release@v3`, `setup-java@v5`).
+- **Android Home Screen Widgets, PWA Shortcuts & Desktop Live Sparkline:** Native Android `Network Pulse` (cash, `$/s`, happiness, live Offline Vault status, contracts) and `Gazette` widgets synced via `WidgetBridgePlugin`, PWA long-press shortcuts (`Map Studio`, `Fares`, `Contracts`), and a compact clickable 5-minute **Live Sparkline Mini-Widget** on desktop.
+- **6-Step Interactive Starter Guide:** Replaces the tiny 3-step pill with a collapsible, step-by-step **Starter Guide** (with quick-jump buttons & **Replay Starter Guide** in Settings). Never re-appears on **City Switch** or **Prestige**.
+- **Lean Latin-Only IBM Plex Bundle (`< 500` APK Entries):** Bundles only `latin` (+ essential symbol/arrow) subsets of **`IBM Plex Sans Variable`** and **`IBM Plex Mono`**, dropping `.woff2` files from `35 → 6` and keeping the signed APK attachable and lean.
+- **Upgraded Commercial Airliner & Forward Taxi Physics:** Detailed wide-body jetliner (livery cheatline, swept wings, winglets, turbofan nacelles, landing lights, nav strobes, climb-out contrails) with continuous tangent-following curved taxiways and realistic gate pushback.
+- **VBZ Zone Tariff, Express Skip-Stop & 5-Min Telemetry:** Multi-district passes (`1Z 1.00×` → `4+Z 2.15×`, `+0.35×` Gateway, `1.20×` Express), `$0.25` fare steps below `$10` (Elevated Rail `$10`), expandable **Fare Receipts**, per-mode `Est. $/m`, wear rate (`%/min`), **Okabe-Ito colorblind-safe palette**, and translucent `175m` station catchment rings.
+- **5 Infinite-Edge Cities + Auto-Bundled Community Maps:** *Vespera Bay*, *Aurelia Crossing*, *Montclair Basin*, *Solara Peninsula*, and `4400×3200` landlocked *Valenbrook Valley* (`<= 2.5×` district balance). Validated `.json` PRs merged into `community-maps/` auto-bundle into the game via Vite `import.meta.glob`.
+- **Clean Docs & Automated CI:** Fully rewritten `DESIGN.md`, `STYLEGUIDE.md`, `README.md`, `CONTRIBUTING.md`, Wiki, and in-game Field Manual matching `v0.11.0`, plus **zero undefined CSS variables** and **zero `g.arc()`** gates in Vitest & GitHub Actions.
 
 ---
 
@@ -48,35 +47,29 @@ An offline-first, **zero-dark-patterns** idle public transit tycoon built with R
 
 ```bash
 npm install
-npm run dev       # Start Vite dev server (game + /map-builder.html)
-npm run typecheck # Run TypeScript check
-npm test          # Run Vitest simulation suite
-npm run build     # Build multi-page bundle into dist/
+npm run dev          # Start Vite dev server (game + /map-builder.html)
+npm run typecheck    # Run TypeScript check
+npm test             # Run Vitest simulation & CSS variable suite
+npm run build        # Build multi-page bundle into dist/
+npm run validate:map # Bundle scripts/validate-map.ts
 ```
 
 ### Android APK
+Signed deterministically with `android/community-debug.keystore` (`versionName` & `versionCode` parsed from `package.json`, e.g. `0.11.0` → `1100`):
 ```bash
 npm run android:sync
 cd android && ./gradlew assembleDebug
 ```
 
-### Tech Stack
-- **UI:** React 19, TypeScript 5.7, unified reusable component kit (`src/ui/kit/`), Lucide icons
-- **Map & Rendering:** PixiJS v8 (WebGL2) with zero-`arc()` vector cartography & living commuter agents
-- **Map Studio:** Standalone multi-page editor (`map-builder.html`) sharing design tokens & UI kit
-- **Mobile & Testing:** Capacitor 7 Android, Vite 6, Vitest 3, PWA Service Worker (`public/sw.js`)
-
 ---
 
 ## Documentation & Community
 
-- **[Wiki](https://github.com/julianbrasse/idle_transit_game/wiki)** — Deep dives on economy math, all 24 vehicles, all 5 cities, and Map Studio modding.
-- **[DESIGN.md](./DESIGN.md)** & **[STYLEGUIDE.md](./STYLEGUIDE.md)** — Architecture and visual design system specs.
-- **[CONTRIBUTING.md](./CONTRIBUTING.md)** — Submit bug reports, balance tweaks, PRs, or share custom `.idletransit-map.json` creations!
-- **Community Sharing:** Export maps from **Map Studio** and share them in [GitHub Discussions](https://github.com/julianbrasse/idle_transit_game/discussions) or via the Custom Map issue template.
-
----
+- **[Wiki](https://github.com/julianbrasse/idle_transit_game/wiki)** — Economy formulas, all 24 vehicles, all 5 cities, and modding guide.
+- **[DESIGN.md](./DESIGN.md)** & **[STYLEGUIDE.md](./STYLEGUIDE.md)** — Current `v0.11.0` architecture & visual design system.
+- **[docs/MAP_STYLE_GUIDE.md](./docs/MAP_STYLE_GUIDE.md)** & **[community-maps/](./community-maps/)** — Submit custom maps via automated PR validation!
+- **[CONTRIBUTING.md](./CONTRIBUTING.md)** — Bug reports, balance PRs, and project rules.
 
 ## License
 
-Licensed under the **[GNU General Public License v3.0 (GPL-3.0)](./LICENSE)** — inspired by *Mindustry*. You are free to use, study, share, and modify this project under the terms of GPL-3.0, keeping derivative works open source.
+Licensed under the **[GNU General Public License v3.0 (GPL-3.0)](./LICENSE)** — inspired by *Mindustry*.

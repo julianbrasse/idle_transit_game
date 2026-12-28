@@ -435,3 +435,51 @@
   padding: 5px 8px;
   font-size: 11px;
 }
+
+/* v0.11.0 Desktop Live Sparkline Mini-Widget */
+.desktop-sparkline-widget {
+  display: none;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-steel);
+  background: var(--surface-well);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms var(--ease-ui), background 140ms var(--ease-ui);
+}
+
+.desktop-sparkline-widget:hover {
+  border-color: var(--signal-cyan);
+  background: var(--surface-card-hi);
+}
+
+.desktop-sparkline-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.desktop-sparkline-widget .sparkline-legend {
+  display: none;
+}
+
+.desktop-sparkline-widget .sparkline-empty {
+  padding: 6px 0;
+  font-size: 10.5px;
+}
+
+@media (min-width: 900px) {
+  .desktop-sparkline-widget {
+    display: flex;
+  }
+}
+

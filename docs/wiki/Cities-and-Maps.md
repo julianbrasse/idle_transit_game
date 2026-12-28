@@ -6,7 +6,7 @@ Every built-in city features **7 balanced, non-overlapping districts** (`maxArea
 
 ## 1. Vespera Bay (Island)
 - **Biome:** Oceanic Coastal Estuary
-- **International Gateway:** **Vespera Intl Airport** (`airport`, `$2,500` Lv 1) — animated jetliner takeoff/approach corridor eastward.
+- **International Gateway:** **Vespera Intl Airport** (`airport`, `$2,500` Lv 1) — upgraded wide-body commercial airliner with forward-tangent curved taxiways, gate pushback, landing lights, nav strobes & climb-out contrails.
 - **Terrain Restrictions:** *West Botanic* (`alpine-steep` · No Tram), *Harbor Isle* (`car-free` · No Bus, local lanes only).
 
 ## 2. Aurelia Crossing (Island)

@@ -548,9 +548,6 @@ export function createAlpineValleyTemplate(): CityDef {
   };
 }
 
-/** Backwards-compatible alias for MapStudioApp imports */
-export const createSkiResortTemplate = createAlpineValleyTemplate;
-
 export function createBlankLandlockedTemplate(): CityDef {
   return {
     id: 'custom-valley',

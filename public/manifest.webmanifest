@@ -28,5 +28,25 @@
       "type": "image/png",
       "purpose": "any maskable"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "Map Studio",
+      "short_name": "Studio",
+      "description": "Design or remix custom transit maps",
+      "url": "./map-builder.html"
+    },
+    {
+      "name": "Fares & Finance",
+      "short_name": "Fares",
+      "description": "Check earnings sparklines and VBZ ticket pricing",
+      "url": "./?open=stats"
+    },
+    {
+      "name": "Daily Contracts",
+      "short_name": "Contracts",
+      "description": "Track today's 4 transit contracts",
+      "url": "./?open=contracts"
+    }
   ]
 }

@@ -592,28 +592,6 @@ export function getStationPlacementCost(cityState: CityState): number {
   return roundNiceCost(UPGRADE_COSTS.stationBase * Math.pow(UPGRADE_COSTS.stationScale, placed));
 }
 
-export function orderStopsForRoute(hubPos: Vec2, stops: Array<{ id: string; pos: Vec2 }>): string[] {
-  if (stops.length <= 1) return stops.map((s) => s.id);
-  const remaining = [...stops];
-  const ordered: typeof stops = [];
-  let cursor = hubPos;
-  while (remaining.length > 0) {
-    let bestIdx = 0;
-    let bestD = Infinity;
-    for (let i = 0; i < remaining.length; i++) {
-      const d = dist(cursor, remaining[i].pos);
-      if (d < bestD) {
-        bestD = d;
-        bestIdx = i;
-      }
-    }
-    const [picked] = remaining.splice(bestIdx, 1);
-    ordered.push(picked);
-    cursor = picked.pos;
-  }
-  return ordered.map((s) => s.id);
-}
-
 function buildCurvedWaterArc(a: Vec2, b: Vec2, via?: Vec2, bendRatio = 0.12, maxOffset = 34): Vec2[] {
   const mx = (a.x + b.x) * 0.5;
   const my = (a.y + b.y) * 0.5;

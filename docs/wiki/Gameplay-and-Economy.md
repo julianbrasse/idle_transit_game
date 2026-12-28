@@ -58,3 +58,9 @@ Outer districts expand outward organically from unlocked areas via **adjacency c
 - **International Gateways:** Upgrading to Lv 1 (`$2,500`) unlocks switching across all 5 built-in cities + custom maps and enables cash wires (`$3,000`–`$250,000` cap).
 - **Daily Contracts:** 4 deterministic daily objectives (`Easy`, `Standard`, `Hard`, `Major`) + **Daily Sweep Bonus (`$3,500 · +4 BP`)**.
 - **Whole-Company Prestige:** Requires 3+ cities with active Gateways (`Lv >= 1`) plus lifetime rider/cash thresholds; resets all cities for permanent Blueprints and **`+35%` global fares per Prestige**.
+
+## 8. Widgets, PWA Shortcuts & 6-Step Starter Guide
+
+- **6-Step Interactive Starter Guide:** Guides new players across the 3-stage pipeline, Hold to Boost/Drones, live Build Editor, Lines/Express/Schedules, Depots/VBZ Fares, and Districts/Research/Gateways. Collapsible to a compact pill, never re-appears after **City Switch** or **Prestige**, and replayable anytime via **Settings & HQ → Starter Guide**.
+- **Android Home Screen Widgets:** Install **Idle Transit · Network Pulse** (city, happiness, cash, `$/s`, live Offline Vault status, daily contracts) and **Idle Transit · Gazette** (latest headline & contract summary), synced locally via `SharedPreferences`.
+- **PWA Shortcuts & Desktop Live Sparkline:** Long-press the installed app icon for quick jumps (`Map Studio`, `Fares`, `Contracts`). On desktop (`>= 900px`), a clickable **5-Min Live Sparkline Mini-Widget** sits directly inside the right rail.

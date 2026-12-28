@@ -366,3 +366,130 @@
     max-width: none;
   }
 }
+
+/* v0.11.0 6-Step Interactive Starter Guide */
+.guide-card {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  width: min(440px, calc(100% - 20px));
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 12px 13px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+  border: 1.5px solid var(--signal-cyan);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  z-index: 22;
+}
+
+.guide-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.guide-card-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.guide-card-body {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.42;
+  color: var(--text-primary);
+}
+
+.guide-card-tip {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--text-secondary);
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-well);
+  border: 1px solid var(--border-steel);
+}
+
+.guide-card-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.guide-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--border-steel-hi);
+  transition: width 160ms var(--ease-ui), background 160ms var(--ease-ui);
+}
+
+.guide-dot.is-done {
+  background: var(--signal-emerald);
+}
+
+.guide-dot.is-active {
+  width: 18px;
+  background: var(--signal-cyan);
+}
+
+.guide-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.guide-mini-pill {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px 4px 10px;
+  border-radius: 999px;
+  background: var(--surface-card);
+  border: 1.5px solid var(--signal-cyan);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+  z-index: 22;
+}
+
+.guide-mini-expand {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: none;
+  background: transparent;
+  color: var(--signal-cyan);
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+@media (max-width: 600px) {
+  .guide-card {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    transform: none;
+    width: auto;
+    padding: 10px 11px;
+  }
+  .guide-mini-pill {
+    left: 10px;
+    bottom: 10px;
+  }
+}
+

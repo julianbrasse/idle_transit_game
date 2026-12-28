@@ -3159,8 +3159,9 @@ export class WorldStage {
     };
 
     if (gw.kind === 'airport') {
-      // Multi-phase 24s cycle: Approach -> Touchdown/Brake -> Taxi/Gate Dwell -> Takeoff Roll -> Climb-Out
-      const cycle = (this.animTime / 24) % 1;
+      // Multi-phase 26s cycle with true forward-tangent taxiways & realistic gate pushback:
+      // Approach -> Touchdown/Brake -> Forward Curved Exit Taxi -> Gate Dwell -> Pushback -> Forward Departure Taxi -> Takeoff Roll -> Climb-Out
+      const cycle = ((this.animTime / 26) + 0.26) % 1;
       const gx = gw.pos.x;
       const gy = gw.pos.y;
       let px = gx;
@@ -3168,138 +3169,249 @@ export class WorldStage {
       let ang = 0;
       let altScale = 1;
       let showBeacon = false;
+      let showLandingLights = false;
+      let showContrails = false;
 
       const farLeft = gx - needDist;
       const farRight = gx + needDist;
-      if (cycle < 0.24) {
-        // Final approach from west descending toward north runway threshold
-        const u = cycle / 0.24;
-        px = lerp(farLeft, gx - 160, u);
+      const exitTaxiPts: Vec2[] = [
+        { x: gx + 128, y: gy - 48 },
+        { x: gx + 150, y: gy - 32 },
+        { x: gx + 132, y: gy - 18 },
+        { x: gx + 38, y: gy - 18 },
+        { x: gx + 16, y: gy - 12 },
+      ];
+      const departTaxiPts: Vec2[] = [
+        { x: gx + 36, y: gy + 14 },
+        { x: gx - 130, y: gy + 18 },
+        { x: gx - 154, y: gy + 36 },
+        { x: gx - 142, y: gy + 52 },
+      ];
+
+      if (cycle < 0.22) {
+        // Final approach from west descending onto north runway
+        const u = cycle / 0.22;
+        px = lerp(farLeft, gx - 155, u);
         py = gy - 48;
         ang = 0;
         altScale = lerp(1.85, 1.0, u);
-      } else if (cycle < 0.38) {
+        showLandingLights = true;
+      } else if (cycle < 0.34) {
         // Touchdown & smooth ease-out deceleration along north runway
-        const u = easeOut((cycle - 0.24) / 0.14);
-        px = lerp(gx - 160, gx + 100, u);
+        const u = easeOut((cycle - 0.22) / 0.12);
+        px = lerp(gx - 155, gx + 128, u);
         py = gy - 48;
         ang = 0;
         altScale = 1.0;
-      } else if (cycle < 0.44) {
-        // Taxi turn into terminal gate apron
-        const u = (cycle - 0.38) / 0.06;
-        px = lerp(gx + 100, gx + 20, u);
-        py = lerp(gy - 48, gy - 30, u);
-        ang = lerp(0, Math.PI * 0.5, u);
+        showLandingLights = u < 0.4;
+      } else if (cycle < 0.46) {
+        // Forward curved exit taxiway into terminal gate apron (nose tracks tangent)
+        const u = (cycle - 0.34) / 0.12;
+        const samp = samplePoly(exitTaxiPts, u);
+        px = samp.pos.x;
+        py = samp.pos.y;
+        ang = samp.angle;
         altScale = 0.96;
         showBeacon = true;
       } else if (cycle < 0.58) {
-        // Gate dwell at terminal
-        px = gx + 20;
-        py = gy - 30;
-        ang = Math.PI * 0.5;
+        // Gate dwell facing terminal
+        px = gx + 16;
+        py = gy - 12;
+        ang = Math.PI;
         altScale = 0.96;
         showBeacon = Math.sin(this.animTime * 6) > 0;
       } else if (cycle < 0.64) {
-        // Taxi out to south departure runway threshold
+        // Realistic slow pushback onto inner taxiway (nose stays pointed at terminal)
         const u = (cycle - 0.58) / 0.06;
-        px = lerp(gx + 20, gx - 140, u);
-        py = lerp(gy - 30, gy + 52, u);
-        ang = lerp(Math.PI * 0.5, 0, u);
+        px = lerp(gx + 16, gx + 36, u);
+        py = lerp(gy - 12, gy + 14, u);
+        ang = lerp(Math.PI, Math.PI * 0.92, u);
+        altScale = 0.97;
+        showBeacon = Math.sin(this.animTime * 9) > 0;
+      } else if (cycle < 0.76) {
+        // Forward taxi west along inner taxiway & U-turn onto south runway threshold
+        const u = (cycle - 0.64) / 0.12;
+        const samp = samplePoly(departTaxiPts, u);
+        px = samp.pos.x;
+        py = samp.pos.y;
+        ang = samp.angle;
         altScale = 0.98;
         showBeacon = true;
-      } else if (cycle < 0.74) {
-        // Ease-in acceleration takeoff roll along south runway
-        const u = easeIn((cycle - 0.64) / 0.1);
-        px = lerp(gx - 140, gx + 150, u);
+      } else if (cycle < 0.84) {
+        // Ease-in takeoff roll east along south runway
+        const u = easeIn((cycle - 0.76) / 0.08);
+        px = lerp(gx - 142, gx + 150, u);
         py = gy + 52;
         ang = 0;
-        altScale = lerp(1.0, 1.06, Math.max(0, (u - 0.65) / 0.35));
+        altScale = lerp(1.0, 1.07, Math.max(0, (u - 0.6) / 0.4));
+        showLandingLights = true;
       } else {
-        // Lift-off & climb-out past east map edge
-        const u = (cycle - 0.74) / 0.26;
+        // Lift-off & climb-out past east map edge with faint contrails
+        const u = (cycle - 0.84) / 0.16;
         px = lerp(gx + 150, farRight, u);
         py = gy + 52;
         ang = 0;
-        altScale = lerp(1.06, 1.9, u);
+        altScale = lerp(1.07, 1.9, u);
+        showContrails = true;
+        showLandingLights = u < 0.3;
       }
 
+      const drawScale = altScale * 1.24;
       const c = Math.cos(ang);
       const s = Math.sin(ang);
-      const xf = (lx: number, ly: number, sc = altScale): [number, number] => [
+      const xf = (lx: number, ly: number, sc = drawScale): [number, number] => [
         px + (lx * c - ly * s) * sc,
         py + (lx * s + ly * c) * sc,
       ];
-      const shOff = 5 + (altScale - 0.96) * 38;
-      // Converging ground shadow
-      g.beginPath();
-      g.poly([
-        px + shOff + (-18 * c) * altScale, py + shOff + (-18 * s) * altScale,
-        px + shOff + (22 * c) * altScale, py + shOff + (22 * s) * altScale,
-        px + shOff + (-4 * c - 24 * s) * altScale, py + shOff + (-4 * s + 24 * c) * altScale,
-        px + shOff + (-10 * c) * altScale, py + shOff + (-10 * s) * altScale,
-        px + shOff + (-4 * c + 24 * s) * altScale, py + shOff + (-4 * s - 24 * c) * altScale,
-      ], true);
-      g.fill({ color: 0x020617, alpha: Math.max(0.14, 0.3 - (altScale - 1) * 0.14) });
+      const shOff = 4 + (altScale - 0.96) * 40;
+      const shAlpha = Math.max(0.12, 0.28 - (altScale - 1) * 0.14);
 
-      // Sleek twin-engine commercial jetliner (pure polygons, zero arc())
-      // Swept main wings with winglets
+      // Subtle twin contrails during climb-out
+      if (showContrails) {
+        const trailLen = 140;
+        g.beginPath();
+        g.moveTo(...xf(-6, -9.5));
+        g.lineTo(...xf(-6 - trailLen, -10.5));
+        g.moveTo(...xf(-6, 9.5));
+        g.lineTo(...xf(-6 - trailLen, 10.5));
+        g.stroke({ width: 3.4, color: 0xf8fafc, alpha: this.theme === 'dark' ? 0.26 : 0.48, cap: 'round' });
+      }
+
+      // Grounded converging shadow (fuselage + swept wings + tail)
       g.beginPath();
       g.poly([
-        ...xf(5, 0),
-        ...xf(-9, -24),
-        ...xf(-13, -24),
-        ...xf(-11, -20),
-        ...xf(-4, -3),
-        ...xf(-4, 3),
-        ...xf(-11, 20),
-        ...xf(-13, 24),
-        ...xf(-9, 24),
+        px + shOff + (23 * c) * drawScale, py + shOff + (23 * s) * drawScale,
+        px + shOff + (7 * c - 3 * s) * drawScale, py + shOff + (7 * s + 3 * c) * drawScale,
+        px + shOff + (-10 * c - 24 * s) * drawScale, py + shOff + (-10 * s + 24 * c) * drawScale,
+        px + shOff + (-13 * c - 22 * s) * drawScale, py + shOff + (-13 * s + 22 * c) * drawScale,
+        px + shOff + (-6 * c - 3 * s) * drawScale, py + shOff + (-6 * s + 3 * c) * drawScale,
+        px + shOff + (-16 * c - 2.6 * s) * drawScale, py + shOff + (-16 * s + 2.6 * c) * drawScale,
+        px + shOff + (-22 * c - 10 * s) * drawScale, py + shOff + (-22 * s + 10 * c) * drawScale,
+        px + shOff + (-23 * c) * drawScale, py + shOff + (-23 * s) * drawScale,
+        px + shOff + (-22 * c + 10 * s) * drawScale, py + shOff + (-22 * s - 10 * c) * drawScale,
+        px + shOff + (-16 * c + 2.6 * s) * drawScale, py + shOff + (-16 * s - 2.6 * c) * drawScale,
+        px + shOff + (-6 * c + 3 * s) * drawScale, py + shOff + (-6 * s - 3 * c) * drawScale,
+        px + shOff + (-13 * c + 22 * s) * drawScale, py + shOff + (-13 * s - 22 * c) * drawScale,
+        px + shOff + (-10 * c + 24 * s) * drawScale, py + shOff + (-10 * s - 24 * c) * drawScale,
+        px + shOff + (7 * c + 3 * s) * drawScale, py + shOff + (7 * s - 3 * c) * drawScale,
       ], true);
-      g.fill({ color: 0xe2e8f0, alpha: 0.98 });
-      g.stroke({ width: 1.1, color: 0x475569, alpha: 0.6 });
-      // Under-wing twin engine pods
-      g.beginPath();
-      g.poly([...xf(1, -10), ...xf(-5, -10), ...xf(-5, -7), ...xf(1, -7)], true);
-      g.poly([...xf(1, 7), ...xf(-5, 7), ...xf(-5, 10), ...xf(1, 10)], true);
-      g.fill(0x334155);
-      // Horizontal tail stabilizers
+      g.fill({ color: 0x020617, alpha: shAlpha });
+
+      // Warm forward landing light cones on approach & takeoff
+      if (showLandingLights) {
+        g.beginPath();
+        g.poly([...xf(19, -2), ...xf(54, -14), ...xf(54, 14), ...xf(19, 2)], true);
+        g.fill({ color: 0xfef08a, alpha: this.theme === 'dark' ? 0.22 : 0.14 });
+      }
+
+      // Wide-body swept main wings with wing-root fairings
       g.beginPath();
       g.poly([
-        ...xf(-13, 0),
-        ...xf(-20, -9.5),
-        ...xf(-22.5, -9.5),
-        ...xf(-18.5, 0),
-        ...xf(-22.5, 9.5),
-        ...xf(-20, 9.5),
+        ...xf(7, 0),
+        ...xf(4.5, -4.5),
+        ...xf(-9.5, -24.5),
+        ...xf(-13.8, -24.5),
+        ...xf(-11.2, -19.5),
+        ...xf(-5.8, -4.5),
+        ...xf(-5.8, 4.5),
+        ...xf(-11.2, 19.5),
+        ...xf(-13.8, 24.5),
+        ...xf(-9.5, 24.5),
+        ...xf(4.5, 4.5),
+      ], true);
+      g.fill({ color: 0xe2e8f0, alpha: 0.99 });
+      g.stroke({ width: 1.0, color: 0x475569, alpha: 0.65 });
+
+      // Trailing-edge flap seams & upturned livery winglets
+      g.beginPath();
+      g.moveTo(...xf(-4.8, -5.5));
+      g.lineTo(...xf(-10.8, -19.5));
+      g.moveTo(...xf(-4.8, 5.5));
+      g.lineTo(...xf(-10.8, 19.5));
+      g.stroke({ width: 0.85, color: 0x64748b, alpha: 0.55 });
+      g.beginPath();
+      g.poly([...xf(-10.5, -24.5), ...xf(-13.8, -24.5), ...xf(-13.2, -22.2), ...xf(-10.0, -22.2)], true);
+      g.poly([...xf(-10.5, 24.5), ...xf(-13.8, 24.5), ...xf(-13.2, 22.2), ...xf(-10.0, 22.2)], true);
+      g.fill(0x0284c7);
+
+      // Under-wing twin turbofan nacelles (pylon + cowl + dark fan core + exhaust)
+      for (const side of [-1, 1]) {
+        const ey = side * 9.5;
+        g.beginPath();
+        g.poly([...xf(2.6, ey - 1.7), ...xf(-4.8, ey - 1.4), ...xf(-4.8, ey + 1.4), ...xf(2.6, ey + 1.7)], true);
+        g.fill(0xcbd5e1);
+        g.stroke({ width: 0.8, color: 0x334155, alpha: 0.7 });
+        g.beginPath();
+        g.poly([...xf(2.8, ey - 1.25), ...xf(1.6, ey - 1.25), ...xf(1.6, ey + 1.25), ...xf(2.8, ey + 1.25)], true);
+        g.fill(0x0f172a);
+        g.beginPath();
+        g.poly([...xf(-4.8, ey - 1.0), ...xf(-6.2, ey - 0.7), ...xf(-6.2, ey + 0.7), ...xf(-4.8, ey + 1.0)], true);
+        g.fill(0x475569);
+      }
+
+      // Swept horizontal tailplane stabilizers
+      g.beginPath();
+      g.poly([
+        ...xf(-14, 0),
+        ...xf(-20.5, -10.5),
+        ...xf(-23, -10.5),
+        ...xf(-19.5, 0),
+        ...xf(-23, 10.5),
+        ...xf(-20.5, 10.5),
       ], true);
       g.fill(0xe2e8f0);
-      // Tapered fuselage body
+      g.stroke({ width: 0.9, color: 0x475569, alpha: 0.6 });
+
+      // Wide-body tapered fuselage
       g.beginPath();
       g.poly([
-        ...xf(22, 0),
-        ...xf(17, -2.8),
-        ...xf(8, -3.5),
-        ...xf(-14, -3.0),
-        ...xf(-22, 0),
-        ...xf(-14, 3.0),
-        ...xf(8, 3.5),
-        ...xf(17, 2.8),
+        ...xf(23, 0),
+        ...xf(19.5, -2.2),
+        ...xf(13, -3.5),
+        ...xf(6, -3.8),
+        ...xf(-12, -3.4),
+        ...xf(-18, -2.1),
+        ...xf(-23, 0),
+        ...xf(-18, 2.1),
+        ...xf(-12, 3.4),
+        ...xf(6, 3.8),
+        ...xf(13, 3.5),
+        ...xf(19.5, 2.2),
       ], true);
       g.fill(0xf8fafc);
-      g.stroke({ width: 1.2, color: 0x64748b, alpha: 0.55 });
-      // Cockpit windshield & vertical tailfin livery stripe
+      g.stroke({ width: 1.05, color: 0x475569, alpha: 0.6 });
+
+      // Subtle fuselage crown highlight + cyan livery cheatline stripes
       g.beginPath();
-      g.poly([...xf(18.5, 0), ...xf(15.2, -1.9), ...xf(14.5, 0), ...xf(15.2, 1.9)], true);
+      g.poly([...xf(16, -0.9), ...xf(-13, -0.9), ...xf(-13, 0.9), ...xf(16, 0.9)], true);
+      g.fill({ color: 0xffffff, alpha: 0.9 });
+      g.beginPath();
+      g.poly([...xf(13.5, -3.1), ...xf(-12.5, -2.8), ...xf(-12.5, -2.1), ...xf(13.5, -2.4)], true);
+      g.poly([...xf(13.5, 3.1), ...xf(-12.5, 2.8), ...xf(-12.5, 2.1), ...xf(13.5, 2.4)], true);
+      g.fill({ color: 0x0284c7, alpha: 0.78 });
+
+      // Multi-pane dark cockpit windshield
+      g.beginPath();
+      g.poly([...xf(19.8, 0), ...xf(16.6, -2.2), ...xf(15.6, -1.6), ...xf(17.1, 0), ...xf(15.6, 1.6), ...xf(16.6, 2.2)], true);
       g.fill(0x0f172a);
+
+      // Vertical tailfin with livery dorsal accent
       g.beginPath();
-      g.poly([...xf(-12, 0), ...xf(-22, -1.6), ...xf(-22, 1.6)], true);
-      g.fill(0x38bdf8);
-      if (showBeacon) {
+      g.poly([...xf(-11.5, 0), ...xf(-22.5, -1.7), ...xf(-23.2, 0), ...xf(-22.5, 1.7)], true);
+      g.fill(0x0284c7);
+
+      // Navigation strobes: port red, starboard green, white tail strobe
+      const strobeOn = Math.sin(this.animTime * 9) > 0.35;
+      g.beginPath();
+      g.circle(...xf(-11.5, -24.0), 1.6 * drawScale);
+      g.fill(0xef4444);
+      g.beginPath();
+      g.circle(...xf(-11.5, 24.0), 1.6 * drawScale);
+      g.fill(0x10b981);
+      if (strobeOn || showBeacon) {
         g.beginPath();
-        g.circle(...xf(-11, -23), 2.2);
-        g.circle(...xf(-11, 23), 2.2);
-        g.fill(0xfbbf24);
+        g.circle(...xf(-22.6, 0), 1.5 * drawScale);
+        g.fill(showBeacon ? 0xfbbf24 : 0xffffff);
       }
       return;
     }

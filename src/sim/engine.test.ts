@@ -99,10 +99,13 @@ import {
   setModeFarePrice,
   setSurgeHolding,
   simulateOffline,
+  advanceOnboarding,
+  ONBOARDING_TOTAL_STEPS,
+  resetOnboarding,
+  retreatOnboarding,
   switchCity,
   tickSimulation,
   toggleLineLoop,
-  triggerCharterPrestige,
   triggerCompanyPrestige,
   triggerDispatcher,
   unlockDistrict,
@@ -643,8 +646,9 @@ describe('Idle Transit v12 simulation core', () => {
     city.lifetimeRiders = 16000;
     city.lifetimeCashEarned = 70000;
     const bpBeforePrestige = state.company!.blueprints;
-    expect(triggerCharterPrestige(state).ok).toBe(true);
+    expect(triggerCompanyPrestige(state).ok).toBe(true);
     expect(state.company!.prestigeCount).toBe(1);
+    expect(state.company!.onboardingStep).toBe(ONBOARDING_TOTAL_STEPS);
     expect(state.company!.blueprints).toBeGreaterThan(bpBeforePrestige);
     expect(state.company!.achievementTiers['master-operator']).toBe(1);
     expect(state.cities['vespera-bay'].lifetimeRiders).toBe(0);
@@ -1524,5 +1528,31 @@ describe('Idle Transit v12 simulation core', () => {
       }
     }
     expect(missing).toEqual([]);
+  });
+
+  it('v0.11.0: 6-step onboarding guide caps cleanly, resets, and auto-completes on city switch & prestige', () => {
+    const state = createNewGame({
+      companyName: 'Guide Rail Co',
+      emblem: 'compass',
+      liveryColor: '#22D3EE',
+      startingCityId: 'vespera-bay',
+      startingMode: 'bus',
+      startingVariantId: 'solaris-urbino-12',
+    });
+    expect(state.company!.onboardingStep).toBe(0);
+    advanceOnboarding(state);
+    expect(state.company!.onboardingStep).toBe(1);
+    retreatOnboarding(state);
+    expect(state.company!.onboardingStep).toBe(0);
+    for (let i = 0; i < 10; i++) advanceOnboarding(state);
+    expect(state.company!.onboardingStep).toBe(ONBOARDING_TOTAL_STEPS);
+    expect(ONBOARDING_TOTAL_STEPS).toBe(6);
+
+    // Explicit replay resets to 0, then switching cities marks complete
+    resetOnboarding(state);
+    expect(state.company!.onboardingStep).toBe(0);
+    state.cities['vespera-bay'].gatewayLevel = 1;
+    switchCity(state, 'aurelia-crossing');
+    expect(state.company!.onboardingStep).toBe(ONBOARDING_TOTAL_STEPS);
   });
 });

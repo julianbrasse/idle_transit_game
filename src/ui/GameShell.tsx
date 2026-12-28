@@ -47,9 +47,12 @@ import {
   renameDepot,
   renameStation,
   reorderLineStop,
+  ONBOARDING_TOTAL_STEPS,
   repairAllVehicles,
   repairVehicle,
+  resetOnboarding,
   respondToCivicEvent,
+  retreatOnboarding,
   sellVehicle,
   sendCityTransfer,
   serviceLineTrack,
@@ -66,14 +69,13 @@ import {
   switchCity,
   tickSimulation,
   toggleLineLoop,
-  triggerCharterPrestige,
+  triggerCompanyPrestige,
   triggerDispatcher,
   unlockDistrict,
   unlockTechMode,
   unlockVariant,
   upgradeDepot,
   upgradeDispatcher,
-  upgradeInterchange,
   upgradeInternationalGateway,
   upgradeStage,
   upgradeVariant,
@@ -81,6 +83,7 @@ import {
 } from '../sim/engine';
 import { snapStationToRoadside, snapToShoreline } from '../sim/placement';
 import { saveGameToStorage } from '../sim/storage';
+import { syncAndroidWidgets } from '../sim/widgets';
 import type {
   BottleneckStage,
   CityId,
@@ -100,9 +103,8 @@ import { CompanyModal } from './CompanyModal';
 import { ContractsModal } from './ContractsModal';
 import { DispatchersModal } from './DispatchersModal';
 import { GazetteModal } from './GazetteModal';
+import { OnboardingGuide } from './OnboardingGuide';
 import {
-  IconChevronRight,
-  IconClose,
   IconHeatmap,
   IconMiniMap,
   IconMinus,
@@ -162,6 +164,7 @@ export function GameShell({
   const [snapToRoad, setSnapToRoad] = useState(true);
   const [showMiniMap, setShowMiniMap] = useState(false);
   const [showHeatmap, setShowHeatmap] = useState(false);
+  const [replayingGuide, setReplayingGuide] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const pausedRef = useRef(false);
@@ -193,6 +196,30 @@ export function GameShell({
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     toastTimerRef.current = window.setTimeout(() => setToast(null), 2600);
   };
+
+  // Handle PWA shortcut deep links (e.g. /?open=stats or /?open=contracts)
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const openParam = params.get('open');
+      if (openParam === 'stats') {
+        setStatsTab('finance');
+        setActiveModal('stats');
+      } else if (openParam === 'contracts') {
+        setActiveModal('contracts');
+      } else if (openParam === 'gazette') {
+        setActiveModal('gazette');
+      }
+      if (openParam) {
+        params.delete('open');
+        const nextSearch = params.toString();
+        const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+        window.history.replaceState({}, '', nextUrl);
+      }
+    } catch {
+      // Ignore query parsing failures
+    }
+  }, []);
 
   // Auto-release Boost whenever a modal opens, simulation pauses, or editor opens
   useEffect(() => {
@@ -668,8 +695,10 @@ export function GameShell({
       saveGameToStorage(stateRef.current);
       if (document.visibilityState === 'hidden') {
         void scheduleBackgroundNotifications(stateRef.current);
+        syncAndroidWidgets(stateRef.current, true);
       } else {
         void cancelPendingNotifications();
+        syncAndroidWidgets(stateRef.current);
       }
     };
     window.addEventListener('pagehide', persistOnHide);
@@ -1029,6 +1058,9 @@ export function GameShell({
 
   const handleUpgrade = (stageKey: BottleneckStage) => {
     const res = upgradeStage(stateRef.current, stageKey);
+    if (res.ok && (stateRef.current.company?.onboardingStep ?? 6) === 0) {
+      advanceOnboarding(stateRef.current);
+    }
     handleSimEvents(res.events);
     saveGameToStorage(stateRef.current);
     forceUiSync();
@@ -1270,50 +1302,37 @@ export function GameShell({
             />
           )}
 
-          {(company.onboardingStep ?? 3) < 3 &&
+          {(company.onboardingStep ?? ONBOARDING_TOTAL_STEPS) < ONBOARDING_TOTAL_STEPS &&
+            ((company.prestigeCount ?? 0) === 0 || replayingGuide) &&
             !selectedStation &&
             !networkDraft &&
             !activeModal && (
-              <div className="onboarding-pill" id="onboarding-hint-pill" role="status">
-                <span className="onboarding-step-badge mono">
-                  {(company.onboardingStep ?? 0) + 1}/3
-                </span>
-                <span className="onboarding-text">
-                  {(company.onboardingStep ?? 0) === 0
-                    ? 'Tap Build to place stops, move stations, or draw lines'
-                    : (company.onboardingStep ?? 0) === 1
-                      ? 'Tap a line badge (B1) to edit its route on the map'
-                      : 'Tap Treasury, Pulse, or Happiness for stats & fares'}
-                </span>
-                <button
-                  id="onboarding-next-btn"
-                  type="button"
-                  className="onboarding-icon-btn"
-                  onClick={() => {
-                    sfx.playClick();
-                    advanceOnboarding(stateRef.current);
-                    saveGameToStorage(stateRef.current);
-                    forceUiSync();
-                  }}
-                  aria-label="Next hint"
-                >
-                  <IconChevronRight size={14} />
-                </button>
-                <button
-                  id="onboarding-dismiss-btn"
-                  type="button"
-                  className="onboarding-icon-btn"
-                  onClick={() => {
-                    sfx.playClick();
-                    dismissOnboarding(stateRef.current);
-                    saveGameToStorage(stateRef.current);
-                    forceUiSync();
-                  }}
-                  aria-label="Dismiss hints"
-                >
-                  <IconClose size={13} />
-                </button>
-              </div>
+              <OnboardingGuide
+                step={company.onboardingStep ?? 0}
+                onPrev={() => {
+                  sfx.playClick();
+                  retreatOnboarding(stateRef.current);
+                  saveGameToStorage(stateRef.current);
+                  forceUiSync();
+                }}
+                onNext={() => {
+                  sfx.playClick();
+                  advanceOnboarding(stateRef.current);
+                  saveGameToStorage(stateRef.current);
+                  forceUiSync();
+                }}
+                onDismiss={() => {
+                  sfx.playClick();
+                  dismissOnboarding(stateRef.current);
+                  setReplayingGuide(false);
+                  saveGameToStorage(stateRef.current);
+                  forceUiSync();
+                }}
+                onOpenBuild={() => openEditor('new')}
+                onOpenLines={() => setActiveModal('lines')}
+                onOpenFares={() => openStatsModal('finance')}
+                onOpenManual={() => setActiveModal('manual')}
+              />
             )}
 
           {selectedStation && !networkDraft && (
@@ -1326,13 +1345,6 @@ export function GameShell({
               onBoostPlatform={(id) => {
                 const res = boostStationPlatform(stateRef.current, id);
                 handleSimEvents(res.events);
-                saveGameToStorage(stateRef.current);
-                forceUiSync();
-              }}
-              onUpgradeInterchange={(id) => {
-                const res = upgradeInterchange(stateRef.current, id);
-                handleSimEvents(res.events);
-                if (!res.ok && res.reason) showToast(res.reason);
                 saveGameToStorage(stateRef.current);
                 forceUiSync();
               }}
@@ -1864,10 +1876,11 @@ export function GameShell({
             forceUiSync();
           }}
           onTriggerPrestige={() => {
-            const res = triggerCharterPrestige(stateRef.current, Date.now());
+            const res = triggerCompanyPrestige(stateRef.current, Date.now());
             handleSimEvents(res.events);
             if (res.ok) {
               setSelectedStationId(null);
+              setReplayingGuide(false);
               stageRef.current?.recenter();
               setActiveModal(null);
             } else if (res.reason) {
@@ -1959,6 +1972,14 @@ export function GameShell({
           onClose={() => setActiveModal(null)}
           onOpenResearch={() => setActiveModal('research')}
           onOpenManual={() => setActiveModal('manual')}
+          onReplayGuide={() => {
+            resetOnboarding(stateRef.current);
+            setReplayingGuide(true);
+            setActiveModal(null);
+            setSelectedStationId(null);
+            saveGameToStorage(stateRef.current);
+            forceUiSync();
+          }}
           onRenameCompany={(newName) => {
             const res = renameCompany(stateRef.current, newName);
             handleSimEvents(res.events);

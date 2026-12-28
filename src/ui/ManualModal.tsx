@@ -47,9 +47,9 @@ export function ManualModal({ onClose }: ManualModalProps) {
       <div className="manual-body">
         {section === 'pipeline' && (
           <div className="manual-section">
-            <h3>1. Core Loop & 3-Stage Pipeline</h3>
+            <h3>1. Core Loop &amp; 3-Stage Pipeline</h3>
             <p>
-              Every city runs a continuous 3-stage commuter flow. Upgrading the narrowest stage clears bottlenecks and unlocks steady cash flow without dark patterns, ads, or wait timers.
+              Every city runs a continuous 3-stage commuter flow. Upgrading the narrowest stage clears bottlenecks and unlocks steady cash flow — zero ads, zero IAP, zero wait timers, and $0 passive upkeep taxes.
             </p>
             <div className="manual-grid">
               <div className="manual-card">
@@ -66,7 +66,7 @@ export function ManualModal({ onClose }: ManualModalProps) {
               </div>
             </div>
             <p className="manual-tip">
-              Overfilled stops (95%+ for 12s) trigger a Transit Crisis that slows earnings and adds fines. Upgrade Platforms, boost the unified Station Level (Lv 0–8), add a vehicle, or call a Staff boost to clear the jam.
+              Overfilled stops (95%+ for 12s) trigger a Transit Crisis that slows earnings and adds fines. Upgrade Platforms, raise the unified Station Level (Lv 0–8), deploy a vehicle, or call a Staff boost to clear the jam.
             </p>
           </div>
         )}
@@ -75,28 +75,28 @@ export function ManualModal({ onClose }: ManualModalProps) {
           <div className="manual-section">
             <h3>2. Plan &amp; Build Editor</h3>
             <p>
-              The simulation keeps running while you draft so you can earn funds while previewing new corridors. Panning, zooming, and drafting all work while paused too. Changes only charge money when you tap Apply.
+              The simulation keeps running while you draft so you can earn funds while previewing new corridors. Panning, zooming, and drafting all work while Paused. Changes only charge cash when you tap Apply.
             </p>
             <div className="manual-grid">
               <div className="manual-card">
-                <strong>Dynamic Infra &amp; Flat Fleet Cost</strong>
-                <span>New/moved corridors scale with horizontal distance × mode cost (-45% shared-corridor discount). Vehicle purchases are <strong>flat per-unit prices</strong>.</span>
+                <strong>Corridor Distance &amp; Flat Fleet Cost</strong>
+                <span>New/moved corridors scale with route length × mode rate (-45% shared-corridor discount). Vehicle units always deploy at flat prices.</span>
               </div>
               <div className="manual-card">
-                <strong>Physical Depots &amp; Bays</strong>
-                <span>Place &amp; upgrade Fleet Depots (Lv 1–5) on the map to expand citywide bay capacity. Lv 2+ Depots auto-repair broken vehicles — zero upkeep taxes!</span>
+                <strong>Per-Mode Depots &amp; Bays</strong>
+                <span>Place &amp; relocate mode Depots (Bus Depot, Tram Yard, Marine Drydock, Cable/Metro/Rail) beside roads or waterfronts to expand bay capacity and unlock scheduling.</span>
               </div>
               <div className="manual-card">
-                <strong>Time-of-Day Schedules</strong>
-                <span>Tune each line with 5 presets or per-period multipliers (Morning / Midday / Evening / Night at 0.5×–1.6×). Off-peak periods regenerate reliability.</span>
+                <strong>Express Skip-Stop (EXP)</strong>
+                <span>Toggle Express inside Lines → Route on any 3+ stop line to skip non-interchange stops at +35% speed and +20% ticket fare (1.20×).</span>
               </div>
               <div className="manual-card">
                 <strong>Adjacency District Charters</strong>
-                <span>Non-overlapping neighborhoods unlock outward from your starter core. Tap any locked district to inspect landmarks, restrictions, and adjacent links.</span>
+                <span>All 5 built-in cities have 7 balanced, non-overlapping districts (2 starter + 5 adjacent charters). Tap locked dashed zones to inspect landmarks &amp; rules.</span>
               </div>
             </div>
             <p className="manual-tip">
-              <strong>Map Studio (Custom Maps):</strong> Build Island or Landlocked River Valley cities in the standalone <strong>Map Studio</strong> and import them via Settings or Cities.
+              <strong>Map Studio &amp; Community Maps:</strong> Design Island or Landlocked River Valley maps in <strong>Map Studio</strong> and import them via Settings or Cities. Validated PRs in <code>community-maps/</code> bundle automatically!
             </p>
           </div>
         )}
@@ -105,23 +105,23 @@ export function ManualModal({ onClose }: ManualModalProps) {
           <div className="manual-section">
             <h3>3. Transit Modes, Priority Lanes &amp; Terrain</h3>
             <p>
-              Start with Bus (or Tram at founding) and unlock more modes in the permanent <strong>Research Tree</strong> using Blueprints and Cash. Locked modes stay collapsed until unlocked or expanded.
+              Start with Bus (or Tram at founding) and unlock 6 grounded modes + 24 real-world vehicle models in the permanent <strong>Research Tree</strong> using Blueprints and Cash.
             </p>
             <div className="manual-grid">
               <div className="manual-card">
                 <strong>Bus &amp; Tram (Surface)</strong>
-                <span>Follow real roads and bridges. Affected by street traffic unless upgraded with Shared Priority Lanes.</span>
+                <span>Default fares $3.75 / $5. Follow real road graphs &amp; bridges. Affected by street traffic unless upgraded with Shared Priority Lanes.</span>
               </div>
               <div className="manual-card">
                 <strong>Ferry &amp; Cable Car</strong>
-                <span>Ferry docks hug shorelines/lakes; Cable Cars cross water and steep ridges overhead — completely traffic-free.</span>
+                <span>Default fares $6.50 / $7. Ferry docks snap to coasts, lakes &amp; winding rivers; Cable Cars span hills &amp; water overhead — traffic-immune.</span>
               </div>
               <div className="manual-card">
                 <strong>Metro &amp; Elevated Rail</strong>
-                <span>Grade-separated high-capacity rapid corridors with zero street traffic and premium fare yields.</span>
+                <span>Default fares $7.50 / $10. Grade-separated high-capacity rapid corridors with zero street traffic and premium zone yields.</span>
               </div>
             </div>
-            <h4>Shared Priority Lanes (Bus &amp; Tram — 3 Tiers)</h4>
+            <h4>Shared Priority Lanes (Bus &amp; Tram)</h4>
             <ul className="manual-list">
               <li><strong>Mixed Traffic (0):</strong> Shares lanes with cars; full traffic delays apply.</li>
               <li><strong>Painted Transit Lane (1):</strong> -35% traffic delay across all surface lines.</li>
@@ -130,30 +130,35 @@ export function ManualModal({ onClose }: ManualModalProps) {
             </ul>
             <h4>Terrain Mode Restrictions (Outer Districts)</h4>
             <ul className="manual-list">
-              <li><strong>Car-Free Historic Zone:</strong> No Buses allowed (use Tram, Metro, Ferry, Cable Car, or Elevated Rail).</li>
-              <li><strong>Steep Alpine Ridge:</strong> No Trams allowed; steep grades add climb distance &amp; build cost (Cable Car shines!).</li>
+              <li><strong>Car-Free Historic Zone:</strong> Local roads only — no Buses allowed.</li>
+              <li><strong>Steep Alpine Ridge:</strong> No Trams allowed (Cable Car &amp; Metro shine!).</li>
+              <li><strong>Soft Silt / Height Limit:</strong> Used sparingly (<code>no-metro</code> / <code>no-elevated</code>) on specific districts.</li>
             </ul>
           </div>
         )}
 
         {section === 'economy' && (
           <div className="manual-section">
-            <h3>4. Economy, Depots &amp; Commuter Happiness</h3>
+            <h3>4. VBZ Zone Tariff, Depots &amp; Telemetry</h3>
             <p>
-              Real ticket income is collected when riders alight or clear through the Central Hub. Adjust ticket prices per mode in <strong>Stats &gt; Fares</strong> — lower fares boost ridership and Happiness, while higher fares raise revenue per ticket.
+              Real ticket income is collected when riders alight or clear the Central Hub. Fares use crisp <strong>$0.25 steps below $10</strong> and whole dollars ≥ $10. Tap any <strong>Fare Receipt</strong> pill to inspect the exact calculation breakdown.
             </p>
             <div className="manual-grid">
               <div className="manual-card">
-                <strong>Depots &amp; Schedules (Mid-Game)</strong>
-                <span>Unlocks after Gateway Lv 1 or your 2nd mode. Upgrade City Depots (Lv 0–6) for +1 unit/line every 2 levels, auto-repairs, and -8% upkeep/lv. Pick <strong>All-Day</strong>, <strong>Rush+</strong>, or <strong>Eco</strong> schedules per line.</span>
+                <strong>VBZ Multi-Zone Passes</strong>
+                <span>Lines spanning multiple districts earn automatic zone multipliers: 1Z 1.00×, 2Z 1.35×, 3Z 1.75×, 4+Z 2.15× — plus +0.35× for an active Gateway!</span>
               </div>
               <div className="manual-card">
-                <strong>Fair Upkeep Guarantee</strong>
-                <span>Active maintenance is capped at 35% of gross revenue, never pushes cash below $0, and is strictly <strong>$0 offline</strong>.</span>
+                <strong>Depots, Auto-Recall &amp; Maintenance</strong>
+                <span>Zero passive cash upkeep taxes! Lv 2+ Depots auto-repair worn vehicles; Lv 3+ automate track maintenance. Use <strong>Recall Worn</strong> &amp; <strong>Dispatch All</strong> inside Build → Depot.</span>
               </div>
               <div className="manual-card">
-                <strong>Offline Progress (100% Safe)</strong>
-                <span>Uses monotonic UTC timestamps so clock rollbacks never exploit rewards. Cities never lose cash or enter crisis offline.</span>
+                <strong>Schedules &amp; Night Surcharge</strong>
+                <span>Each line has 5 presets and a 4-period fleet matrix (35% / 65% / 85% / 100%) plus Night Fare Surcharges (Off / +25% / +50% / +75%).</span>
+              </div>
+              <div className="manual-card">
+                <strong>5-Min Sparklines &amp; Offline Vault</strong>
+                <span>Rolling 5-minute earnings &amp; rider sparklines appear in Stats, Settings, and the desktop sidebar. Offline progress uses monotonic UTC timestamps (2h → Unlimited via Research) with zero losses.</span>
               </div>
             </div>
           </div>
@@ -161,32 +166,32 @@ export function ManualModal({ onClose }: ManualModalProps) {
 
         {section === 'progression' && (
           <div className="manual-section">
-            <h3>5. Contracts, Staff, Gateways, Prestige &amp; Achievements</h3>
+            <h3>5. Cities, Staff, Gateways, Prestige &amp; Widgets</h3>
             <ul className="manual-list">
-              <li><strong>5 Built-In Cities + Custom Maps:</strong> Vespera Bay, Aurelia Crossing, Montclair Basin, Solara Peninsula, and landlocked <strong>Valenbrook Valley</strong> — plus any custom Island or Landlocked map built in <strong>Map Studio</strong>.</li>
-              <li><strong>Dynamic Fleet Pricing:</strong> Switching a line&apos;s vehicle model or transit mode charges the fair price delta across your fleet &amp; corridor infrastructure.</li>
+              <li><strong>5 Built-In Cities + Community Maps:</strong> Vespera Bay, Aurelia Crossing, Montclair Basin, Solara Peninsula, and landlocked <strong>Valenbrook Valley</strong> (4400×3200 with 2 rivers feeding a central lake).</li>
               <li><strong>Daily Contracts (4/day):</strong> Four tiered objectives refresh each calendar day. Claim all 4 for the <strong>Daily Sweep Bonus (+$3,500 · +4 BP)</strong>.</li>
-              <li><strong>Staff:</strong> Hire and promote 4 specialists (Corridor Chief, Hub Director, Fleet Engineer, Revenue Director). Assign them to a line or the Hub for passive boosts and active abilities.</li>
-              <li><strong>International Gateways:</strong> Upgrade your city&apos;s Airport, Cruise Port, Euro-Rail, or Highway terminal to Lv 1 to unlock multi-city switching, tourism boosts, and cash transfers.</li>
-              <li><strong>Whole-Company Prestige:</strong> Once 3+ cities have a Lv 1+ Gateway and network targets are met, reset all cities together for a permanent <strong>+35% global fare multiplier per Prestige</strong> and Blueprints. Research, modes, vehicle models/ranks, Blueprints, and Achievements persist forever.</li>
+              <li><strong>5 Staff Specialists:</strong> Hire, assign, and promote <em>Marta Vance</em>, <em>Kenji Sato</em>, <em>Elena Rostova</em>, <em>Devon Brooks</em>, and <em>Henrik Lind</em> (Depot Chief — instant fleet-wide repair).</li>
+              <li><strong>International Gateways:</strong> Upgrade your Airport, Cruise Port, or Euro-Rail hub to Lv 1 to unlock multi-city switching, population/tourism growth, and cash transfers.</li>
+              <li><strong>Whole-Company Prestige:</strong> Once 3+ cities have active Gateways (Lv 1+) and targets are met, reset cities together for permanent Blueprints and <strong>+35% global fares per Prestige</strong>. Research, modes, vehicle ranks, and Achievements persist forever.</li>
+              <li><strong>Accessibility &amp; Widgets:</strong> Toggle the <strong>Okabe-Ito colorblind-safe palette</strong> or replay the 6-step Starter Guide inside Settings &amp; HQ. Android adds <strong>Network Pulse</strong> &amp; <strong>Gazette</strong> home screen widgets, and PWA adds long-press app shortcuts.</li>
             </ul>
           </div>
         )}
 
         {section === 'controls' && (
           <div className="manual-section">
-            <h3>6. Controls & Keyboard Shortcuts</h3>
+            <h3>6. Controls &amp; Keyboard Shortcuts</h3>
             <div className="manual-shortcuts">
-              <div className="shortcut-row"><kbd>Space</kbd><span>Hold-to-Boost (ramps speed &amp; income; settles at 25% sustain floor while held)</span></div>
+              <div className="shortcut-row"><kbd>Space</kbd><span>Hold-to-Boost (ramps speed &amp; income; 25% sustain floor while held)</span></div>
               <div className="shortcut-row"><kbd>P</kbd><span>Pause / Resume simulation</span></div>
               <div className="shortcut-row"><kbd>E</kbd><span>Open / Close Plan &amp; Build Editor</span></div>
               <div className="shortcut-row"><kbd>?</kbd><span>Open this Field Manual</span></div>
               <div className="shortcut-row"><kbd>Esc</kbd><span>Close active modal or exit Editor</span></div>
               <div className="shortcut-row"><kbd>Scroll / Pinch</kbd><span>Zoom map in &amp; out smoothly</span></div>
-              <div className="shortcut-row"><kbd>Drag</kbd><span>Pan across the island &amp; harbor</span></div>
+              <div className="shortcut-row"><kbd>Drag / WASD</kbd><span>Pan across the city &amp; harbor (works while Paused)</span></div>
             </div>
             <p className="manual-tip">
-              Tap aerial Courier Drones (or Golden Drones for 2× fares!) whenever they fly overhead for instant cash bursts.
+              Tap drifting Courier Drones (or Golden Drones for 2× fares!) whenever they fly overhead for instant cash bursts.
             </p>
           </div>
         )}

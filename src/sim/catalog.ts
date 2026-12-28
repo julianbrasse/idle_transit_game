@@ -29,8 +29,6 @@ export const MIN_STATION_SPACING = 84;
 export const CATCHMENT_RADIUS = 175;
 export const RELOCATION_COST = 75;
 export const NEW_LINE_COST = 600;
-export const CORPORATE_SEED_GRANT_AMOUNT = 1500;
-export const CORPORATE_SEED_GRANT_MIN_BALANCE = 2500;
 
 export const BASE_LINE_VEHICLE_CAP = 3;
 export const MAX_LINE_DEPOT_LEVEL = 5;
@@ -210,15 +208,6 @@ export const MODE_BASE_LINE_COST: Record<TransitMode, number> = {
   elevated: 4500,
 };
 
-export const MODE_UNLOCK_COST: Record<TransitMode, number> = {
-  bus: 0,
-  tram: 1000,
-  ferry: 2000,
-  cable: 2500,
-  metro: 5000,
-  elevated: 10000,
-};
-
 export const VBZ_ZONE_MULTIPLIERS = [1, 1.0, 1.35, 1.75, 2.15] as const;
 export const GATEWAY_ZONE_BONUS = 0.35;
 
@@ -300,9 +289,6 @@ export function resolveDisplayLineColor(hex: string, colorblind?: boolean): stri
   const idx = TRANSIT_COLORS.findIndex((c) => c.hex.toUpperCase() === norm);
   return idx >= 0 ? COLORBLIND_TRANSIT_COLORS[idx].hex : hex;
 }
-
-export const LIVERY_COLORS = TRANSIT_COLORS;
-export const LINE_COLOR_PALETTE: string[] = TRANSIT_COLORS.map((c) => c.hex);
 
 export const MODE_META: Record<
   TransitMode,

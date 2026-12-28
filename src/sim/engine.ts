@@ -3326,6 +3326,9 @@ export function switchCity(
   state.cities[state.activeCityId].surgeMultiplier = 1;
 
   state.activeCityId = targetCityId;
+  if (state.company) {
+    state.company.onboardingStep = ONBOARDING_TOTAL_STEPS;
+  }
   const target = state.cities[targetCityId];
   if (!target.founded) {
     target.founded = true;
@@ -3719,6 +3722,7 @@ export function triggerCompanyPrestige(
   const bp = status.rewardBp;
   const nextPrestige = (company.prestigeCount ?? 0) + 1;
   company.prestigeCount = nextPrestige;
+  company.onboardingStep = ONBOARDING_TOTAL_STEPS;
   company.blueprints += bp;
   company.totalBlueprintsEarned += bp;
 
@@ -3757,21 +3761,26 @@ export function triggerCompanyPrestige(
   return { ok: true, blueprintsAwarded: bp, events };
 }
 
-export function triggerCharterPrestige(
-  state: GameState,
-  nowMs: number = Date.now()
-): { ok: boolean; reason?: string; blueprintsAwarded: number; events: SimEvent[] } {
-  return triggerCompanyPrestige(state, nowMs);
-}
+export const ONBOARDING_TOTAL_STEPS = 6;
 
 export function advanceOnboarding(state: GameState): void {
   if (!state.company) return;
-  state.company.onboardingStep = Math.min(3, (state.company.onboardingStep ?? 0) + 1);
+  state.company.onboardingStep = Math.min(ONBOARDING_TOTAL_STEPS, (state.company.onboardingStep ?? 0) + 1);
+}
+
+export function retreatOnboarding(state: GameState): void {
+  if (!state.company) return;
+  state.company.onboardingStep = Math.max(0, (state.company.onboardingStep ?? 0) - 1);
 }
 
 export function dismissOnboarding(state: GameState): void {
   if (!state.company) return;
-  state.company.onboardingStep = 3;
+  state.company.onboardingStep = ONBOARDING_TOTAL_STEPS;
+}
+
+export function resetOnboarding(state: GameState): void {
+  if (!state.company) return;
+  state.company.onboardingStep = 0;
 }
 
 export function evaluateNetworkDraft(
