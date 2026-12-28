@@ -34,7 +34,7 @@
 
 .city-pulse-bar:hover {
   border-color: var(--signal-cyan);
-  background: var(--surface-elevated);
+  background: var(--surface-card-hi);
 }
 
 .pulse-cell {
@@ -107,7 +107,7 @@
 }
 
 .editor-target-pill.active {
-  background: var(--surface-elevated);
+  background: var(--surface-card-hi);
   color: var(--text-primary);
   border-color: var(--signal-cyan);
 }
@@ -330,7 +330,7 @@
   padding: 0 7px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--signal-cyan);
-  background: var(--bg-surface);
+  background: var(--surface-card);
   color: var(--text-primary);
   font-size: 12px;
   font-weight: 700;
@@ -409,74 +409,89 @@
 
 
 /* Time-of-Day Schedule Matrix */
-.sched-matrix {
+/* Time-of-Day Schedule Matrix (matching LineDetailsPanel.tsx) */
+.schedule-matrix {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 8px 10px;
-  border-radius: 10px;
+  padding: 8px;
+  border-radius: var(--radius-sm);
   background: var(--surface-well);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-steel);
 }
 
-.sched-periods {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  margin-top: 2px;
-}
-
-.sched-period-row {
+.schedule-matrix-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 4px 6px;
+  padding: 5px 7px;
   border-radius: 7px;
   border: 1px solid transparent;
 }
 
-.sched-period-row.is-now {
-  background: rgba(34, 211, 238, 0.09);
-  border-color: rgba(34, 211, 238, 0.32);
+.schedule-matrix-row.is-now {
+  background: var(--signal-cyan-soft);
+  border-color: var(--signal-cyan);
 }
 
-.sched-period-lbl {
-  font-size: 11.5px;
-  font-weight: 700;
+.schedule-period-label {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 68px;
+}
+
+.schedule-period-label strong {
+  font-size: 12px;
+  font-weight: 800;
   color: var(--text-primary);
-  white-space: nowrap;
+  line-height: 1.15;
 }
 
-.sched-period-lbl em {
-  font-style: normal;
+.schedule-period-label span {
   font-size: 10px;
   color: var(--text-muted);
-  margin-left: 3px;
+  line-height: 1.1;
 }
 
-.sched-freq-btns {
-  display: flex;
+.schedule-freq-pills {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
+  flex: 1;
 }
 
-.sched-freq-btn {
-  padding: 3px 7px;
-  font-size: 10.5px;
-  font-weight: 800;
+.schedule-freq-pill {
+  height: 28px;
+  padding: 0 4px;
   border-radius: 6px;
-  border: 1px solid var(--border-subtle);
-  background: var(--surface-panel);
+  border: 1px solid var(--border-steel-hi);
+  background: var(--surface-card);
   color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
   cursor: pointer;
+  white-space: nowrap;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
-.sched-freq-btn.is-active {
+.schedule-freq-pill:hover:not(.is-active) {
+  border-color: var(--signal-cyan);
+  color: var(--text-primary);
+}
+
+.schedule-freq-pill.is-active {
   background: var(--signal-cyan);
   border-color: var(--signal-cyan);
-  color: #06101c;
+  color: #041521;
+  font-weight: 800;
 }
 
+[data-theme='light'] .schedule-freq-pill.is-active {
+  color: #FFFFFF;
+}
 
 /* v0.9.0 Fare Receipt Toggle Pill & Breakdown */
 .receipt-pill {
@@ -504,8 +519,8 @@
   flex-direction: column;
   border-radius: var(--radius-sm);
   overflow: hidden;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface-2);
+  border: 1px solid var(--border-steel);
+  background: var(--surface-well);
 }
 .fare-receipt-head {
   width: 100%;
@@ -526,12 +541,12 @@
   padding: 8px 10px;
   border-radius: var(--radius-sm);
   background: rgba(15, 23, 42, 0.45);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-steel);
   font-size: 11.5px;
 }
 .fare-receipt-wrap .fare-receipt-body {
   border: none;
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--border-steel);
   border-radius: 0;
 }
 [data-theme='light'] .fare-receipt-body {
@@ -547,7 +562,7 @@
 .receipt-total {
   margin-top: 3px;
   padding-top: 5px;
-  border-top: 1px dashed var(--border-strong);
+  border-top: 1px dashed var(--border-steel-hi);
   font-weight: 800;
   color: var(--text-primary);
 }

@@ -151,6 +151,8 @@ export function serializeLeanBackup(state: GameState): string {
   const clone = JSON.parse(JSON.stringify(state)) as GameState;
   for (const city of Object.values(clone.cities)) {
     city.drones = [];
+    city.historyBuckets = [];
+    city.historyBucketAccumSec = 0;
     city.incomeLedger = (city.incomeLedger ?? []).slice(-12);
     if (city.analytics) {
       city.analytics.netCashHistory = (city.analytics.netCashHistory ?? []).slice(-16);
@@ -170,7 +172,7 @@ export function serializeLeanBackup(state: GameState): string {
   return JSON.stringify({
     format: 'idle-transit-backup',
     backupVersion: 2,
-    appVersion: '0.8.0',
+    appVersion: '0.10.0',
     exportedAtUtcMs: Date.now(),
     state: clone,
   });

@@ -25,6 +25,10 @@ import {
   collectDrone,
   connectStationToNearestLine,
   deleteDepot,
+  dispatchAllParkedVehicles,
+  recallWornVehicles,
+  toggleColorblindPalette,
+  toggleLineExpressMode,
   deleteStation,
   dismissOnboarding,
   emergencyRelief,
@@ -308,6 +312,10 @@ export function GameShell({
       window.removeEventListener('blur', onBlur);
     };
   }, [activeModal, depotPlaceMode, selectedDepotId, selectedDistrictId, selectedStationId]);
+
+  useEffect(() => {
+    stageRef.current?.setSelectedStationId(selectedStationId);
+  }, [selectedStationId]);
 
   const handleSimEvents = (events: SimEvent[]) => {
     const now = performance.now();
@@ -1572,6 +1580,25 @@ export function GameShell({
             stageRef.current?.panTo(dp.pos, 0.78, true);
           }}
           onMoveDepot={handleMoveDepot}
+          onRecallWorn={() => {
+            const r = recallWornVehicles(stateRef.current);
+            showToast(r.count > 0 ? `Recalled ${r.count} worn unit${r.count > 1 ? 's' : ''} to depot` : 'No worn active units (<65%) to recall');
+            saveGameToStorage(stateRef.current);
+            forceUiSync();
+          }}
+          onDispatchAllParked={() => {
+            const r = dispatchAllParkedVehicles(stateRef.current);
+            showToast(r.count > 0 ? `Dispatched ${r.count} ready unit${r.count > 1 ? 's' : ''}` : 'No rested units (>=50%) parked');
+            saveGameToStorage(stateRef.current);
+            forceUiSync();
+          }}
+          onToggleExpress={(lineId) => {
+            const r = toggleLineExpressMode(stateRef.current, lineId);
+            if (!r.ok && r.reason) showToast(r.reason);
+            else showToast(r.enabled ? 'Express Skip-Stop enabled (+35% speed, +20% fare)' : 'Express Skip-Stop disabled');
+            saveGameToStorage(stateRef.current);
+            forceUiSync();
+          }}
           onSelectVariant={(lineId, variantId) => {
             const res = setLineVariant(stateRef.current, lineId, variantId);
             handleSimEvents(res.events);
@@ -1761,6 +1788,13 @@ export function GameShell({
             saveGameToStorage(stateRef.current);
             forceUiSync();
           }}
+          onToggleExpress={(lineId) => {
+            const res = toggleLineExpressMode(stateRef.current, lineId);
+            if (!res.ok && res.reason) showToast(res.reason);
+            else showToast(res.enabled ? 'Express Skip-Stop enabled (+35% speed, +20% fare)' : 'Express Skip-Stop disabled');
+            saveGameToStorage(stateRef.current);
+            forceUiSync();
+          }}
           onSetLineCode={(lineId, code) => {
             const res = setLineCode(stateRef.current, lineId, code);
             handleSimEvents(res.events);
@@ -1933,6 +1967,12 @@ export function GameShell({
             forceUiSync();
           }}
           onToggleTheme={handleToggleTheme}
+          onToggleColorblind={() => {
+            toggleColorblindPalette(stateRef.current);
+            showToast(stateRef.current.company?.colorblindPalette ? 'Colorblind-safe line palette enabled' : 'Standard line palette restored');
+            saveGameToStorage(stateRef.current);
+            forceUiSync();
+          }}
           onToggleMute={handleToggleMute}
           onToggleNotifications={handleToggleNotifications}
           onSetAutoBackupCadence={(cad) => {

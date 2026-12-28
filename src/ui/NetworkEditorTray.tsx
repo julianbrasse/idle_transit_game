@@ -1,4 +1,10 @@
-import { MODE_DEPOT_META, MODE_META, MODE_ORDER } from '../sim/catalog';
+import {
+  MODE_DEPOT_META,
+  MODE_META,
+  MODE_ORDER,
+  getActiveTransitColors,
+  resolveDisplayLineColor,
+} from '../sim/catalog';
 import { formatMoney } from '../sim/engine';
 import type {
   CityState,
@@ -246,7 +252,8 @@ export function NetworkEditorTray({
         </div>
 
         <ColorSwatchPicker
-          value={draft.color}
+          colors={getActiveTransitColors(company.colorblindPalette)}
+          value={resolveDisplayLineColor(draft.color, company.colorblindPalette)}
           onChange={onChangeColor}
         />
       </div>

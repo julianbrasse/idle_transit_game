@@ -129,6 +129,12 @@ export function DepotInspector({
           <span>Auto-Repair</span>
           <strong className="mono">{bestRepair > 0 ? `${bestRepair}s/unit` : 'Unlocks Lv 2'}</strong>
         </div>
+        <div className="depot-stat-box">
+          <span>Track Maint</span>
+          <strong className="mono" style={{ color: depot.level >= DEPOT_TRACK_AUTO_MAINT_LEVEL ? 'var(--signal-emerald)' : 'var(--text-secondary)' }}>
+            {depot.level >= DEPOT_TRACK_AUTO_MAINT_LEVEL ? 'Auto Lv 3+' : 'Unlocks Lv 3'}
+          </strong>
+        </div>
       </div>
 
       <UpgradeRow

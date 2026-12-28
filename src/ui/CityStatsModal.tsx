@@ -5,6 +5,7 @@ import {
   MODE_META,
   MODE_ORDER,
   VBZ_ZONE_MULTIPLIERS,
+  resolveDisplayLineColor,
   createDefaultModeFarePrices,
 } from '../sim/catalog';
 import { getCityDef } from '../sim/cities';
@@ -15,10 +16,12 @@ import {
   getCityHiddenStats,
   getLineFareReceipt,
   getLineTrafficSpeedMult,
+  getModeEstimatedCashPerMin,
   getModeFareElasticity,
 } from '../sim/engine';
 import type { CityState, CompanyState, TransitMode } from '../sim/types';
 import { IconAnalytics, IconChevronDown, IconChevronUp, IconLock, IconMinus, IconPlus, ModeIcon } from './Icons';
+import { HistorySparkline } from './HistorySparkline';
 import { Badge, Button, Card, IconButton, Modal, SegmentedTabs } from './kit';
 
 interface CityStatsModalProps {
@@ -260,6 +263,14 @@ export function CityStatsModal({
 
           <Card>
             <div className="panel-row">
+              <span className="section-label">5-Minute History</span>
+              <Badge tone="cyan">Rolling 10s</Badge>
+            </div>
+            <HistorySparkline buckets={city.historyBuckets} />
+          </Card>
+
+          <Card>
+            <div className="panel-row">
               <span className="section-label">VBZ Zone Tariff</span>
               <Badge tone="gold">+{Math.round(GATEWAY_ZONE_BONUS * 100)}% Gateway Hub</Badge>
             </div>
@@ -308,6 +319,7 @@ export function CityStatsModal({
                   });
                 }
                 const demandMult = getModeFareElasticity(m, cur);
+                const estPerMin = getModeEstimatedCashPerMin(city, company, m, cur);
                 const ratio = cur / Math.max(1, preset.defaultPrice);
                 const happyHint =
                   ratio <= 0.05 ? '+10 Happiness' : ratio < 0.9 ? '+5 Happiness' : ratio > 1.3 ? '-12 Happiness' : ratio > 1.05 ? '-6 Happiness' : 'Neutral';
@@ -318,7 +330,7 @@ export function CityStatsModal({
                       <div>
                         <div style={{ fontWeight: 800, fontSize: 13 }}>{MODE_META[m].label}</div>
                         <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                          Demand {Math.round(demandMult * 100)}% · Net {formatFare(cur * t.globalFareMult)} (1Z) ·{' '}
+                          Demand {Math.round(demandMult * 100)}% · Est. {formatMoney(estPerMin)}/m · Net {formatFare(cur * t.globalFareMult)} (1Z) ·{' '}
                           <span style={{ color: ratio < 0.9 ? 'var(--signal-emerald)' : ratio > 1.05 ? 'var(--signal-coral)' : 'var(--text-muted)' }}>
                             {happyHint}
                           </span>
@@ -374,7 +386,7 @@ export function CityStatsModal({
                       onClick={() => setExpandedReceiptId(isOpen ? null : ln.id)}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flexWrap: 'wrap' }}>
-                        <span className="line-toggle-dot" style={{ background: ln.color }} />
+                        <span className="line-toggle-dot" style={{ background: resolveDisplayLineColor(ln.color, company.colorblindPalette) }} />
                         <strong className="mono">{ln.code}</strong>
                         <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                           {formatFare(receipt.displayFare)} · {receipt.zoneLabel} · {Math.round(ln.loadFactor * 100)}% load
@@ -412,6 +424,12 @@ export function CityStatsModal({
                           <div className="receipt-line">
                             <span>Express Routing R&amp;D</span>
                             <span className="mono">{receipt.rapidMult.toFixed(2)}×</span>
+                          </div>
+                        )}
+                        {receipt.expressMult > 1.001 && (
+                          <div className="receipt-line">
+                            <span>Express Skip-Stop</span>
+                            <span className="mono">{receipt.expressMult.toFixed(2)}×</span>
                           </div>
                         )}
                         {receipt.nightMult > 1.001 && (

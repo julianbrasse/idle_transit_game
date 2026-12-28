@@ -1,3 +1,5 @@
+import { getActiveTransitColors } from '../sim/catalog';
+import { HistorySparkline } from './HistorySparkline';
 import { useRef, useState } from 'react';
 import { ACHIEVEMENTS, MASTERPLAN_UPGRADES } from '../sim/catalog';
 import { getCityDef } from '../sim/cities';
@@ -22,7 +24,6 @@ import type { AutoBackupCadence, GameState } from '../sim/types';
 import {
   IconAnalytics,
   IconBook,
-  IconClose,
   IconDownload,
   IconEmblem,
   IconMoon,
@@ -34,7 +35,7 @@ import {
   IconTrophy,
   IconUpload,
 } from './Icons';
-import { Button, ColorSwatchPicker, StatBar } from './kit';
+import { Button, ColorSwatchPicker, StatBar, Modal, Badge } from './kit';
 
 interface CompanyModalProps {
   state: GameState;
@@ -43,6 +44,7 @@ interface CompanyModalProps {
   onOpenManual: () => void;
   onRenameCompany: (name: string) => void;
   onToggleTheme: () => void;
+  onToggleColorblind?: () => void;
   onToggleMute: () => void;
   onToggleNotifications: () => void;
   onSetAutoBackupCadence?: (cadence: AutoBackupCadence) => void;
@@ -52,24 +54,6 @@ interface CompanyModalProps {
   onResetGame: () => void;
 }
 
-function Sparkline({ values, color }: { values: number[]; color: string }) {
-  const pts = values.length >= 2 ? values : [0, values[0] ?? 0];
-  const min = Math.min(...pts);
-  const max = Math.max(...pts);
-  const span = Math.max(1, max - min);
-  const w = 260;
-  const h = 44;
-  const coords = pts.map((v, i) => {
-    const x = (i / Math.max(1, pts.length - 1)) * w;
-    const y = h - 4 - ((v - min) / span) * (h - 8);
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
-  });
-  return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="sparkline-svg" aria-label="Cash flow sparkline">
-      <polyline fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" points={coords.join(' ')} />
-    </svg>
-  );
-}
 
 export function CompanyModal({
   state,
@@ -78,6 +62,7 @@ export function CompanyModal({
   onOpenManual,
   onRenameCompany,
   onToggleTheme,
+  onToggleColorblind,
   onToggleMute,
   onToggleNotifications,
   onSetAutoBackupCadence,
@@ -93,6 +78,7 @@ export function CompanyModal({
   const fareMult = getAchievementFareMultiplier(company);
   const [nameDraft, setNameDraft] = useState(company.name);
   const [importText, setImportText] = useState('');
+  const [showPasteBox, setShowPasteBox] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [autoSnaps, setAutoSnaps] = useState<AutoBackupSnapshot[]>(() => loadAutoBackups());
@@ -215,32 +201,20 @@ export function CompanyModal({
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div
-        id="company-modal"
-        className="modal-sheet"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-label="Settings and HQ"
-      >
-        <div className="modal-header">
-          <div className="modal-title">
-            <IconSettings size={18} />
-            Settings &amp; HQ
-          </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close Settings and HQ">
-            <IconClose size={16} />
-          </button>
-        </div>
-
-        <div className="modal-body">
+    <Modal
+      id="company-modal"
+      title="Settings & HQ"
+      icon={<IconSettings size={18} />}
+      onClose={onClose}
+      closeLabel="Close Settings and HQ"
+    >
           <div className="panel-block">
-            <div className="panel-row" style={{ gap: 10, alignItems: 'flex-start' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <div
                   style={{
-                    width: 42,
-                    height: 42,
+                    width: 40,
+                    height: 40,
                     borderRadius: 10,
                     border: `2px solid ${company.liveryColor}`,
                     display: 'flex',
@@ -251,88 +225,71 @@ export function CompanyModal({
                     flexShrink: 0,
                   }}
                 >
-                  <IconEmblem id={company.emblem} size={22} />
+                  <IconEmblem id={company.emblem} size={20} />
                 </div>
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                    <input
-                      id="company-rename-input"
-                      type="text"
-                      className="text-input"
-                      style={{ height: 32, fontSize: 13, fontWeight: 800, padding: '0 8px' }}
-                      value={nameDraft}
-                      maxLength={28}
-                      aria-label="Company Name"
-                      onChange={(e) => setNameDraft(e.target.value)}
-                      onKeyDown={(e) => e.key === 'Enter' && handleRenameSubmit()}
-                    />
-                    <Button
-                      id="company-rename-save-btn"
-                      variant={nameDraft.trim() && nameDraft.trim() !== company.name ? 'primary' : 'surface'}
-                      size="sm"
-                      disabled={!nameDraft.trim() || nameDraft.trim() === company.name}
-                      onClick={handleRenameSubmit}
-                    >
-                      Save
-                    </Button>
-                  </div>
-                  <div className="mono" style={{ fontSize: 12, color: 'var(--signal-gold)', fontWeight: 700, marginTop: 4 }}>
-                    {company.blueprints} BP · Prestige ×{company.prestigeCount ?? 0} (+{(company.prestigeCount ?? 0) * 35}% fares)
-                  </div>
-                </div>
+                <input
+                  id="company-rename-input"
+                  type="text"
+                  className="text-input"
+                  style={{ height: 34, fontSize: 13.5, fontWeight: 800, padding: '0 10px', flex: 1, minWidth: 0 }}
+                  value={nameDraft}
+                  maxLength={28}
+                  aria-label="Company Name"
+                  onChange={(e) => setNameDraft(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleRenameSubmit()}
+                />
+                <Button
+                  id="company-rename-save-btn"
+                  variant={nameDraft.trim() && nameDraft.trim() !== company.name ? 'primary' : 'surface'}
+                  size="sm"
+                  disabled={!nameDraft.trim() || nameDraft.trim() === company.name}
+                  onClick={handleRenameSubmit}
+                >
+                  Save
+                </Button>
               </div>
-              <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                <div className="section-label">Ach. Bonus</div>
-                <div className="mono" style={{ fontWeight: 800, color: 'var(--signal-emerald)', fontSize: 15 }}>
-                  +{Math.round((fareMult - 1) * 100)}%
-                </div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                <Badge tone="gold">{company.blueprints} BP</Badge>
+                <Badge tone="gold">Prestige ×{company.prestigeCount ?? 0} (+{(company.prestigeCount ?? 0) * 35}%)</Badge>
+                <Badge tone="emerald">Ach +{Math.round((fareMult - 1) * 100)}%</Badge>
               </div>
             </div>
 
             <div className="settings-card" id="company-settings-card">
-              <div className="settings-row">
-                <span className="section-label">Preferences</span>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  <button
-                    id="settings-theme-btn"
-                    type="button"
-                    className="btn-secondary btn-sm"
-                    onClick={onToggleTheme}
-                  >
+              <div className="settings-row settings-row-stack">
+                <span className="section-label" style={{ alignSelf: 'flex-start' }}>Preferences</span>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6, width: '100%' }}>
+                  <button id="settings-theme-btn" type="button" className="btn-secondary btn-sm" style={{ justifyContent: 'center' }} onClick={onToggleTheme}>
                     {company.theme === 'dark' ? <IconSun size={14} /> : <IconMoon size={14} />}
-                    {company.theme === 'dark' ? 'Light' : 'Dark'}
+                    {company.theme === 'dark' ? 'Light Theme' : 'Dark Theme'}
                   </button>
-                  <button
-                    id="settings-mute-btn"
-                    type="button"
-                    className="btn-secondary btn-sm"
-                    onClick={onToggleMute}
-                  >
+                  <button id="settings-mute-btn" type="button" className="btn-secondary btn-sm" style={{ justifyContent: 'center' }} onClick={onToggleMute}>
                     {company.muted ? <IconMute size={14} /> : <IconSound size={14} />}
                     {company.muted ? 'Muted' : 'Sound On'}
                   </button>
-                  <button
-                    id="settings-notif-btn"
-                    type="button"
-                    className="btn-secondary btn-sm"
-                    onClick={onToggleNotifications}
-                  >
+                  <button id="settings-notif-btn" type="button" className="btn-secondary btn-sm" style={{ justifyContent: 'center' }} onClick={onToggleNotifications}>
                     {company.notificationsEnabled ? 'Alerts On' : 'Alerts Off'}
                   </button>
-                  <button
-                    id="settings-manual-btn"
-                    type="button"
-                    className="btn-secondary btn-sm"
-                    onClick={onOpenManual}
-                  >
+                  {onToggleColorblind && (
+                    <button
+                      id="settings-colorblind-btn"
+                      type="button"
+                      className={`btn-secondary btn-sm ${company.colorblindPalette ? 'active' : ''}`}
+                      style={{ justifyContent: 'center', borderColor: company.colorblindPalette ? 'var(--signal-cyan)' : undefined }}
+                      onClick={onToggleColorblind}
+                    >
+                      {company.colorblindPalette ? 'CB Palette: On' : 'CB Palette: Off'}
+                    </button>
+                  )}
+                  <button id="settings-manual-btn" type="button" className="btn-secondary btn-sm" style={{ gridColumn: '1 / -1', justifyContent: 'center' }} onClick={onOpenManual}>
                     <IconBook size={14} />
                     Field Manual
                   </button>
                 </div>
               </div>
-              <div className="settings-row">
-                <span className="section-label">Custom Maps</span>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <div className="settings-row settings-row-stack">
+                <span className="section-label" style={{ alignSelf: 'flex-start' }}>Custom Maps</span>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6, width: '100%' }}>
                   <a
                     id="settings-map-studio-link"
                     className="btn-primary btn-sm"
@@ -374,12 +331,13 @@ export function CompanyModal({
               <div className="settings-row">
                 <span className="section-label">Company Livery</span>
                 <ColorSwatchPicker
+                  colors={getActiveTransitColors(company.colorblindPalette)}
                   value={company.liveryColor}
                   onChange={onChangeLiveryColor}
                 />
               </div>
               <div className="settings-row settings-row-stack" id="company-github-links">
-                <span className="section-label">Community &amp; GitHub</span>
+                <span className="section-label" style={{ alignSelf: 'flex-start', textAlign: 'left' }}>Community &amp; GitHub</span>
                 <div className="github-links-grid">
                   <a
                     className="btn-secondary btn-sm github-link-btn"
@@ -429,14 +387,7 @@ export function CompanyModal({
                 {formatRate(city.telemetry.netCashPerSec)}
               </span>
             </div>
-            <Sparkline
-              values={
-                city.analytics?.netCashHistory?.length
-                  ? city.analytics.netCashHistory
-                  : [city.telemetry.netCashPerSec * 0.85, city.telemetry.netCashPerSec]
-              }
-              color="var(--signal-cyan)"
-            />
+            <HistorySparkline buckets={city.historyBuckets} />
             <div className="analytics-grid">
               <div className="analytics-cell">
                 <span className="stat-name">Population</span>
@@ -594,8 +545,8 @@ export function CompanyModal({
               <button type="button" className="btn-secondary btn-sm" onClick={handleCopyExport}>
                 Copy JSON
               </button>
-              <button type="button" className="btn-secondary btn-sm" onClick={handleImport}>
-                Paste JSON
+              <button id="toggle-paste-json-btn" type="button" className="btn-secondary btn-sm" onClick={() => setShowPasteBox((v) => !v)}>
+                {showPasteBox ? 'Hide Paste' : 'Paste JSON'}
               </button>
             </div>
 
@@ -654,13 +605,20 @@ export function CompanyModal({
               </div>
             )}
 
-            <textarea
-              className="text-input"
-              style={{ height: 64, padding: 8, fontSize: 12, fontFamily: 'var(--font-mono)', resize: 'none' }}
-              placeholder="Or paste exported JSON save here to restore..."
-              value={importText}
-              onChange={(e) => setImportText(e.target.value)}
-            />
+            {showPasteBox && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <textarea
+                  className="text-input"
+                  style={{ height: 72, padding: 8, fontSize: 12, fontFamily: 'var(--font-mono)', resize: 'none' }}
+                  placeholder="Paste exported JSON save here to restore..."
+                  value={importText}
+                  onChange={(e) => setImportText(e.target.value)}
+                />
+                <Button variant="primary" size="sm" onClick={handleImport}>
+                  Restore Pasted Save
+                </Button>
+              </div>
+            )}
             {feedback && <div style={{ fontSize: 12, color: 'var(--signal-cyan)' }}>{feedback}</div>}
           </div>
 
@@ -748,8 +706,6 @@ export function CompanyModal({
               )}
             </div>
           </div>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

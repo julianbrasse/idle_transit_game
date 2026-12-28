@@ -5,7 +5,7 @@ An offline-first, **zero-dark-patterns** idle public transit tycoon built with R
 **[Play Live on GitHub Pages](https://julianbrasse.github.io/idle_transit_game/)** | **[Map Studio](https://julianbrasse.github.io/idle_transit_game/map-builder.html)** | **[Download Android APK](https://github.com/julianbrasse/idle_transit_game/releases/latest)** | **[Wiki](https://github.com/julianbrasse/idle_transit_game/wiki)** | **[Discussions](https://github.com/julianbrasse/idle_transit_game/discussions)** | **[Issues](https://github.com/julianbrasse/idle_transit_game/issues)**
 
 ![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)
-![Version](https://img.shields.io/badge/Pre--release-v0.9.0-22D3EE.svg)
+![Version](https://img.shields.io/badge/Pre--release-v0.10.0-22D3EE.svg)
 
 ---
 
@@ -19,18 +19,15 @@ An offline-first, **zero-dark-patterns** idle public transit tycoon built with R
 
 ---
 
-## Features (v0.9.0 Pre-release)
+## Features (v0.10.0 Pre-release)
 
-- **VBZ Zone Tariff, `$0.25` Fare Rounding & Live Receipts:** Inspired by Zurich's VBZ fare zones, lines crossing more districts charge higher zone passes (`1Z 1.00×`, `2Z 1.35×`, `3Z 1.75×`, `4+Z 2.15×`, plus `+0.35×` Gateway Hub bonus). Fares use crisp `$0.25` steps below `$10` and whole dollars above, with expandable **Fare Receipts** in both Line Details and **Fares & Finance**, Happiness impact hints on fare steppers, and a **Network Telemetry** card surfacing boarding rate, stop dwell, traffic relief, and walk catchment.
-- **Distinctive Variable Typography & Modular CSS:** Bundled 100% offline **`Archivo Variable`** (UI signage) + **`Martian Mono Variable`** (tabular telemetry) across both Web/PWA/APK and PixiJS canvas, plus a clean 6-module stylesheet architecture (`base`, `topbar`, `inspectors`, `console`, `modals`, `editor`).
-- **Balanced Districts & Deduplicated Dashed Borders:** Rebalanced district sizes across all 5 built-in cities (zero overlaps, preserved car-free & adjacency invariants) with collinear border merging so locked district outlines draw once with crisp priority styling.
-- **5 Built-In Infinite-Edge Cities + Standalone Map Studio:** *Vespera Bay* (Airport), *Aurelia Crossing* (Cruise Port), *Montclair Basin* (Euro-Rail), *Solara Peninsula* (Volcanic Reef), and `4400×3200` landlocked ***Valenbrook Valley*** (2 winding rivers, central glacial lake, connected bridges & Euro-Rail corridor). Build or **clone all 5 built-in cities** as templates in **[Map Studio](./map-builder.html)** (wider initial zoom + full-width Hub Name).
-- **6 Transit Modes & 24 Real-World Models:** **Bus**, **Tram**, **Ferry**, **Cable Car**, **Metro**, and **Elevated Rail** — flat vehicle pricing, collapsible Research, streamlined **2-row Line cards** + **3-tab (`Fleet | Schedule | Route`)** Line Details with permanent upgrades consolidated in **Research**.
-- **Per-Mode Depots, Maintenance & Scheduling:** Build, move (`$75`), rename, and upgrade **per-mode Depots** (`Lv 1–5`, incl. *Marine Drydock* on coasts/lakes/rivers) directly inside the unified **Build** editor (with a **City Depots** overview list on desktop). Depots unlock scheduling, Auto-Recall thresholds, soft bay capacity (`1.5×` wear over bays), Condition recovery, line `trackCondition` wear, Lv 3+ auto-maintenance, and **Night Fare Surcharges** (`0%–+75%`).
-- **Lean Backups, Auto-Backup & Optional Cloud Sync:** 2×2 backup grid with native Android file export/share (`@capacitor/filesystem` + `@capacitor/share`), Web File System Access API picker, compact **lean JSON backups**, rolling **Auto-Backup snapshots** (`Off | Daily | Weekly | Monthly`), and collapsible optional **GitHub Gist Cloud Sync**.
-- **Reliable In-Place Android Updates & PR CI:** Versioned dynamically from `package.json` (`0.9.0` / `versionCode 900`), signed deterministically with `android/community-debug.keystore`, and checked automatically on every push/PR via `.github/workflows/ci.yml`.
-- **Hold-to-Boost, 5 Specialists, Daily Contracts & Prestige:** Hold Boost (or `Space`), hire/promote **5 specialists** (including **Henrik Lind, Depot Chief**), complete 4 Daily Contracts for a Daily Sweep Bonus, track 5-tier Achievements (`I–V`), and run **Whole-Company Prestige** for `+35%` global fares per cycle.
-- **Dark & Light Themes + Local Alerts:** *Midnight Metro Control* (dark default) & *Swiss Transit Atlas* (light), standardized spacing/type tokens + `<Stack>`/`<Cluster>` primitives, and opt-in Capacitor local notifications on Android.
+- **IBM Plex Brand Typography & Accessible Light/Dark Themes:** Bundled 100% offline **`IBM Plex Sans Variable`** + **`IBM Plex Mono`** (Web, PWA, APK, Map Studio, and PixiJS canvas), WCAG-legible light-mode amber/gold/coral overrides, **zero undefined CSS variables** (enforced in tests & CI), and an optional **Okabe-Ito colorblind-safe 12-color transit line palette**.
+- **Express Skip-Stop, Live Wear Telemetry & 5-Minute Sparkline:** Toggle **Express Skip-Stop** on multi-stop lines (`+35%` speed, `+20%` fare receipt bonus, serves Hub/Gateway/Terminus/Interchanges). View live **`%/min` wear rate & reasons**, **`Est. $/m`** fare stepper previews, **5-minute rolling `$/m` + `riders/m` sparklines**, translucent **175m station catchment rings**, and **Recall Worn / Dispatch All** depot quick actions.
+- **VBZ Zone Tariff, `$0.25` Fare Rounding & Live Receipts:** Multi-district lines charge higher zone passes (`1Z 1.00×`, `2Z 1.35×`, `3Z 1.75×`, `4+Z 2.15×`, plus `+0.35×` Gateway Hub bonus) with `$0.25` steps below `$10` (Elevated Rail default `$10`) and expandable **Fare Receipts**.
+- **Unified UI Kit & 100% Kit Modals:** Every modal (`Lines`, `Research`, `Contracts`, `Staff`, `Cities`, `Gazette`, `Offline`, `City Status`, `Settings & HQ`) and every upgrade row (incl. International Gateways & Depots) shares identical reusable `src/ui/kit/` anatomy. Fixed schedule matrix styling, opaque floating inspectors, 2×2 Depot stat grid, and unclipped mobile CTAs.
+- **Clean Gateway Aprons & Balanced Valenbrook Valley:** Gateways & landmarks render **on top of** roads so approach roads cleanly meet airport aprons, cruise quays, and rail concourses. All 5 built-in cities now sit **`<= 2.5×` district area ratio** with deduplicated dashed borders and zoom-compensated labels.
+- **Community Map Style Guide & Automated PR Validator:** Standardized cartography rules in **[docs/MAP_STYLE_GUIDE.md](./docs/MAP_STYLE_GUIDE.md)** plus **`scripts/validate-map.ts`** and **`.github/workflows/validate-community-map.yml`** checking PRs into `community-maps/*.json`.
+- **Reliable In-Place Android Updates & Node 24 CI:** Signed deterministically with `android/community-debug.keystore` (`0.10.0` / `versionCode 1000`), built on GitHub Actions using Node 24 action versions (`checkout@v7`, `setup-node@v7`, `upload-artifact@v7`, `action-gh-release@v3`, `setup-java@v5`).
 
 ---
 

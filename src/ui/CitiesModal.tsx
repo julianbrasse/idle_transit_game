@@ -8,7 +8,8 @@ import {
 } from '../sim/engine';
 import type { CityId, GameState } from '../sim/types';
 import { CityMapPreview } from './CityMapPreview';
-import { IconCity, IconClose, IconGlobe, IconLock, IconPlane, IconTransfer, IconUpload } from './Icons';
+import { IconCity, IconGlobe, IconLock, IconPlane, IconTransfer, IconUpload } from './Icons';
+import { Modal } from './kit';
 
 interface CitiesModalProps {
   state: GameState;
@@ -36,25 +37,13 @@ export function CitiesModal({
   const [importMsg, setImportMsg] = useState<string | null>(null);
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div
-        id="cities-modal"
-        className="modal-sheet"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-label="Multi-City Network"
-      >
-        <div className="modal-header">
-          <div className="modal-title">
-            <IconCity size={18} />
-            Multi-City Network
-          </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close Cities">
-            <IconClose size={16} />
-          </button>
-        </div>
-
-        <div className="modal-body">
+    <Modal
+      id="cities-modal"
+      title="Multi-City Network"
+      icon={<IconCity size={18} />}
+      onClose={onClose}
+      closeLabel="Close Cities"
+    >
           {!switchingUnlocked && (
             <div className="gateway-banner" id="cities-gateway-lock-banner">
               <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 900, fontSize: 13, color: 'var(--signal-gold)' }}>
@@ -232,8 +221,6 @@ export function CitiesModal({
               </div>
             );
           })}
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

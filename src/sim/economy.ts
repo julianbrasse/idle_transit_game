@@ -699,7 +699,8 @@ export function getLineTicketFare(
   const rapidMult = isRapidMode(line.mode) ? expressMpMult : 1;
   const isNight = getDayPeriodForHour(city.clockHour ?? 7.5) === 'night';
   const nightMult = isNight ? 1 + (line.nightFareSurchargePct ?? 0) / 100 : 1;
-  return basePrice * zone.zoneMult * totalMult * lineMgr.fareMult * rapidMult * nightMult;
+  const expressMult = line.expressMode ? 1.2 : 1.0;
+  return basePrice * zone.zoneMult * totalMult * lineMgr.fareMult * rapidMult * nightMult * expressMult;
 }
 
 export function getLineFareReceipt(
@@ -715,6 +716,7 @@ export function getLineFareReceipt(
   lineMgrMult: number;
   rapidMult: number;
   nightMult: number;
+  expressMult: number;
   rawNetFare: number;
   displayFare: number;
 } {
@@ -727,8 +729,9 @@ export function getLineFareReceipt(
   const rapidMult = isRapidMode(line.mode) ? expressMpMult : 1;
   const isNight = getDayPeriodForHour(city.clockHour ?? 7.5) === 'night';
   const nightMult = isNight ? 1 + (line.nightFareSurchargePct ?? 0) / 100 : 1;
+  const expressMult = line.expressMode ? 1.2 : 1.0;
   const rawNetFare =
-    basePrice * zone.zoneMult * global.totalMult * lineMgr.fareMult * rapidMult * nightMult;
+    basePrice * zone.zoneMult * global.totalMult * lineMgr.fareMult * rapidMult * nightMult * expressMult;
   return {
     basePrice,
     zoneLabel: zone.label,
@@ -738,6 +741,7 @@ export function getLineFareReceipt(
     lineMgrMult: Math.round(lineMgr.fareMult * 100) / 100,
     rapidMult: Math.round(rapidMult * 100) / 100,
     nightMult: Math.round(nightMult * 100) / 100,
+    expressMult,
     rawNetFare,
     displayFare: roundDisplayFare(rawNetFare),
   };
@@ -884,4 +888,74 @@ export function computeMoraleBreakdown(
   const rawTarget = factors.reduce((s, f) => s + f.delta, 0);
   const target = Math.max(15, Math.min(100, Math.round(rawTarget)));
   return { target, factors };
+}
+
+export function isExpressStop(
+  city: CityState,
+  line: TransitLineState,
+  stationId: string,
+): boolean {
+  if (!line.expressMode) return true;
+  const idx = line.stopIds.indexOf(stationId);
+  if (idx === 0 || idx === line.stopIds.length - 1) return true;
+  const st = city.stations.find((s) => s.id === stationId);
+  if (!st) return false;
+  if (st.isHub || st.isInternationalGateway) return true;
+  const servingCount = city.lines.filter((l) => l.stopIds.includes(stationId)).length;
+  return servingCount >= 2;
+}
+
+export function getLineWearRateInfo(
+  city: CityState,
+  company: CompanyState | null,
+  line: TransitLineState,
+): { wearPctPerMin: number; overBays: boolean; modeHasDepot: boolean; reasons: string[] } {
+  const modeHas = hasModeDepot(city, line.mode);
+  const modeBays = getModeDepotCapacity(city, company, line.mode);
+  const modeVehCount = city.vehicles.filter((v) => v.mode === line.mode).length;
+  const overBays = modeHas && modeVehCount > modeBays;
+  const vStats = getVariantEffectiveStats(getVariantById(line.variantId), company);
+  const lineMgr = getLineManagerPassive(city, line.id);
+  const schedEff = getLineActiveScheduleEffect(line, city.clockHour ?? 7.5, city);
+  const heavyLoad = line.congested && line.loadFactor >= 0.9;
+  const baseWear = heavyLoad
+    ? (100 - vStats.reliability) * 0.12 + 0.55
+    : (100 - vStats.reliability) * 0.015 + 0.08;
+  const overBayMult = overBays ? 1.5 : 1.0;
+  const rawPerSec = baseWear * overBayMult * lineMgr.wearMult * schedEff.wearMult;
+  const reasons: string[] = [];
+  if (!modeHas) reasons.push('No depot');
+  else if (overBays) reasons.push('1.5× over bays');
+  if (heavyLoad) reasons.push('Heavy load');
+  if (schedEff.wearMult > 1.1) reasons.push(`${schedEff.freqLabel} sched`);
+  if (lineMgr.wearMult < 0.95) reasons.push(`Mgr -${Math.round((1 - lineMgr.wearMult) * 100)}%`);
+  if (reasons.length === 0) reasons.push(modeHas ? 'Normal wear' : 'No depot');
+  return {
+    wearPctPerMin: Math.round(rawPerSec * 60 * 10) / 10,
+    overBays,
+    modeHasDepot: modeHas,
+    reasons,
+  };
+}
+
+export function getModeEstimatedCashPerMin(
+  city: CityState,
+  company: CompanyState | null,
+  mode: TransitMode,
+  price: number,
+): number {
+  const modeLines = city.lines.filter((l) => l.mode === mode);
+  if (modeLines.length === 0) return 0;
+  const { totalMult } = getGlobalFareBreakdown(city, company);
+  const elasticity = getModeFareElasticity(mode, price);
+  let totalPerMin = 0;
+  for (const ln of modeLines) {
+    const zone = getLineZoneInfo(city, ln);
+    const vehs = city.vehicles.filter((v) => v.lineId === ln.id && !v.brokenDown && v.serviceState !== 'parked').length;
+    const cap = getLineEffectiveCapacity(ln, getVariantById(ln.variantId).capacity, company);
+    const estRidersPerMin = Math.max(0.5, vehs * cap * Math.max(0.25, ln.loadFactor || 0.45) * elasticity * 0.55);
+    const ticket = price * zone.zoneMult * totalMult * (ln.expressMode ? 1.2 : 1.0);
+    totalPerMin += estRidersPerMin * ticket;
+  }
+  return Math.round(totalPerMin);
 }

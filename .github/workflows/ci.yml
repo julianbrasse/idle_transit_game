@@ -14,10 +14,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: 'npm'
@@ -30,6 +30,28 @@ jobs:
 
       - name: Simulation unit tests
         run: npm test
+
+      - name: Verify zero undefined CSS variables
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const dir = "src/styles";
+            const tokens = fs.readFileSync(path.join(dir, "tokens.css"), "utf8");
+            const defined = new Set([...tokens.matchAll(/(--[a-zA-Z0-9-]+)\s*:/g)].map(m => m[1]));
+            const missing = [];
+            for (const f of fs.readdirSync(dir).filter(x => x.endsWith(".css"))) {
+              const txt = fs.readFileSync(path.join(dir, f), "utf8");
+              for (const m of txt.matchAll(/var\((--[a-zA-Z0-9-]+)/g)) {
+                if (!defined.has(m[1])) missing.push(f + ": " + m[1]);
+              }
+            }
+            if (missing.length) {
+              console.error("Undefined CSS variables:", [...new Set(missing)]);
+              process.exit(1);
+            }
+            console.log("All CSS variables defined.");
+          '
 
       - name: Production Vite build
         run: npm run build

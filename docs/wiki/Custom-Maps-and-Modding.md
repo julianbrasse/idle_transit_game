@@ -32,4 +32,17 @@ Open **Map Studio** from the Founding screen, **Settings & HQ → Custom Maps**,
 | `landmarks` | Attractions with proximity demand bonuses (keep `>= 85px` clear of roads) |
 | `hubPos` & `gateway` | Central Interchange and International Gateway (`airport`, `cruise-port`, `euro-rail`, `highway-bridge`) + `edgeCorridor` |
 
-Share your favorite custom maps in [GitHub Discussions](https://github.com/julianbrasse/idle_transit_game/discussions) or via the [Custom Map Issue Template](https://github.com/julianbrasse/idle_transit_game/issues/new?template=custom_map.yml)!
+## Community Maps PR Workflow & Style Guide
+
+Every official and community map follows the **[Map Style & Submission Guide](https://github.com/julianbrasse/idle_transit_game/blob/main/docs/MAP_STYLE_GUIDE.md)** (`docs/MAP_STYLE_GUIDE.md`):
+- **7 districts** with **zero overlaps** and **`maxArea / minArea <= 2.5×`** area balance.
+- **Landmarks** kept **`>= 85px`** clear of every road segment centerline.
+- **Car-free zones** restricted strictly to `local` roads (zero `avenue`/`arterial`/`highway`).
+- **Seamless rivers & lakes**, connected bridges, and International Gateways drawn above approach roads.
+
+To submit a map via Pull Request:
+1. Export your `.json` from Map Studio using a lowercase hyphenated `id` (e.g., `alpine-fjord.json`).
+2. Save it to **`community-maps/<id>.json`** in a fork of the repo.
+3. Open a Pull Request — `.github/workflows/validate-community-map.yml` automatically runs `scripts/validate-map.ts` and posts pass/fail checks!
+
+Prefer not to use Git/PRs? Share it in [GitHub Discussions](https://github.com/julianbrasse/idle_transit_game/discussions) or via the [Custom Map Issue Template](https://github.com/julianbrasse/idle_transit_game/issues/new?template=custom_map.yml)!

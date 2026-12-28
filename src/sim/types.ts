@@ -407,6 +407,7 @@ export interface TransitLineState {
   recentEarnings?: Array<{ tSec: number; amount: number }>;
   cashPerMin?: number;
   isLoop: boolean;
+  expressMode?: boolean;
   loadFactor: number;
   stopIds: string[];
   segmentWaypoints: Record<number, Vec2>;
@@ -550,6 +551,8 @@ export interface CityState {
   population: number;
   tourismIndex: number;
   transfersSentTotal: number;
+  historyBuckets?: Array<{ cashPerMin: number; ridersPerMin: number }>;
+  historyBucketAccumSec?: number;
 }
 
 export interface CompanyState {
@@ -567,6 +570,7 @@ export interface CompanyState {
   theme: ThemeMode;
   muted: boolean;
   notificationsEnabled?: boolean;
+  colorblindPalette?: boolean;
   autoBackupCadence?: AutoBackupCadence;
   lastAutoBackupUtcMs?: number;
   corporateGrantSentCount: number;

@@ -1,3 +1,4 @@
+import { isExpressStop } from './economy';
 import {
   ACHIEVEMENTS,
   CATCHMENT_RADIUS,
@@ -1517,6 +1518,7 @@ function tickCityActive(
         surgeSpeedBoost *
         paceMult *
         (martaActive ? 1.8 : 1.0) *
+        (line.expressMode ? 1.35 : 1.0) *
         congestionSpeedMult;
 
       const deltaProg = (pxPerSec * dt) / effTotalLength;
@@ -1533,6 +1535,7 @@ function tickCityActive(
       let hitStop: { stationId: string; progress: number } | null = null;
       for (const sp of stopProgresses) {
         if (sp.stationId === v.atStationId) continue;
+        if (line.expressMode && !isExpressStop(city, line, sp.stationId)) continue;
         if (v.direction === 1 && prevProg < sp.progress && nextProg >= sp.progress) {
           hitStop = sp;
           break;
@@ -1771,6 +1774,16 @@ function tickCityActive(
     pushCap(city.analytics.netCashHistory, city.telemetry.netCashPerSec);
     pushCap(city.analytics.ridersPerMinHistory, Math.min(city.telemetry.fleetRate, city.telemetry.hubRate));
     pushCap(city.analytics.moraleHistory, city.morale);
+  }
+  city.historyBucketAccumSec = (city.historyBucketAccumSec ?? 0) + dt;
+  if (city.historyBucketAccumSec >= 10) {
+    city.historyBucketAccumSec = 0;
+    if (!Array.isArray(city.historyBuckets)) city.historyBuckets = [];
+    city.historyBuckets.push({
+      cashPerMin: Math.round(city.telemetry.actualCashPerSec * 60),
+      ridersPerMin: Math.round(Math.min(city.telemetry.fleetRate, city.telemetry.hubRate)),
+    });
+    if (city.historyBuckets.length > 30) city.historyBuckets.shift();
   }
 }
 
@@ -4604,4 +4617,50 @@ export function setAutoBackupCadence(
 ): void {
   if (!state.company) return;
   state.company.autoBackupCadence = cadence;
+}
+
+export function toggleColorblindPalette(state: GameState): void {
+  if (!state.company) return;
+  state.company.colorblindPalette = !state.company.colorblindPalette;
+}
+
+export function toggleLineExpressMode(
+  state: GameState,
+  lineId: string,
+): { ok: boolean; enabled?: boolean; reason?: string } {
+  const city = state.cities[state.activeCityId];
+  const line = city.lines.find((l) => l.id === lineId);
+  if (!line) return { ok: false, reason: 'Line not found.' };
+  if (!line.expressMode && line.stopIds.length < 3) {
+    return { ok: false, reason: 'Add at least 3 stops to enable Express Skip-Stop.' };
+  }
+  line.expressMode = !line.expressMode;
+  return { ok: true, enabled: line.expressMode };
+}
+
+export function recallWornVehicles(state: GameState): { count: number } {
+  const city = state.cities[state.activeCityId];
+  let count = 0;
+  for (const v of city.vehicles) {
+    if (v.brokenDown || v.serviceState === 'parked' || v.serviceState === 'servicing') continue;
+    if (v.reliability < 65 && hasModeDepot(city, v.mode)) {
+      v.serviceState = 'servicing';
+      v.dwellTimer = 0;
+      v.pendingBoard = false;
+      count++;
+    }
+  }
+  return { count };
+}
+
+export function dispatchAllParkedVehicles(state: GameState): { count: number } {
+  const city = state.cities[state.activeCityId];
+  let count = 0;
+  for (const v of city.vehicles) {
+    if (v.serviceState === 'parked' && !v.brokenDown && v.reliability >= 50) {
+      v.serviceState = 'active';
+      count++;
+    }
+  }
+  return { count };
 }

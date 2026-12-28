@@ -33,8 +33,10 @@ Idle Transit charges **`$0` passive cash upkeep** — fleet logistics revolve ar
 
 - **Physical Fleet Depots (`Lv 1–5`):** Build, move, rename, and upgrade Depots directly on the map inside unlocked districts. Depots must sit on **open solid land strictly off roads, bridges, rivers, and lakes** (real-time cyan/red placement ghost).
   - Starter *Central Depot* (`Lv 1`) provides **6 citywide fleet bays** (`+2` per level + **+2** per *Fleet Dispatch Slots* Research).
-  - **Lv 2+ Depots** automatically repair stalled vehicles over time (`0` cash cost).
-- **Time-of-Day Schedule Matrix (per line):** Choose from **5 presets** (*Balanced*, *Commuter Peak*, *Night Owl*, *Midday Express*, *Off-Peak Eco*) or dial individual frequencies across 4 periods (**Morning**, **Midday**, **Evening**, **Night**). Each line displays its live rolling **`$/m`** earnings readout.
+  - **Lv 2+ Depots** automatically repair stalled vehicles over time (`0` cash cost), and **Lv 3+** enables automatic track maintenance.
+  - **Fleet Quick Actions:** Trigger bulk **Recall Worn** and **Dispatch All** straight from the **Depot Inspector** to manage fleet condition with one tap.
+- **Express Skip-Stop (`EXP`):** Toggle **Express** mode on any line with **3+ stops** to skip local non-interchange stops at **`+35%` speed** and **`+20%` ticket fare (`1.20×`)**, shown cleanly in the **Fare Receipt** and live map line badge.
+- **Time-of-Day Schedule Matrix (per line):** Choose from **5 presets** (*Balanced*, *Commuter Peak*, *Night Owl*, *Midday Express*, *Off-Peak Eco*) or dial individual frequencies across 4 periods (**Morning**, **Midday**, **Evening**, **Night**). Each line displays its live rolling **`$/m`** earnings readout plus estimated wear rate (`%/min`).
 
 ## 5. Adjacency District Charters
 
@@ -42,11 +44,11 @@ Outer districts expand outward organically from unlocked areas via **adjacency c
 
 ## 6. VBZ Zone Tariff, Fare Receipts, Network Telemetry & Offline Progress
 
-- **VBZ Zone Tariff (Zurich-inspired):** Lines serving multiple districts automatically scale ticket yield (`1Z 1.00×`, `2Z 1.35×`, `3Z 1.75×`, `4+Z 2.15×`), plus **`+0.35×`** when serving an **International Gateway Hub**.
-- **Clean `$0.25` Fare Steps & Receipts:** Mode base fares step in crisp **`$0.25` increments below `$10`** and whole dollars `>= $10`. Tap the **Fare Receipt** pill inside **Line Details** or any row inside **Fares & Finance** to inspect the exact breakdown (`Base → Zone Pass → Global Mults → Line Manager → Rapid R&D → Night Surcharge = Net Fare`).
-- **Transparent Network Telemetry:** **Commuter Happiness** displays exact live simulation metrics: **Boarding rate (`/s`)**, **Stop Dwell (`s`)**, **Traffic Relief (`%`)**, and **Walk Catchment (`175m` base)**.
+- **VBZ Zone Tariff (Zurich-inspired):** Lines serving multiple districts automatically scale ticket yield (`1Z 1.00×`, `2Z 1.35×`, `3Z 1.75×`, `4+Z 2.15×`), plus **`+0.35×`** when serving an **International Gateway Hub** and **`1.20×`** in **Express** mode.
+- **Clean `$0.25` Fare Steps & Receipts:** Mode base fares step in crisp **`$0.25` increments below `$10`** and whole dollars `>= $10` (Elevated Rail starts at `$10`). Tap the **Fare Receipt** pill inside **Line Details** or any row inside **Fares & Finance** to inspect the exact breakdown (`Base → Zone Pass → Express → Global Mults → Line Manager → Rapid R&D → Night Surcharge = Net Fare`).
+- **5-Minute Earnings Sparklines & Transparent Telemetry:** **Fares & Finance** and **Settings & HQ** display a rolling **5-minute (`30 × 10s`)** cash/rider **History Sparkline**, plus per-mode **`Est. $/m`** projections. **Commuter Happiness** displays exact live simulation metrics: **Boarding rate (`/s`)**, **Stop Dwell (`s`)**, **Traffic Relief (`%`)**, and **Walk Catchment (`175m` base, visually highlighted when selecting a station)**.
 - Non-Hub stops pay fares immediately on alighting; Central Hub fares escrow into `hubPendingCash` and clear through the Hub gates.
-- **Per-Mode Ticket Pricing:** Tune ticket prices per mode with demand elasticity and live Happiness impact hints (`+10` free / `+5` affordable / `-6` higher / `-12` premium).
+- **Per-Mode Ticket Pricing & Accessibility:** Tune ticket prices per mode with demand elasticity and live Happiness impact hints (`+10` free / `+5` affordable / `-6` higher / `-12` premium). Toggle the **Okabe-Ito colorblind-safe transit palette** (`CB Palette`) inside **Settings & HQ → Preferences**.
 - **Hold-to-Boost:** Holding Boost (or **`Space`**) ramps smoothly up to **`+100%`** base (higher with *Dispatch Overdrive*), boosting speed, Hub clearing, and fare income; sustains a **25% floor** when energy depletes.
 - **Offline Progress & Pause-Safe Planning:** Monotonic UTC timestamps guard offline earnings (`2h → 6h → 12h → 24h → Unlimited` via *Offline Vault Cap* Research). Zero offline losses or upkeep. Pan, zoom, and draft/drag-connect routes freely even while **Paused**.
 

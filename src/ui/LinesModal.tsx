@@ -3,6 +3,7 @@ import {
   MODE_META,
   MODE_ORDER,
   getVariantById,
+  resolveDisplayLineColor,
 } from '../sim/catalog';
 import {
   formatMoney,
@@ -51,6 +52,7 @@ interface LinesModalProps {
   onEditLineRoute: (lineId: string) => void;
   onStartBuildDepot?: (mode?: TransitMode) => void;
   onToggleLoop: (lineId: string) => void;
+  onToggleExpress?: (lineId: string) => void;
   onSetLineCode: (lineId: string, code: string) => void;
   onSetLineColor: (lineId: string, hex: string) => void;
   onReorderStop: (lineId: string, fromIdx: number, toIdx: number) => void;
@@ -83,6 +85,7 @@ export function LinesModal({
   onEditLineRoute,
   onStartBuildDepot,
   onToggleLoop,
+  onToggleExpress,
   onSetLineCode,
   onSetLineColor,
   onReorderStop,
@@ -172,9 +175,7 @@ export function LinesModal({
         const isExpanded = expandedId === line.id;
         const activeVar = getVariantById(line.variantId);
         const vehicles = city.vehicles.filter((v) => v.lineId === line.id);
-        const activeVehCount = vehicles.filter(
-          (v) => !v.brokenDown && v.serviceState !== 'parked' && v.serviceState !== 'servicing'
-        ).length;
+        const parkedVehCount = vehicles.filter((v) => v.serviceState === 'parked' || v.serviceState === 'servicing').length;
         const brokenCount = vehicles.filter((v) => v.brokenDown).length;
         const lowCondCount = vehicles.filter((v) => !v.brokenDown && v.reliability < 35).length;
         const lineCap = getLineVehicleCap(line, company, city);
@@ -203,7 +204,7 @@ export function LinesModal({
               >
                 <span
                   className="route-code"
-                  style={{ background: line.color, minWidth: 38, textAlign: 'center', flexShrink: 0 }}
+                  style={{ background: resolveDisplayLineColor(line.color, company.colorblindPalette), minWidth: 38, textAlign: 'center', flexShrink: 0 }}
                 >
                   {line.code}
                 </span>
@@ -214,7 +215,7 @@ export function LinesModal({
                     <span className="lc-model-sub">· {activeVar.manufacturer}</span>
                   </div>
                   <div className="lc-row-meta mono">
-                    <span>{activeVehCount}/{lineCap}</span>
+                    <span>{vehicles.length}/{lineCap}{parkedVehCount > 0 ? ` (${parkedVehCount}P)` : ''}</span>
                     <span>·</span>
                     <span>{loadPct}%</span>
                     <span>·</span>
@@ -254,7 +255,7 @@ export function LinesModal({
                   ? 'var(--signal-crimson)'
                   : loadPct >= 65
                     ? 'var(--signal-amber)'
-                    : line.color
+                    : resolveDisplayLineColor(line.color, company.colorblindPalette)
               }
             />
 
@@ -275,6 +276,7 @@ export function LinesModal({
                 onUpgradeVariant={onUpgradeVariant}
                 onPlaceOnLine={onPlaceOnLine}
                 onToggleLoop={onToggleLoop}
+                onToggleExpress={onToggleExpress}
                 onSetLineCode={onSetLineCode}
                 onSetLineColor={onSetLineColor}
                 onReorderStop={onReorderStop}
@@ -293,7 +295,7 @@ export function LinesModal({
 
       {/* Bottom CTAs */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: onStartBuildDepot ? 'repeat(2, minmax(0, 1fr))' : '1fr', gap: 8 }}>
           <Button
             id="lines-create-on-map-btn"
             variant="primary"

@@ -183,25 +183,27 @@ export function StationInspector({
               Pop <strong>{Math.round(city.population ?? 120000).toLocaleString()}</strong> · Tourism <strong>{Math.round(city.tourismIndex ?? 25)}%</strong>
             </span>
           </div>
-          <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-            {gwLvl === 0
-              ? 'Commission this gateway to unlock switching across all 4 cities, boost tourism fares, and enable inter-city cash wires.'
-              : `Wire limit: ${formatMoney(transferLimit)} · Sent: ${formatMoney(city.transfersSentTotal ?? 0)}. Each level adds +15K Pop, +8% Tourism & higher wire caps.`}
-          </div>
-          <Button
+          <UpgradeRow
             id="gateway-upgrade-btn"
-            variant={gwMaxed ? 'surface' : 'accent'}
-            size="sm"
-            fullWidth
-            disabled={gwMaxed || city.cash < gwCost}
-            onClick={onUpgradeGateway}
-          >
-            {gwMaxed
-              ? 'Gateway Max Level'
-              : gwLvl === 0
-                ? `Commission Gateway (${formatMoney(gwCost)})`
-                : `Upgrade to Lv ${gwLvl + 1} (${formatMoney(gwCost)})`}
-          </Button>
+            title={gwLvl === 0 ? 'Commission Gateway' : 'Expand International Gateway'}
+            level={gwLvl}
+            maxLevel={GATEWAY_MAX_LEVEL}
+            deltaText={
+              gwMaxed
+                ? `Max wire cap ${formatMoney(transferLimit)}`
+                : `+15K Pop · +8% Tourism · Higher wire cap`
+            }
+            subtitle={
+              gwLvl === 0
+                ? 'Unlocks switching across all 5 built-in cities & custom maps.'
+                : `Wire limit: ${formatMoney(transferLimit)} · Sent: ${formatMoney(city.transfersSentTotal ?? 0)}`
+            }
+            costText={formatMoney(gwCost)}
+            canAfford={city.cash >= gwCost}
+            maxed={gwMaxed}
+            accentColor="var(--signal-gold)"
+            onUpgrade={onUpgradeGateway}
+          />
         </div>
       )}
 

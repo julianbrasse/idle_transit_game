@@ -104,6 +104,9 @@ interface CommandConsoleProps {
   onStartBuildDepot?: (mode?: TransitMode) => void;
   onFocusDepot?: (depotId: string) => void;
   onMoveDepot?: (depotId: string) => void;
+  onRecallWorn?: () => void;
+  onDispatchAllParked?: () => void;
+  onToggleExpress?: (lineId: string) => void;
   onFocusStation: (stationId: string) => void;
   onRenameStation: (stationId: string, name: string) => void;
   onBoostStation: (stationId: string) => void;
@@ -174,6 +177,9 @@ export function CommandConsole({
   onStartBuildDepot,
   onFocusDepot,
   onMoveDepot,
+  onRecallWorn,
+  onDispatchAllParked,
+  onToggleExpress,
   onFocusStation,
   onRenameStation,
   onBoostStation,
@@ -261,6 +267,20 @@ export function CommandConsole({
                 <span className="section-label" style={{ margin: 0 }}>City Depots ({(city.depots ?? []).length})</span>
                 <Badge tone="cyan">{getCityDepotCapacity(city, company)} bays total</Badge>
               </div>
+              {(city.depots ?? []).length > 0 && (onRecallWorn || onDispatchAllParked) && (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6 }}>
+                  {onRecallWorn && (
+                    <Button id="depot-recall-worn-btn" size="sm" variant="surface" onClick={onRecallWorn}>
+                      Recall Worn
+                    </Button>
+                  )}
+                  {onDispatchAllParked && (
+                    <Button id="depot-dispatch-all-btn" size="sm" variant="surface" onClick={onDispatchAllParked}>
+                      Dispatch All
+                    </Button>
+                  )}
+                </div>
+              )}
               {(city.depots ?? []).length === 0 ? (
                 <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
                   No depots built yet. Pick a mode above and tap a roadside site (or waterfront for Marine Drydock) to place your first depot.
@@ -344,6 +364,7 @@ export function CommandConsole({
                   onUnlockVariant={onUnlockVariant}
                   onUpgradeVariant={onUpgradeVariant}
                   onToggleLoop={onToggleLoop}
+                  onToggleExpress={onToggleExpress}
                   onSetLineCode={onSetLineCode}
                   onSetLineColor={onSetLineColor}
                   onReorderStop={onReorderStop}
@@ -515,7 +536,7 @@ export function CommandConsole({
       rate: concourseRate,
       level: city.concourseLevel,
       cost: getUpgradeCost('concourse', city.concourseLevel),
-      delta: `+${curCapPct}→${nextCapPct}% · +8%$`,
+      delta: `+${curCapPct}→${nextCapPct}% · +8% fare`,
       icon: <IconConcourse size={12} />,
     },
     {
@@ -525,7 +546,7 @@ export function CommandConsole({
       rate: fleetRate,
       level: city.fleetLevel,
       cost: getUpgradeCost('fleet', city.fleetLevel),
-      delta: `${curSpdMult}→${nextSpdMult}×`,
+      delta: `${curSpdMult}→${nextSpdMult}× · -5% dwell`,
       icon: <IconBus size={12} />,
     },
     {
@@ -535,7 +556,7 @@ export function CommandConsole({
       rate: hubRate,
       level: city.hubLevel,
       cost: getUpgradeCost('hub', city.hubLevel),
-      delta: `+${curHubPct}→${nextHubPct}%`,
+      delta: `+${curHubPct}→${nextHubPct}% · +5% xfer`,
       icon: <IconRecenter size={12} />,
     },
   ];
@@ -709,7 +730,7 @@ export function CommandConsole({
           type="button"
           className="dock-btn primary"
           onClick={() => onOpenEditor(city.lines[0]?.id ?? 'new')}
-          title="Open Plan & Build Editor (B)"
+          title="Open Plan & Build Editor (E)"
         >
           <IconEditRoute size={17} strokeWidth={2.3} />
           <span>Build</span>
@@ -731,8 +752,8 @@ export function CommandConsole({
           onClick={onOpenResearch}
         >
           {company.blueprints > 0 && (
-            <span className="dock-badge" style={{ background: 'var(--signal-cyan)', color: '#031A26' }}>
-              {company.blueprints}
+            <span className="dock-badge" style={{ background: 'var(--signal-cyan)', color: 'var(--surface-console)' }}>
+              {company.blueprints >= 10000 ? `${Math.floor(company.blueprints / 1000)}K` : company.blueprints >= 1000 ? '999+' : company.blueprints}
             </span>
           )}
           <IconResearch size={17} strokeWidth={2.1} />
@@ -757,7 +778,7 @@ export function CommandConsole({
           onClick={onOpenDispatchers}
         >
           {readyDispatcherCount > 0 && (
-            <span className="dock-badge" style={{ background: 'var(--signal-emerald)', color: '#031A12' }}>
+            <span className="dock-badge" style={{ background: 'var(--signal-emerald)', color: '#FFFFFF' }}>
               {readyDispatcherCount}
             </span>
           )}

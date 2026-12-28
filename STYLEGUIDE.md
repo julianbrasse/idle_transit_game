@@ -64,10 +64,11 @@ Every visual element serves immediate gameplay readability:
 
 ## 3. Typography & Modular Stylesheets
 
-- **Zero external font CDN dependency (100% offline guaranteed):** Both variable fonts are bundled locally via `@fontsource-variable/*` packages (full `wdth` + `wght` axes).
-- **UI Headings & Labels (`--font-sans`):** `'Archivo Variable'` (neo-grotesk transit signage with `wdth` 62–125 & `wght` 100–900 axes, crisp `-0.015em` title tracking, and `0.08em` uppercase micro-labels).
-- **Numeric Telemetry (`--font-mono`):** `'Martian Mono Variable'` (`wdth` 75–112.5 & `wght` 100–800 axes) with `font-variant-numeric: tabular-nums` enforced on **every** live counter (cash, `$/s`, `riders/min`, station fill, fare receipts, cooldown timers) so digits never jitter horizontally.
-- **Minimum font size:** `12px` across all UI components and map labels.
+- **Zero external font CDN dependency (100% offline guaranteed):** Bundled locally via `@fontsource-variable/ibm-plex-sans` and `@fontsource/ibm-plex-mono` (400/500/600/700).
+- **UI Headings & Labels (`--font-sans`):** `'IBM Plex Sans Variable'` (neo-grotesk engineering signage with crisp `-0.015em` title tracking and `0.08em` uppercase micro-labels).
+- **Numeric Telemetry (`--font-mono`):** `'IBM Plex Mono'` with `font-variant-numeric: tabular-nums` enforced on **every** live counter (cash, `$/s`, `riders/min`, station fill, fare receipts, cooldown timers) so digits never jitter horizontally.
+- **Light-mode accessible signal contrast:** Dark-mode neon pigments (`#FBBF24`, `#F59E0B`, `#FB7185`, `#14B8A6`, `#38BDF8`) automatically map to WCAG-legible dark variants (`#B45309`, `#E11D48`, `#0F766E`, `#0369A1`) under `[data-theme='light']`.
+- **Zero undefined CSS variables:** Enforced automatically by both `engine.test.ts` and `.github/workflows/ci.yml`.
 - **Modular CSS (`src/styles/`):** `app.css` imports 6 focused stylesheets in strict cascade order — `base.css`, `topbar.css`, `inspectors.css`, `console.css`, `modals.css`, and `editor.css` — on top of `tokens.css` and `kit.css`.
 
 ---

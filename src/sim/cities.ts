@@ -1005,9 +1005,9 @@ const VV_BROOK_NE = [
   { x: 2420, y: 1360 },
 ];
 
-const VV_RING_WEST = sampleQuadCurve({ x: 540, y: 1620 }, { x: 380, y: 2020 }, { x: 780, y: 2380 }, 8);
+const VV_RING_WEST = sampleQuadCurve({ x: 540, y: 1620 }, { x: 420, y: 1980 }, { x: 880, y: 2120 }, 8);
 const VV_RING_NW = sampleQuadCurve({ x: 540, y: 1620 }, { x: 520, y: 1200 }, { x: 1220, y: 1120 }, 8);
-const VV_RING_SOUTH = sampleQuadCurve({ x: 780, y: 2380 }, { x: 1840, y: 2660 }, { x: 2860, y: 2260 }, 10);
+const VV_RING_SOUTH = sampleQuadCurve({ x: 880, y: 2120 }, { x: 1860, y: 2480 }, { x: 2860, y: 2260 }, 10);
 const VV_EAST_OUTER = sampleQuadCurve({ x: 3820, y: 2340 }, { x: 3740, y: 1940 }, { x: 3560, y: 1720 }, 6);
 
 export const VALENBROOK_VALLEY: CityDef = {
@@ -1039,14 +1039,14 @@ export const VALENBROOK_VALLEY: CityDef = {
   ],
   districts: [
     // 2 Starter Unlocked Core Districts (strictly non-overlapping!)
-    { id: 'vv-oldtown', name: 'Valenbrook Old Town', kind: 'core', polygon: rectPoly(960, 1080, 2860, 2160), demandDensity: 1.74, blockDensity: 0.86, baseHeight: 0.88, labelPos: { x: 1580, y: 1840 }, starterUnlocked: true, unlockCost: 0, adjacentDistrictIds: ['vv-meadow', 'vv-lakesouth', 'vv-hochgrat'] },
-    { id: 'vv-meadow', name: 'Meadow Flats', kind: 'residential', polygon: rectPoly(120, 1080, 960, 2470), demandDensity: 1.34, blockDensity: 0.62, baseHeight: 0.5, labelPos: { x: 540, y: 1820 }, starterUnlocked: true, unlockCost: 0, adjacentDistrictIds: ['vv-oldtown', 'vv-timber', 'vv-hochgrat'] },
+    { id: 'vv-oldtown', name: 'Valenbrook Old Town', kind: 'core', polygon: rectPoly(1080, 1020, 2680, 2120), demandDensity: 1.74, blockDensity: 0.86, baseHeight: 0.88, labelPos: { x: 1580, y: 1820 }, starterUnlocked: true, unlockCost: 0, adjacentDistrictIds: ['vv-meadow', 'vv-lakesouth', 'vv-hochgrat', 'vv-railhub'] },
+    { id: 'vv-meadow', name: 'Meadow Flats', kind: 'residential', polygon: rectPoly(120, 1020, 1080, 2220), demandDensity: 1.34, blockDensity: 0.62, baseHeight: 0.5, labelPos: { x: 560, y: 1780 }, starterUnlocked: true, unlockCost: 0, adjacentDistrictIds: ['vv-oldtown', 'vv-timber', 'vv-hochgrat'] },
     // 5 Non-Overlapping Expansion Zones (adjacency unlocks!)
-    { id: 'vv-lakesouth', name: 'South Shore', kind: 'market', polygon: rectPoly(1220, 2160, 2860, 3080), demandDensity: 1.5, blockDensity: 0.66, baseHeight: 0.62, labelPos: { x: 2040, y: 2740 }, unlockCost: 600, adjacentDistrictIds: ['vv-oldtown', 'vv-timber', 'vv-eastbank'] },
-    { id: 'vv-timber', name: 'Timber Village', kind: 'historic', polygon: rectPoly(120, 2470, 1220, 3080), demandDensity: 1.38, blockDensity: 0.58, baseHeight: 0.52, labelPos: { x: 660, y: 2780 }, unlockCost: 1500, modeRestriction: 'car-free', adjacentDistrictIds: ['vv-meadow', 'vv-lakesouth'] },
-    { id: 'vv-hochgrat', name: 'Hochgrat Ridge', kind: 'campus', polygon: rectPoly(120, 120, 2860, 1080), demandDensity: 1.48, blockDensity: 0.44, baseHeight: 0.56, labelPos: { x: 1380, y: 540 }, unlockCost: 3000, modeRestriction: 'alpine-steep', adjacentDistrictIds: ['vv-oldtown', 'vv-meadow', 'vv-railhub'] },
-    { id: 'vv-eastbank', name: 'Eastbank Quarter', kind: 'industrial', polygon: rectPoly(2860, 1440, 4280, 3080), demandDensity: 1.44, blockDensity: 0.6, baseHeight: 0.6, labelPos: { x: 3580, y: 2260 }, unlockCost: 5500, adjacentDistrictIds: ['vv-lakesouth', 'vv-railhub'] },
-    { id: 'vv-railhub', name: 'Central Rail Hub', kind: 'core', polygon: rectPoly(2860, 120, 4280, 1440), demandDensity: 1.76, blockDensity: 0.5, baseHeight: 0.72, labelPos: { x: 3580, y: 980 }, unlockCost: 9500, adjacentDistrictIds: ['vv-hochgrat', 'vv-eastbank'] },
+    { id: 'vv-lakesouth', name: 'South Shore', kind: 'market', polygon: rectPoly(1260, 2120, 2680, 3080), demandDensity: 1.5, blockDensity: 0.66, baseHeight: 0.62, labelPos: { x: 1980, y: 2740 }, unlockCost: 600, adjacentDistrictIds: ['vv-oldtown', 'vv-timber', 'vv-eastbank'] },
+    { id: 'vv-timber', name: 'Timber Village', kind: 'historic', polygon: rectPoly(120, 2220, 1260, 3080), demandDensity: 1.38, blockDensity: 0.58, baseHeight: 0.52, labelPos: { x: 680, y: 2660 }, unlockCost: 1500, modeRestriction: 'car-free', adjacentDistrictIds: ['vv-meadow', 'vv-lakesouth'] },
+    { id: 'vv-hochgrat', name: 'Hochgrat Ridge', kind: 'campus', polygon: rectPoly(120, 120, 2680, 1020), demandDensity: 1.48, blockDensity: 0.44, baseHeight: 0.56, labelPos: { x: 1380, y: 520 }, unlockCost: 3000, modeRestriction: 'alpine-steep', adjacentDistrictIds: ['vv-oldtown', 'vv-meadow', 'vv-railhub'] },
+    { id: 'vv-eastbank', name: 'Eastbank Quarter', kind: 'industrial', polygon: rectPoly(2680, 1580, 4280, 3080), demandDensity: 1.44, blockDensity: 0.6, baseHeight: 0.6, labelPos: { x: 3540, y: 2300 }, unlockCost: 5500, adjacentDistrictIds: ['vv-lakesouth', 'vv-railhub'] },
+    { id: 'vv-railhub', name: 'Central Rail Hub', kind: 'core', polygon: rectPoly(2680, 120, 4280, 1580), demandDensity: 1.76, blockDensity: 0.5, baseHeight: 0.72, labelPos: { x: 3540, y: 1000 }, unlockCost: 9500, adjacentDistrictIds: ['vv-hochgrat', 'vv-oldtown', 'vv-eastbank'] },
   ],
   landmarks: [
     { id: 'vv-lm-cathedral', name: 'Valenbrook Abbey', kind: 'cathedral', pos: { x: 1460, y: 1460 }, radius: 190, demandBonus: 0.34 },
@@ -1097,8 +1097,8 @@ export const VALENBROOK_VALLEY: CityDef = {
     { id: 'vv-south-bend-link', tier: 'avenue', points: [{ x: 2660, y: 2560 }, { x: 2860, y: 2260 }] },
     { id: 'vv-south-exit', tier: 'highway', points: [{ x: 1980, y: 2480 }, { x: 1980, y: 2840 }, { x: 1980, y: 3200 }] },
     // Car-free Timber Village local lanes connected into Meadow / South ring at (780, 2380)
-    { id: 'vv-timber-1', tier: 'local', points: [{ x: 220, y: 2520 }, { x: 460, y: 2420 }, { x: 780, y: 2380 }] },
-    { id: 'vv-timber-2', tier: 'local', points: [{ x: 460, y: 2420 }, { x: 520, y: 2700 }, { x: 420, y: 2960 }] },
+    { id: 'vv-timber-1', tier: 'local', points: [{ x: 220, y: 2460 }, { x: 540, y: 2260 }, { x: 880, y: 2120 }] },
+    { id: 'vv-timber-2', tier: 'local', points: [{ x: 540, y: 2260 }, { x: 560, y: 2660 }, { x: 420, y: 2960 }] },
   ],
   starterStops: [
     { name: 'Meadow Square', districtId: 'vv-meadow', pos: { x: 540, y: 1620 } },
@@ -1106,7 +1106,7 @@ export const VALENBROOK_VALLEY: CityDef = {
   ],
   ferryStarterStops: [
     { name: 'West Lake Pier', districtId: 'vv-oldtown', pos: { x: 1750, y: 1520 } },
-    { name: 'East Lake Pier', districtId: 'vv-eastbank', pos: { x: 2820, y: 1520 } },
+    { name: 'East Lake Pier', districtId: 'vv-railhub', pos: { x: 2820, y: 1520 } },
   ],
   metroStarterStop: { name: 'South Bend Metro', districtId: 'vv-oldtown', pos: { x: 1540, y: 2080 } },
   cableStarterStops: [

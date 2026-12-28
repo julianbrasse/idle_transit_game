@@ -234,7 +234,7 @@ export const MODE_FARE_PRESETS: Record<
   ferry: { prices: [0, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 9], defaultPrice: 6.5 },
   cable: { prices: [0, 3, 4, 5, 6, 7, 8.5, 10], defaultPrice: 7 },
   metro: { prices: [0, 3.5, 4.5, 5.5, 6.5, 7.5, 9, 11], defaultPrice: 7.5 },
-  elevated: { prices: [0, 4.5, 6, 7.5, 9, 10.5, 12, 14], defaultPrice: 10.5 },
+  elevated: { prices: [0, 4.5, 6, 7.5, 9, 10, 12, 14], defaultPrice: 10 },
 };
 
 export function createDefaultModeFarePrices(): Record<TransitMode, number> {
@@ -272,6 +272,34 @@ export const TRANSIT_COLORS: ColorOption[] = [
   { id: 'lime', label: 'Lime', hex: '#84CC16' },
   { id: 'emerald', label: 'Emerald', hex: '#10B981' },
 ];
+
+
+/** Okabe-Ito / Paul Tol inspired high-contrast colorblind-safe 12-color transit palette */
+export const COLORBLIND_TRANSIT_COLORS: ColorOption[] = [
+  { id: 'cyan', label: 'Cyan', hex: '#56B4E9' },
+  { id: 'sky', label: 'Sky', hex: '#0072B2' },
+  { id: 'cobalt', label: 'Cobalt', hex: '#3366CC' },
+  { id: 'indigo', label: 'Indigo', hex: '#4433AA' },
+  { id: 'violet', label: 'Violet', hex: '#AA4499' },
+  { id: 'magenta', label: 'Magenta', hex: '#CC79A7' },
+  { id: 'rose', label: 'Rose', hex: '#882255' },
+  { id: 'coral', label: 'Coral', hex: '#D55E00' },
+  { id: 'orange', label: 'Orange', hex: '#E69F00' },
+  { id: 'amber', label: 'Amber', hex: '#F0E442' },
+  { id: 'lime', label: 'Lime', hex: '#999933' },
+  { id: 'emerald', label: 'Emerald', hex: '#009E73' },
+];
+
+export function getActiveTransitColors(colorblind?: boolean): ColorOption[] {
+  return colorblind ? COLORBLIND_TRANSIT_COLORS : TRANSIT_COLORS;
+}
+
+export function resolveDisplayLineColor(hex: string, colorblind?: boolean): string {
+  if (!colorblind) return hex;
+  const norm = hex.toUpperCase();
+  const idx = TRANSIT_COLORS.findIndex((c) => c.hex.toUpperCase() === norm);
+  return idx >= 0 ? COLORBLIND_TRANSIT_COLORS[idx].hex : hex;
+}
 
 export const LIVERY_COLORS = TRANSIT_COLORS;
 export const LINE_COLOR_PALETTE: string[] = TRANSIT_COLORS.map((c) => c.hex);

@@ -1,7 +1,8 @@
 import { DAILY_SWEEP_BONUS } from '../sim/catalog';
 import { formatMoney, getLocalDateKey } from '../sim/engine';
 import type { CityState, CompanyState } from '../sim/types';
-import { IconCheck, IconClose, IconContracts, IconPrestige } from './Icons';
+import { IconCheck, IconContracts, IconPrestige } from './Icons';
+import { Modal } from './kit';
 
 interface ContractsModalProps {
   company: CompanyState;
@@ -45,25 +46,13 @@ export function ContractsModal({
     .reduce((sum, c) => sum + c.rewardBlueprints, 0);
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div
-        id="contracts-modal"
-        className="modal-sheet"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-label="Daily Contracts"
-      >
-        <div className="modal-header">
-          <div className="modal-title">
-            <IconContracts size={18} />
-            Daily Contracts
-          </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close Daily Contracts">
-            <IconClose size={16} />
-          </button>
-        </div>
-
-        <div className="modal-body">
+    <Modal
+      id="contracts-modal"
+      title="Daily Contracts"
+      icon={<IconContracts size={18} />}
+      onClose={onClose}
+      closeLabel="Close Daily Contracts"
+    >
           <div className="panel-row" style={{ gap: 8, alignItems: 'center' }}>
             <div style={{ fontSize: 12, color: 'var(--text-secondary)', flex: 1 }}>
               4 contracts refresh each calendar day — no infinite respawn. Complete all 4 for the Daily Sweep Bonus.
@@ -212,8 +201,6 @@ export function ContractsModal({
               </div>
             );
           })}
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

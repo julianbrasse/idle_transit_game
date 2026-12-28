@@ -1,6 +1,11 @@
 import 'pixi.js/unsafe-eval';
 import { Application, Container, Graphics, Text, TextStyle } from 'pixi.js';
-import { MIN_STATION_SPACING, getVariantById } from '../sim/catalog';
+import {
+  CATCHMENT_RADIUS,
+  MIN_STATION_SPACING,
+  getVariantById,
+  resolveDisplayLineColor,
+} from '../sim/catalog';
 import { getCityDef } from '../sim/cities';
 import { getLineEffectiveCapacity, getModeDepotCapacity } from '../sim/engine';
 import {
@@ -660,6 +665,7 @@ export class WorldStage {
   private depotBuildMode: TransitMode = 'bus';
   private depotHoverPos: Vec2 | null = null;
   private selectedDepotId: string | null = null;
+  private selectedStationId: string | null = null;
   private networkDraft: NetworkDraft | null = null;
   private networkDraftEval: NetworkDraftEvaluation | null = null;
   private draftBendHandles: Array<{ legIndex: number; pos: Vec2 }> = [];
@@ -789,6 +795,10 @@ export class WorldStage {
     this.selectedDepotId = depotId;
   }
 
+  public setSelectedStationId(stationId: string | null): void {
+    this.selectedStationId = stationId;
+  }
+
   public panTo(worldPos: Vec2, zoom?: number, instant = false): void {
     const prevZoom = this.zoom;
     if (typeof zoom === 'number') {
@@ -876,7 +886,7 @@ export class WorldStage {
       text: label,
       resolution: 3,
       style: new TextStyle({
-        fontFamily: "'Martian Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace",
+        fontFamily: "'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
         fontSize: 22,
         fontWeight: '800',
         fill: colorHex,
@@ -1515,11 +1525,7 @@ export class WorldStage {
     this.cartoLayer.addChild(bldgG);
     g = new Graphics();
 
-    // 9b. Custom International Gateway footprint (Airport / Cruise Port / Euro-Rail)
-    this.drawGatewayFootprint(g, def, pal);
 
-    // 9c. Custom vector Landmarks (Cathedral, Stadium, Campus, Lighthouse, Citadel, Observatory, Market Hall)
-    this.drawLandmarks(g, def, pal);
 
     // 10. Fully connected island road hierarchy with curbs, sidewalks, junction caps & lane dividers
     const extendIfEdge = (pts: Vec2[]): Vec2[] => {
@@ -1726,6 +1732,10 @@ export class WorldStage {
       }
     }
 
+    // 11b. Gateways & Landmarks drawn ON TOP of roads so approach roads terminate cleanly at aprons/quays
+    this.drawGatewayFootprint(g, def, pal);
+    this.drawLandmarks(g, def, pal);
+
     this.cartoLayer.addChild(g);
 
     // District labels (sized for 3600x2600 maps, crisp resolution: 3, nudged clear of landmarks/Hub/Gateway)
@@ -1754,7 +1764,7 @@ export class WorldStage {
         text: d.name.toUpperCase(),
         resolution: 3,
         style: new TextStyle({
-          fontFamily: "'Archivo Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+          fontFamily: "'IBM Plex Sans Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
           fontSize: 24,
           fontWeight: '800',
           letterSpacing: 3.0,
@@ -2025,8 +2035,10 @@ export class WorldStage {
     for (const l of city.lines) this.frameLineById.set(l.id, l);
 
     // Hide district labels cleanly when any station overlaps their label span (zero text collisions!)
-    const baseLabelAlpha = this.networkDraft || this.depotPlaceMode ? 0.92 : Math.max(0.62, Math.min(0.84, this.zoom * 1.65));
+    const invScale = Math.max(1, Math.min(2.05, 0.54 / Math.max(0.2, this.zoom)));
+    const baseLabelAlpha = this.networkDraft || this.depotPlaceMode ? 0.92 : Math.max(0.68, Math.min(0.88, this.zoom * 1.8));
     for (const lbl of this.districtLabels) {
+      lbl.text.scale.set(invScale);
       const halfW = Math.max(85, (lbl.text.width || 180) * 0.5 + 48);
       const blocked = city.stations.some(
         (s) => Math.abs(s.pos.x - lbl.pos.x) < halfW && Math.abs(s.pos.y - lbl.pos.y) < 104
@@ -2048,7 +2060,7 @@ export class WorldStage {
         const st = this.frameStationById.get(v.atStationId);
         const ln = this.frameLineById.get(v.lineId);
         if (st && this.commuterParticles.length < 48) {
-          const col = ln ? hexToNum(ln.color) : 0x22d3ee;
+          const col = ln ? hexToNum(resolveDisplayLineColor(ln.color, this.latestState?.company?.colorblindPalette)) : 0x22d3ee;
           const cnt = Math.min(4, Math.max(2, Math.floor(v.lastBoardedCount / 3)));
           for (let i = 0; i < cnt; i++) {
             const ang = (i / cnt) * Math.PI * 2 + this.animTime;
@@ -2211,7 +2223,7 @@ export class WorldStage {
           text: `UNLOCK ${costStr}${banTag}`,
           resolution: 3,
           style: new TextStyle({
-            fontFamily: "'Martian Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace",
+            fontFamily: "'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
             fontSize: 22,
             fontWeight: '800',
             fill: '#FBBF24',
@@ -2223,8 +2235,10 @@ export class WorldStage {
         this.districtLockBadges.set(d.id, badge);
       }
       badge.text = `UNLOCK ${costStr}${banTag}`;
+      const invBadgeScale = Math.max(1, Math.min(2.05, 0.54 / Math.max(0.2, this.zoom)));
+      badge.scale.set(invBadgeScale);
       const nudged = this.districtLabels.find((l) => l.id === d.id)?.pos ?? d.labelPos;
-      badge.position.set(nudged.x, nudged.y + 34);
+      badge.position.set(nudged.x, nudged.y + 32 * invBadgeScale);
       const canAfford = city.cash >= d.unlockCost;
       badge.style.fill = canAfford ? '#34D399' : '#FBBF24';
       badge.alpha = this.networkDraft ? 0.25 : canAfford ? 0.94 : 0.7;
@@ -2367,7 +2381,7 @@ export class WorldStage {
           : null;
       const isFocused = !activeFocusId || activeFocusId === line.id;
       const alphaScale = isDraftTarget ? 0.14 : isFocused ? 1.0 : 0.28;
-      const col = hexToNum(line.color);
+      const col = hexToNum(resolveDisplayLineColor(line.color, this.latestState?.company?.colorblindPalette));
       const congestedPulse = line.congested ? 0.55 + Math.sin(this.animTime * 8) * 0.25 : 0;
       const crewRt = city.dispatchers.find((d) => d.assignedTargetId === line.id);
       const crewBoosted = Boolean(crewRt && crewRt.activeRemainingSec > 0);
@@ -2585,6 +2599,18 @@ export class WorldStage {
     const g = this.placementLayer;
     g.clear();
     this.draftBendHandles = [];
+
+    // Live translucent catchment radius ring for the currently inspected station
+    if (this.selectedStationId) {
+      const selSt = this.frameStationById.get(this.selectedStationId);
+      if (selSt) {
+        const cr = selSt.catchmentRadius || CATCHMENT_RADIUS;
+        g.beginPath();
+        g.circle(selSt.pos.x, selSt.pos.y, cr);
+        g.fill({ color: 0x22d3ee, alpha: this.theme === 'dark' ? 0.08 : 0.09 });
+        g.stroke({ width: 2.0, color: this.theme === 'dark' ? 0x22d3ee : 0x0284c7, alpha: 0.48 });
+      }
+    }
 
     if (this.networkDraft) {
       const draft = this.networkDraft;
@@ -2913,7 +2939,7 @@ export class WorldStage {
         const dy = -r - 8;
         g.beginPath();
         g.circle(st.pos.x + dx, st.pos.y + dy, 5.2);
-        g.fill(hexToNum(ln.color));
+        g.fill(hexToNum(resolveDisplayLineColor(ln.color, this.latestState?.company?.colorblindPalette)));
         g.stroke({ width: 2, color: pal.stationPlate });
       });
     }
@@ -2935,7 +2961,7 @@ export class WorldStage {
         text: '0',
         resolution: 3,
         style: new TextStyle({
-          fontFamily: "'Martian Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace",
+          fontFamily: "'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
           fontSize: st.isHub || isGw ? 24 : 21,
           fontWeight: '800',
           fill: pal.stationCountFill,
@@ -2943,14 +2969,15 @@ export class WorldStage {
       });
       count.anchor.set(0.5);
 
+      const gwLabelColor = this.theme === 'light' ? '#92400E' : '#FBBF24';
       const label = new Text({
         text: st.name,
         resolution: 3,
         style: new TextStyle({
-          fontFamily: "'Archivo Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+          fontFamily: "'IBM Plex Sans Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
           fontSize: 19,
           fontWeight: st.isHub || isGw ? '800' : '700',
-          fill: st.isHub ? pal.stationLabelHub : isGw ? '#FBBF24' : pal.stationLabel,
+          fill: st.isHub ? pal.stationLabelHub : isGw ? gwLabelColor : pal.stationLabel,
           stroke: { color: pal.stationLabelStroke, width: 5 },
         }),
       });
@@ -2969,21 +2996,26 @@ export class WorldStage {
     pair.count.alpha = stAlpha;
 
     pair.label.text = st.name;
+    pair.label.style.fill = st.isHub ? pal.stationLabelHub : isGw ? (this.theme === 'light' ? '#92400E' : '#FBBF24') : pal.stationLabel;
+    pair.label.style.stroke = { color: pal.stationLabelStroke, width: 5 };
     const isCruiseGw = isGw && getCityDef(city.cityId).gateway.kind === 'cruise-port';
     pair.label.position.set(st.pos.x, isCruiseGw ? st.pos.y + 110 : st.pos.y + r + 14);
     pair.label.alpha = stAlpha;
 
     if (isGw) {
+      const gwTagLockedFill = this.theme === 'light' ? '#92400E' : '#FBBF24';
+      const gwTagOpenFill = this.theme === 'light' ? '#047857' : '#34D399';
+      const gwTagStrokeColor = this.theme === 'light' ? '#F8FAFC' : pal.oceanHex;
       if (!pair.gatewayTag) {
         const tag = new Text({
           text: gwLvl === 0 ? 'INTL LOCKED' : `INTL L${gwLvl}`,
           resolution: 3,
           style: new TextStyle({
-            fontFamily: "'Martian Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace",
+            fontFamily: "'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
             fontSize: 14,
             fontWeight: '900',
-            fill: gwLvl === 0 ? '#FBBF24' : '#34D399',
-            stroke: { color: pal.oceanHex, width: 4.5 },
+            fill: gwLvl === 0 ? gwTagLockedFill : gwTagOpenFill,
+            stroke: { color: gwTagStrokeColor, width: 4.5 },
           }),
         });
         tag.anchor.set(0.5, 1);
@@ -2996,7 +3028,8 @@ export class WorldStage {
           : servingLines.length === 0
             ? `INTL L${gwLvl} · LINK`
             : `INTL L${gwLvl}`;
-      pair.gatewayTag.style.fill = gwLvl === 0 ? '#FBBF24' : '#34D399';
+      pair.gatewayTag.style.fill = gwLvl === 0 ? gwTagLockedFill : gwTagOpenFill;
+      pair.gatewayTag.style.stroke = { color: gwTagStrokeColor, width: 4.5 };
       pair.gatewayTag.visible = true;
       pair.gatewayTag.alpha = 0.8 + pulse * 0.2;
       pair.gatewayTag.position.set(st.pos.x, st.pos.y - r - 12);
@@ -3010,7 +3043,7 @@ export class WorldStage {
             text: 'NO LINE',
             resolution: 3,
             style: new TextStyle({
-              fontFamily: "'Martian Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace",
+              fontFamily: "'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
               fontSize: 13,
               fontWeight: '900',
               fill: '#F59E0B',
@@ -3041,7 +3074,7 @@ export class WorldStage {
 
   private drawVehicle(g: Graphics, city: CityState, v: VehicleState): void {
     const line = this.frameLineById.get(v.lineId);
-    const col = line ? hexToNum(line.color) : 0x22d3ee;
+    const col = line ? hexToNum(resolveDisplayLineColor(line.color, this.latestState?.company?.colorblindPalette)) : 0x22d3ee;
     const variant = getVariantById(v.variantId);
     const effCap = line
       ? getLineEffectiveCapacity(line, variant.capacity, this.latestState?.company)

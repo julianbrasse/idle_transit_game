@@ -1,7 +1,8 @@
 import { getCityDef } from '../sim/cities';
 import { formatMoney } from '../sim/engine';
 import type { CityState } from '../sim/types';
-import { IconCheck, IconClose, IconGazette, IconPrestige } from './Icons';
+import { IconCheck, IconGazette, IconPrestige } from './Icons';
+import { Modal } from './kit';
 
 interface GazetteModalProps {
   city: CityState;
@@ -16,25 +17,13 @@ export function GazetteModal({ city, companyName, onClose, onRespondEvent }: Gaz
   const ev = city.activeCivicEvent;
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div
-        id="gazette-modal"
-        className="modal-sheet"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-label="Transit Gazette"
-      >
-        <div className="modal-header">
-          <div className="modal-title">
-            <IconGazette size={18} />
-            Transit Gazette
-          </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close Gazette">
-            <IconClose size={16} />
-          </button>
-        </div>
-
-        <div className="modal-body">
+    <Modal
+      id="gazette-modal"
+      title="Transit Gazette"
+      icon={<IconGazette size={18} />}
+      onClose={onClose}
+      closeLabel="Close Gazette"
+    >
           <div className="gazette-masthead">
             <h3>The {cityDef.name} Gazette</h3>
             <div className="gazette-subhead">
@@ -138,8 +127,6 @@ export function GazetteModal({ city, companyName, onClose, onRespondEvent }: Gaz
               ))}
             </div>
           )}
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

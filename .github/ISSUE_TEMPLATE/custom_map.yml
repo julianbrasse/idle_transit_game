@@ -2,6 +2,10 @@ name: Custom Map Submission
 description: Propose a new city concept or share a community-built CityDef JSON map.
 labels: ["custom-map"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Want your map **built into the game for everyone**? Follow **[docs/MAP_STYLE_GUIDE.md](https://github.com/julianbrasse/idle_transit_game/blob/main/docs/MAP_STYLE_GUIDE.md)** and open a PR adding `community-maps/<your-map-id>.json` — our automated validator will check overlaps, landmark clearances, car-free roads, and bridge endpoints! Or share your idea/JSON below.
   - type: input
     id: map_name
     attributes:
@@ -13,11 +17,11 @@ body:
     id: theme
     attributes:
       label: Geography & Biome
-      description: Describe the coastline, rivers/islands, landmarks, International Gateway type (Airport, Cruise Port, or Euro-Rail), and unique transit challenge.
+      description: Describe the coastline, rivers/islands, landmarks, International Gateway type (Airport, Cruise Port, Euro-Rail, or Highway Bridge), and unique transit challenge.
     validations:
       required: true
   - type: textarea
     id: json
     attributes:
-      label: Optional CityDef JSON / Sketch link
-      description: Paste a custom map JSON or attach an image sketch once the map editor launches.
+      label: Optional CityDef JSON / Map Studio export link
+      description: Paste your exported Map Studio JSON or attach a sketch/screenshot.

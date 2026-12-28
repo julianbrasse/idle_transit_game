@@ -14,6 +14,7 @@ import {
   VEHICLE_VARIANTS,
   generateRandomIdentity,
   getVariantById,
+  resolveDisplayLineColor,
   roundNiceCost,
 } from './catalog';
 import { CITY_LIST, getCityDef } from './cities';
@@ -25,6 +26,13 @@ import {
   buyMasterplanUpgrade,
   buyVehicle,
   deleteDepot,
+  dispatchAllParkedVehicles,
+  getLineWearRateInfo,
+  getModeEstimatedCashPerMin,
+  isExpressStop,
+  recallWornVehicles,
+  toggleColorblindPalette,
+  toggleLineExpressMode,
   getCityDepotAutoRepairSec,
   getCityDepotCapacity,
   moveDepot,
@@ -1443,7 +1451,78 @@ describe('Idle Transit v12 simulation core', () => {
         return (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys));
       });
       const ratio = Math.max(...areas) / Math.min(...areas);
-      expect(ratio, 'District area ratio for ' + def.id).toBeLessThanOrEqual(4.0);
+      expect(ratio, 'District area ratio for ' + def.id).toBeLessThanOrEqual(2.5);
     }
+  });
+
+  it('v0.10.0: Express Skip-Stop, wear rate, Est $/m, Elevated $10 preset, colorblind palette, depot quick actions, sparkline buckets & zero undefined CSS vars', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+
+    // 1. Elevated Rail clean $10 default preset
+    expect(MODE_FARE_PRESETS.elevated.defaultPrice).toBe(10);
+    expect(MODE_FARE_PRESETS.elevated.prices).toContain(10);
+
+    // 2. Colorblind-safe palette resolution
+    const cbHex = resolveDisplayLineColor(TRANSIT_COLORS[0].hex, true);
+    expect(cbHex).not.toBe(TRANSIT_COLORS[0].hex);
+    expect(resolveDisplayLineColor(TRANSIT_COLORS[0].hex, false)).toBe(TRANSIT_COLORS[0].hex);
+
+    // 3. Express Skip-Stop mode (+20% receipt, stop skipping)
+    const state = createNewGame({
+      companyName: 'IBM Plex Transit',
+      emblem: 'compass',
+      liveryColor: TRANSIT_COLORS[0].hex,
+      startingCityId: 'vespera-bay',
+      startingMode: 'bus',
+      startingVariantId: 'solaris-urbino-12',
+    });
+    const city = state.cities['vespera-bay'];
+    const line = city.lines[0];
+    expect(line.stopIds.length).toBeGreaterThanOrEqual(3);
+    const baseFare = getLineTicketFare(city, state.company, line);
+    const toggleRes = toggleLineExpressMode(state, line.id);
+    expect(toggleRes.ok).toBe(true);
+    expect(toggleRes.enabled).toBe(true);
+    const expReceipt = getLineFareReceipt(city, state.company, line);
+    expect(expReceipt.expressMult).toBeCloseTo(1.2, 2);
+    expect(getLineTicketFare(city, state.company, line)).toBeCloseTo(baseFare * 1.2, 3);
+    expect(isExpressStop(city, line, line.stopIds[0])).toBe(true);
+    expect(isExpressStop(city, line, line.stopIds[line.stopIds.length - 1])).toBe(true);
+
+    // 4. Wear rate & Est $/m
+    const wear = getLineWearRateInfo(city, state.company, line);
+    expect(wear.wearPctPerMin).toBeGreaterThan(0);
+    expect(wear.reasons.length).toBeGreaterThan(0);
+    expect(getModeEstimatedCashPerMin(city, state.company, 'bus', 3.75)).toBeGreaterThan(0);
+
+    // 5. Colorblind toggle & depot quick actions
+    toggleColorblindPalette(state);
+    expect(state.company?.colorblindPalette).toBe(true);
+    city.vehicles[0].reliability = 42;
+    city.vehicles[0].serviceState = 'active';
+    expect(recallWornVehicles(state).count).toBeGreaterThanOrEqual(1);
+    city.vehicles[0].reliability = 90;
+    city.vehicles[0].serviceState = 'parked';
+    expect(dispatchAllParkedVehicles(state).count).toBeGreaterThanOrEqual(1);
+
+    // 6. 5-min rolling history buckets recorded & stripped in lean backup
+    for (let i = 0; i < 60; i++) tickSimulation(state, 0.25, 1000 + i * 250);
+    expect((city.historyBuckets ?? []).length).toBeGreaterThanOrEqual(1);
+    const lean = JSON.parse(serializeLeanBackup(state));
+    expect(lean.state.cities['vespera-bay'].historyBuckets).toEqual([]);
+
+    // 7. Zero undefined CSS variables across src/styles/*.css
+    const stylesDir = path.resolve('src/styles');
+    const tokens = fs.readFileSync(path.join(stylesDir, 'tokens.css'), 'utf8');
+    const defined = new Set([...tokens.matchAll(/(--[a-zA-Z0-9-]+)\s*:/g)].map((m) => m[1]));
+    const missing: string[] = [];
+    for (const f of fs.readdirSync(stylesDir).filter((x) => x.endsWith('.css'))) {
+      const txt = fs.readFileSync(path.join(stylesDir, f), 'utf8');
+      for (const m of txt.matchAll(/var\((--[a-zA-Z0-9-]+)/g)) {
+        if (!defined.has(m[1])) missing.push(f + ': ' + m[1]);
+      }
+    }
+    expect(missing).toEqual([]);
   });
 });

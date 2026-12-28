@@ -1,6 +1,7 @@
+import { IconClock } from './Icons';
 import { formatMoney } from '../sim/engine';
 import type { OfflineReport } from '../sim/types';
-import { IconClose } from './Icons';
+import { Modal } from './kit';
 
 interface OfflineModalProps {
   report: OfflineReport;
@@ -24,15 +25,13 @@ export function OfflineModal({ report, onClose }: OfflineModalProps) {
   const totalRiders = report.cityEarnings.reduce((sum, e) => sum + e.ridersServed, 0);
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div id="offline-modal" className="modal-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Offline Summary">
-        <div className="modal-header">
-          <div className="modal-title">While You Were Away</div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
-            <IconClose size={16} />
-          </button>
-        </div>
-        <div className="modal-body">
+    <Modal
+      id="offline-modal"
+      title="Offline Summary"
+      icon={<IconClock size={18} />}
+      onClose={onClose}
+      closeLabel="Close Offline Summary"
+    >
           <div className="panel-row" style={{ gap: 8, flexWrap: 'wrap' }}>
             <span className="pill-badge mono">{formatDuration(report.elapsedSec)} credited</span>
             <span className="pill-badge mono">{formatCapLabel(report.capSec)}</span>
@@ -70,8 +69,6 @@ export function OfflineModal({ report, onClose }: OfflineModalProps) {
           <button type="button" className="btn-primary" onClick={onClose}>
             Claim (+{formatMoney(report.totalCashEarned)})
           </button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
