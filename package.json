@@ -23,7 +23,7 @@
     "validate:map": "esbuild --bundle --platform=node --format=cjs scripts/validate-map.ts --outfile=/tmp/validate-map.cjs && node /tmp/validate-map.cjs"
   },
   "dependencies": {
-    "@capacitor/android": "^7.6.11",
+    "@capacitor/android": "^9.2.1",
     "@capacitor/core": "^7.6.11",
     "@capacitor/filesystem": "^7.1.9",
     "@capacitor/haptics": "^7.0.5",
