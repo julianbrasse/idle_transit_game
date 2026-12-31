@@ -79,6 +79,10 @@ export function ManualModal({ onClose }: ManualModalProps) {
             </p>
             <div className="manual-grid">
               <div className="manual-card">
+                <strong>Undo/Redo &amp; Blank-City Start</strong>
+                <span>Every new city starts blank. Use Build to place a Depot, stops, and lines with 30-step Undo/Redo (<code>Ctrl/Cmd+Z</code>, <code>Ctrl/Cmd+Shift+Z</code>).</span>
+              </div>
+              <div className="manual-card">
                 <strong>Corridor Distance &amp; Flat Fleet Cost</strong>
                 <span>New/moved corridors scale with route length × mode rate (-45% shared-corridor discount). Vehicle units always deploy at flat prices.</span>
               </div>
@@ -121,12 +125,12 @@ export function ManualModal({ onClose }: ManualModalProps) {
                 <span>Default fares $7.50 / $10. Grade-separated high-capacity rapid corridors with zero street traffic and premium zone yields.</span>
               </div>
             </div>
-            <h4>Shared Priority Lanes (Bus &amp; Tram)</h4>
+            <h4>City-Wide Surface Priority Lanes (Bus &amp; Tram)</h4>
             <ul className="manual-list">
               <li><strong>Mixed Traffic (0):</strong> Shares lanes with cars; full traffic delays apply.</li>
               <li><strong>Painted Transit Lane (1):</strong> -35% traffic delay across all surface lines.</li>
               <li><strong>Signal Priority (2):</strong> -70% traffic delay via green-wave lights.</li>
-              <li><strong>Separated Transitway (3):</strong> -100% traffic-immune. Unlocks via <em>Dedicated Transitways</em> Research.</li>
+              <li><strong>Separated Transitway (3):</strong> -100% traffic-immune. Unlocks via <em>Dedicated Transitways</em> Research. Upgrade in <strong>City Status → Surface Priority Lanes</strong>.</li>
             </ul>
             <h4>Terrain Mode Restrictions (Outer Districts)</h4>
             <ul className="manual-list">
@@ -139,14 +143,14 @@ export function ManualModal({ onClose }: ManualModalProps) {
 
         {section === 'economy' && (
           <div className="manual-section">
-            <h3>4. VBZ Zone Tariff, Depots &amp; Telemetry</h3>
+            <h3>4. Zone Tariff Models, Depots &amp; Telemetry</h3>
             <p>
               Real ticket income is collected when riders alight or clear the Central Hub. Fares use crisp <strong>$0.25 steps below $10</strong> and whole dollars ≥ $10. Tap any <strong>Fare Receipt</strong> pill to inspect the exact calculation breakdown.
             </p>
             <div className="manual-grid">
               <div className="manual-card">
-                <strong>VBZ Multi-Zone Passes</strong>
-                <span>Lines spanning multiple districts earn automatic zone multipliers: 1Z 1.00×, 2Z 1.35×, 3Z 1.75×, 4+Z 2.15× — plus +0.35× for an active Gateway!</span>
+                <strong>Flat, Zone &amp; Distance Tariffs</strong>
+                <span>Switch per city in <strong>Fares &amp; Finance</strong>: <strong>Flat</strong> (+5 Happiness bonus), <strong>Zone</strong> Multi-Zone Passes (+20% / +35% / +50% step + 0.35× Gateway), or <strong>Distance</strong> ($0.50 / $1.00 / $1.50 per km).</span>
               </div>
               <div className="manual-card">
                 <strong>Depots, Auto-Recall &amp; Maintenance</strong>
@@ -157,8 +161,8 @@ export function ManualModal({ onClose }: ManualModalProps) {
                 <span>Each line has 5 presets and a 4-period fleet matrix (35% / 65% / 85% / 100%) plus Night Fare Surcharges (Off / +25% / +50% / +75%).</span>
               </div>
               <div className="manual-card">
-                <strong>5-Min Sparklines &amp; Offline Vault</strong>
-                <span>Rolling 5-minute earnings &amp; rider sparklines appear in Stats and Settings. Offline progress uses monotonic UTC timestamps (2h → Unlimited via Research) with zero losses.</span>
+                <strong>5m / 1h / 24h Sparklines &amp; Offline Vault</strong>
+                <span>Multi-timeframe earnings &amp; rider sparklines appear in Stats, plus per-line 5-min trends inside Line Details → Schedule. Offline progress uses monotonic UTC timestamps (2h → Unlimited via Research).</span>
               </div>
             </div>
           </div>
@@ -168,6 +172,7 @@ export function ManualModal({ onClose }: ManualModalProps) {
           <div className="manual-section">
             <h3>5. Cities, Staff, Gateways &amp; Prestige</h3>
             <ul className="manual-list">
+              <li><strong>Game Modes, Scenarios &amp; Save Slots:</strong> Play <strong>Standard</strong>, <strong>Hard</strong>, <strong>Smooth</strong> (all unlocked + optional Unlimited Cash), or 4 handcrafted <strong>Scenarios</strong> with Charter Ribbons. Manage up to 6 independent save slots inside Settings &amp; HQ, or use <strong>Reset City</strong> without losing Research or other cities.</li>
               <li><strong>5 Built-In Cities + Community Maps:</strong> Vespera Bay, Aurelia Crossing, Montclair Basin, Solara Peninsula, and landlocked <strong>Valenbrook Valley</strong> (4400×3200 with 2 rivers feeding a central lake).</li>
               <li><strong>Daily Contracts (4/day):</strong> Four tiered objectives refresh each calendar day. Claim all 4 for the <strong>Daily Sweep Bonus (+$3,500 · +4 BP)</strong>.</li>
               <li><strong>5 Staff Specialists:</strong> Hire, assign, and promote <em>Marta Vance</em>, <em>Kenji Sato</em>, <em>Elena Rostova</em>, <em>Devon Brooks</em>, and <em>Henrik Lind</em> (Depot Chief — instant fleet-wide repair).</li>
@@ -185,6 +190,8 @@ export function ManualModal({ onClose }: ManualModalProps) {
               <div className="shortcut-row"><kbd>Space</kbd><span>Hold-to-Boost (ramps speed &amp; income; 25% sustain floor while held)</span></div>
               <div className="shortcut-row"><kbd>P</kbd><span>Pause / Resume simulation</span></div>
               <div className="shortcut-row"><kbd>E</kbd><span>Open / Close Plan &amp; Build Editor</span></div>
+              <div className="shortcut-row"><kbd>Ctrl/Cmd+Z</kbd><span>Undo draft edit inside Build Editor</span></div>
+              <div className="shortcut-row"><kbd>Ctrl/Cmd+Shift+Z</kbd><span>Redo draft edit inside Build Editor (or <kbd>Ctrl+Y</kbd>)</span></div>
               <div className="shortcut-row"><kbd>?</kbd><span>Open this Field Manual</span></div>
               <div className="shortcut-row"><kbd>Esc</kbd><span>Close active modal or exit Editor</span></div>
               <div className="shortcut-row"><kbd>Scroll / Pinch</kbd><span>Zoom map in &amp; out smoothly</span></div>

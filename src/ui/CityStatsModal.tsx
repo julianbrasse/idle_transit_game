@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import {
+  DEFAULT_TARIFF_POLICY,
   GATEWAY_ZONE_BONUS,
+  LANE_TIER_META,
   MODE_FARE_PRESETS,
   MODE_META,
   MODE_ORDER,
-  VBZ_ZONE_MULTIPLIERS,
-  resolveDisplayLineColor,
+  ZONE_MULTIPLIERS,
   createDefaultModeFarePrices,
+  resolveDisplayLineColor,
 } from '../sim/catalog';
 import { getCityDef } from '../sim/cities';
 import {
@@ -14,15 +16,16 @@ import {
   formatMoney,
   formatRate,
   getCityHiddenStats,
+  getCityPriorityLaneCost,
   getLineFareReceipt,
   getLineTrafficSpeedMult,
   getModeEstimatedCashPerMin,
   getModeFareElasticity,
 } from '../sim/engine';
-import type { CityState, CompanyState, TransitMode } from '../sim/types';
+import type { CityState, CompanyState, TariffModel, TariffPolicy, TransitMode } from '../sim/types';
 import { IconAnalytics, IconChevronDown, IconChevronUp, IconLock, IconMinus, IconPlus, ModeIcon } from './Icons';
 import { HistorySparkline } from './HistorySparkline';
-import { Badge, Button, Card, IconButton, Modal, SegmentedTabs } from './kit';
+import { Badge, Button, Card, IconButton, Modal, SegmentedTabs, UpgradeRow } from './kit';
 
 interface CityStatsModalProps {
   company: CompanyState;
@@ -30,6 +33,8 @@ interface CityStatsModalProps {
   initialTab?: 'morale' | 'finance';
   onClose: () => void;
   onSetModeFare: (mode: TransitMode, price: number) => void;
+  onSetTariffPolicy?: (patch: Partial<TariffPolicy>) => void;
+  onUpgradePriorityLanes?: () => void;
   onUnlockDistrict: (districtId: string) => void;
 }
 
@@ -39,9 +44,12 @@ export function CityStatsModal({
   initialTab = 'morale',
   onClose,
   onSetModeFare,
+  onSetTariffPolicy,
+  onUpgradePriorityLanes,
   onUnlockDistrict,
 }: CityStatsModalProps) {
   const [tab, setTab] = useState<'morale' | 'finance'>(initialTab);
+  const [historyRange, setHistoryRange] = useState<'5m' | '1h' | '24h'>('5m');
   const [expandedReceiptId, setExpandedReceiptId] = useState<string | null>(null);
   const cityDef = getCityDef(city.cityId);
   const t = city.telemetry;
@@ -52,6 +60,22 @@ export function CityStatsModal({
     (m) => city.unlockedModes.includes(m) || (company.unlockedTechModes ?? []).includes(m)
   );
   const hiddenStats = getCityHiddenStats(city, company);
+  const tariffPolicy: TariffPolicy = city.tariffPolicy ?? DEFAULT_TARIFF_POLICY;
+  const laneLevel = city.sharedLaneLevel ?? 0;
+  const hasTier3Research = (company.masterplanRanks?.['dedicated-lanes'] ?? 0) >= 1;
+  const nextLaneTier = LANE_TIER_META[Math.min(3, laneLevel + 1)];
+  const curLaneTier = LANE_TIER_META[Math.min(3, laneLevel)];
+  const laneCost = getCityPriorityLaneCost(city, company);
+  const laneLockedText =
+    laneLevel === 2 && !hasTier3Research ? 'Research Required' : undefined;
+  const activeBuckets =
+    historyRange === '1h'
+      ? city.history1h
+      : historyRange === '24h'
+        ? city.history24h
+        : city.historyBuckets;
+  const historyBadge =
+    historyRange === '1h' ? 'Rolling 2m' : historyRange === '24h' ? 'Rolling 48m' : 'Rolling 10s';
 
   return (
     <Modal
@@ -134,6 +158,38 @@ export function CityStatsModal({
               </div>
             </div>
           </Card>
+
+          {onUpgradePriorityLanes && (
+            <Card>
+              <div className="panel-row">
+                <span className="section-label">City-Wide Infrastructure</span>
+                <Badge tone={laneLevel >= 3 ? 'emerald' : 'cyan'}>Bus &amp; Tram</Badge>
+              </div>
+              <UpgradeRow
+                id="upgrade-priority-lanes-row"
+                title="Surface Priority Lanes"
+                level={laneLevel}
+                maxLevel={3}
+                deltaText={
+                  laneLevel >= 3
+                    ? `${curLaneTier.shortName} (100% traffic-immune)`
+                    : `${curLaneTier.shortName} → ${nextLaneTier.shortName} (-${Math.round(nextLaneTier.delayReduction * 100)}% delay)`
+                }
+                subtitle={
+                  laneLevel >= 3
+                    ? curLaneTier.description
+                    : nextLaneTier.requiresResearch && !hasTier3Research
+                      ? 'Unlock Dedicated Transitways in Research for Tier 3 Transitways.'
+                      : nextLaneTier.description
+                }
+                costText={laneLevel < 3 ? formatMoney(laneCost) : undefined}
+                canAfford={laneLevel < 3 && city.cash >= laneCost}
+                maxed={laneLevel >= 3}
+                lockedText={laneLockedText}
+                onUpgrade={onUpgradePriorityLanes}
+              />
+            </Card>
+          )}
 
           <Card>
             <div className="panel-row">
@@ -263,35 +319,109 @@ export function CityStatsModal({
 
           <Card>
             <div className="panel-row">
-              <span className="section-label">5-Minute History</span>
-              <Badge tone="cyan">Rolling 10s</Badge>
+              <span className="section-label">History Telemetry</span>
+              <Badge tone="cyan">{historyBadge}</Badge>
             </div>
-            <HistorySparkline buckets={city.historyBuckets} />
+            <SegmentedTabs<'5m' | '1h' | '24h'>
+              idPrefix="history-range"
+              value={historyRange}
+              onChange={setHistoryRange}
+              options={[
+                { id: '5m', label: '5m' },
+                { id: '1h', label: '1h' },
+                { id: '24h', label: '24h' },
+              ]}
+            />
+            <HistorySparkline buckets={activeBuckets} label={historyRange} />
           </Card>
 
           <Card>
             <div className="panel-row">
-              <span className="section-label">VBZ Zone Tariff</span>
-              <Badge tone="gold">+{Math.round(GATEWAY_ZONE_BONUS * 100)}% Gateway Hub</Badge>
+              <span className="section-label">Tariff Policy</span>
+              <Badge tone="gold">
+                {tariffPolicy.model === 'zone'
+                  ? `+${Math.round(GATEWAY_ZONE_BONUS * 100)}% Gateway Hub`
+                  : tariffPolicy.model === 'distance'
+                    ? `$${tariffPolicy.distanceRatePerKm.toFixed(2)}/km`
+                    : '+5 Happiness'}
+              </Badge>
             </div>
-            <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
-              Lines crossing more city districts automatically charge a higher zone pass — inspired by Zurich&apos;s VBZ fare zones.
-            </div>
-            <div className="vbz-zone-grid">
-              {[
-                { label: '1 Zone', mult: VBZ_ZONE_MULTIPLIERS[1] },
-                { label: '2 Zones', mult: VBZ_ZONE_MULTIPLIERS[2] },
-                { label: '3 Zones', mult: VBZ_ZONE_MULTIPLIERS[3] },
-                { label: '4+ Zones', mult: VBZ_ZONE_MULTIPLIERS[4] },
-              ].map((z) => (
-                <div key={z.label} className="vbz-zone-pill">
-                  <span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 700 }}>{z.label}</span>
-                  <span className="mono" style={{ fontSize: 13, fontWeight: 900, color: 'var(--signal-cyan)' }}>
-                    {z.mult.toFixed(2)}×
-                  </span>
+            <SegmentedTabs<TariffModel>
+              idPrefix="tariff-model"
+              value={tariffPolicy.model}
+              onChange={(model) => onSetTariffPolicy?.({ model })}
+              options={[
+                { id: 'flat', label: 'Flat' },
+                { id: 'zone', label: 'Zone' },
+                { id: 'distance', label: 'Distance' },
+              ]}
+            />
+            {tariffPolicy.model === 'zone' && (
+              <>
+                <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                  Multi-Zone Passes automatically scale ticket yield as lines cross more city districts.
                 </div>
-              ))}
-            </div>
+                <div className="panel-row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 700 }}>Extra Zone Step</span>
+                  <div className="pill-choice-row" style={{ width: 'auto' }}>
+                    {([0.2, 0.35, 0.5] as const).map((step) => (
+                      <button
+                        key={step}
+                        id={`tariff-zone-step-${Math.round(step * 100)}`}
+                        type="button"
+                        className={`pill-choice-btn ${tariffPolicy.extraZoneStep === step ? 'is-active active' : ''}`}
+                        onClick={() => onSetTariffPolicy?.({ extraZoneStep: step })}
+                      >
+                        +{Math.round(step * 100)}%
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="zone-tariff-grid">
+                  {[
+                    { label: '1 Zone', mult: ZONE_MULTIPLIERS[1] },
+                    { label: '2 Zones', mult: 1 + tariffPolicy.extraZoneStep },
+                    { label: '3 Zones', mult: 1 + tariffPolicy.extraZoneStep * 2 },
+                    { label: '4+ Zones', mult: 1 + tariffPolicy.extraZoneStep * 3 },
+                  ].map((z) => (
+                    <div key={z.label} className="zone-tariff-pill">
+                      <span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 700 }}>{z.label}</span>
+                      <span className="mono" style={{ fontSize: 13, fontWeight: 900, color: 'var(--signal-cyan)' }}>
+                        {z.mult.toFixed(2)}×
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+            {tariffPolicy.model === 'distance' && (
+              <>
+                <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                  Charges riders by route distance (1,000px = 1.0 km). Longer corridors earn higher multipliers automatically.
+                </div>
+                <div className="panel-row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 700 }}>Distance Rate</span>
+                  <div className="pill-choice-row" style={{ width: 'auto' }}>
+                    {([0.5, 1.0, 1.5] as const).map((rate) => (
+                      <button
+                        key={rate}
+                        id={`tariff-dist-rate-${Math.round(rate * 100)}`}
+                        type="button"
+                        className={`pill-choice-btn ${tariffPolicy.distanceRatePerKm === rate ? 'is-active active' : ''}`}
+                        onClick={() => onSetTariffPolicy?.({ distanceRatePerKm: rate })}
+                      >
+                        ${rate.toFixed(2)}/km
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+            {tariffPolicy.model === 'flat' && (
+              <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                Single flat fare per mode across all districts and route lengths. Grants a <strong style={{ color: 'var(--signal-emerald)' }}>+5 Happiness</strong> simplicity bonus.
+              </div>
+            )}
           </Card>
 
           <Card>

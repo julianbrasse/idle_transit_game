@@ -1,4 +1,5 @@
 import {
+  DEFAULT_TARIFF_POLICY,
   DISPATCHERS,
   MAX_DEPOT_LEVEL,
   MAX_LINE_LANE_LEVEL,
@@ -6,6 +7,7 @@ import {
   createDefaultModeFarePrices,
   createDefaultScheduleMatrix,
   createEmptyMasterplanRanks,
+  getDefaultRuleModifiers,
   getStarterUnlockedVariantIds,
   getVariantsForMode,
 } from './catalog';
@@ -333,6 +335,11 @@ export function migrateParsedGameState(outer: Record<string, unknown>): GameStat
     } else {
       c.modeFarePrices = { ...createDefaultModeFarePrices(), ...c.modeFarePrices };
     }
+    if (!c.tariffPolicy || typeof c.tariffPolicy !== 'object') {
+      c.tariffPolicy = { ...DEFAULT_TARIFF_POLICY };
+    }
+    if (!Array.isArray(c.history1h)) c.history1h = [];
+    if (!Array.isArray(c.history24h)) c.history24h = [];
     if (!Array.isArray(c.unlockedDistrictIds) || c.unlockedDistrictIds.length === 0) {
       const dSet = new Set(def.districts.filter((d) => d.starterUnlocked).map((d) => d.id));
       for (const s of c.stations) {
@@ -425,7 +432,10 @@ export function migrateParsedGameState(outer: Record<string, unknown>): GameStat
       }
       c.unlockedDistrictIds = Array.from(dSet);
     }
-    if (!Array.isArray(c.depots) || c.depots.length === 0) {
+    if (!Array.isArray(c.depots)) {
+      c.depots = [];
+    }
+    if (c.depots.length === 0 && ver < 14 && c.lines.length > 0) {
       const pos = findOffRoadDepotSpot(def, def.hubPos, c.stations, [], def.hubDistrictId);
       c.depots = [
         {
@@ -439,7 +449,7 @@ export function migrateParsedGameState(outer: Record<string, unknown>): GameStat
           districtId: def.hubDistrictId,
         },
       ];
-    } else {
+    } else if (c.depots.length > 0) {
       for (const dp of c.depots) {
         if (!dp.mode) dp.mode = 'bus';
         if (findLandPolygonIndex(def, dp.pos) === -1 || isPointOnRoad(def, dp.pos, 24)) {
@@ -520,6 +530,10 @@ export function migrateParsedGameState(outer: Record<string, unknown>): GameStat
 
   if (parsed.company) {
     if (!parsed.company.autoBackupCadence) parsed.company.autoBackupCadence = 'off';
+    if (!parsed.company.gameMode) parsed.company.gameMode = 'standard';
+    if (!parsed.company.ruleModifiers) {
+      parsed.company.ruleModifiers = getDefaultRuleModifiers(parsed.company.gameMode);
+    }
     if (
       parsed.company.masterplanRanks &&
       typeof parsed.company.masterplanRanks['unit-capacity'] !== 'number'

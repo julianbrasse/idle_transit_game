@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getCityDef } from './cities';
-import { createNewGame } from './engine';
+import { createLineWithStops, createNewGame } from './engine';
 import {
   buildCorridorPath,
   computeParallelLineOffsets,
@@ -74,6 +74,18 @@ describe('Road Graph & Corridor Routing', () => {
       startingVariantId: 'solaris-urbino-12',
     });
     const city = state.cities['vespera-bay'];
+    const vbDef = getCityDef('vespera-bay');
+    const hub = city.stations.find((s) => s.isHub)!;
+    city.cash = 20000;
+    const lineRes = createLineWithStops(state, {
+      mode: 'bus',
+      stops: [
+        { pos: vbDef.starterStops[0].pos, name: vbDef.starterStops[0].name },
+        { stationId: hub.id, pos: hub.pos },
+        { pos: vbDef.starterStops[1].pos, name: vbDef.starterStops[1].name },
+      ],
+    });
+    expect(lineRes.ok).toBe(true);
     const baseLine = city.lines[0];
     expect(baseLine).toBeDefined();
 

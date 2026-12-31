@@ -5,11 +5,15 @@ import type {
   DayPeriod,
   DispatcherDef,
   EmblemId,
+  GameModeId,
   LineScheduleMatrix,
   MasterplanUpgradeDef,
   MasterplanUpgradeId,
+  RuleModifiers,
+  ScenarioDef,
   ScheduleFrequency,
   SchedulePresetId,
+  TariffPolicy,
   TransitMode,
   VariantDef,
 } from './types';
@@ -208,8 +212,148 @@ export const MODE_BASE_LINE_COST: Record<TransitMode, number> = {
   elevated: 4500,
 };
 
-export const VBZ_ZONE_MULTIPLIERS = [1, 1.0, 1.35, 1.75, 2.15] as const;
+export const ZONE_MULTIPLIERS = [1, 1.0, 1.35, 1.75, 2.15] as const;
 export const GATEWAY_ZONE_BONUS = 0.35;
+
+export const DEFAULT_TARIFF_POLICY: TariffPolicy = {
+  model: 'zone',
+  extraZoneStep: 0.35,
+  distanceRatePerKm: 1.0,
+};
+
+export const PRIORITY_LANE_COSTS = [0, 1200, 3200, 7500] as const;
+
+export function getDefaultRuleModifiers(
+  mode: GameModeId,
+  unlimitedCash?: boolean
+): RuleModifiers {
+  if (mode === 'hard') {
+    return {
+      demandMult: 1.35,
+      crisisGraceSec: 7,
+      fineMult: 1.75,
+      wearMult: 1.4,
+      costMult: 1.25,
+      noCrises: false,
+      noWear: false,
+      unlimitedCash: false,
+      allUnlocked: false,
+    };
+  }
+  if (mode === 'smooth') {
+    return {
+      demandMult: 0.9,
+      crisisGraceSec: 999,
+      fineMult: 0,
+      wearMult: 0,
+      costMult: 1,
+      noCrises: true,
+      noWear: true,
+      unlimitedCash: unlimitedCash !== false,
+      allUnlocked: true,
+    };
+  }
+  return {
+    demandMult: 1,
+    crisisGraceSec: 12,
+    fineMult: 1,
+    wearMult: 1,
+    costMult: 1,
+    noCrises: false,
+    noWear: false,
+    unlimitedCash: false,
+    allUnlocked: false,
+  };
+}
+
+export const SCENARIO_DEFS: ScenarioDef[] = [
+  {
+    id: 'aurelia-no-bus',
+    name: 'Lagoon Without Buses',
+    subtitle: 'Build a clean rail, ferry, and aerial network across Aurelia Crossing with buses banned.',
+    cityId: 'aurelia-crossing',
+    startingCash: 4200,
+    startingMode: 'tram',
+    modifiers: {
+      demandMult: 1,
+      crisisGraceSec: 12,
+      fineMult: 1,
+      wearMult: 1,
+      costMult: 1,
+      noCrises: false,
+      noWear: false,
+      unlimitedCash: false,
+      allUnlocked: false,
+      allowedModes: ['tram', 'ferry', 'cable', 'metro', 'elevated'],
+    },
+    goal: { kind: 'riders', target: 15000, label: 'Serve 15,000 riders' },
+    rewardLabel: 'Charter Ribbon',
+  },
+  {
+    id: 'vespera-rush-sprint',
+    name: 'Estuary Rush Sprint',
+    subtitle: 'Handle heavy peak surges in Vespera Bay while keeping commuters delighted.',
+    cityId: 'vespera-bay',
+    startingCash: 3500,
+    startingMode: 'bus',
+    modifiers: {
+      demandMult: 1.4,
+      crisisGraceSec: 7,
+      fineMult: 1.5,
+      wearMult: 1.2,
+      costMult: 1.1,
+      noCrises: false,
+      noWear: false,
+      unlimitedCash: false,
+      allUnlocked: false,
+    },
+    goal: { kind: 'morale', target: 90, label: 'Reach 90% Happiness' },
+    rewardLabel: 'Charter Ribbon',
+  },
+  {
+    id: 'valenbrook-alpine',
+    name: 'Alpine River Charter',
+    subtitle: 'Connect Valenbrook Valley with a thriving multi-line corridor network.',
+    cityId: 'valenbrook-valley',
+    startingCash: 4000,
+    startingMode: 'tram',
+    modifiers: {
+      demandMult: 1.15,
+      crisisGraceSec: 10,
+      fineMult: 1.25,
+      wearMult: 1.1,
+      costMult: 1.0,
+      noCrises: false,
+      noWear: false,
+      unlimitedCash: false,
+      allUnlocked: false,
+    },
+    goal: { kind: 'lines', target: 4, label: 'Operate 4 active lines' },
+    rewardLabel: 'Charter Ribbon',
+  },
+  {
+    id: 'montclair-frugal',
+    name: 'Zero-Overdraft Startup',
+    subtitle: 'Scale Montclair Basin with zero credit buffer and disciplined capital spending.',
+    cityId: 'montclair-basin',
+    startingCash: 2800,
+    startingMode: 'bus',
+    modifiers: {
+      demandMult: 1.25,
+      crisisGraceSec: 8,
+      fineMult: 1.5,
+      wearMult: 1.1,
+      costMult: 1.15,
+      noCrises: false,
+      noWear: false,
+      unlimitedCash: false,
+      allUnlocked: false,
+      noOverdraft: true,
+    },
+    goal: { kind: 'cash', target: 25000, label: 'Hold $25,000 cash' },
+    rewardLabel: 'Charter Ribbon',
+  },
+];
 
 export const MODE_FARE_PRESETS: Record<
   TransitMode,
@@ -989,7 +1133,7 @@ export const MASTERPLAN_UPGRADES: MasterplanUpgradeDef[] = [
     tier: 1,
     prereqIds: [],
     name: 'Dedicated Transitways',
-    description: 'Cuts city road traffic worldwide and unlocks Tier 3 Separated Transitways (100% traffic-immune) on Bus & Tram lines.',
+    description: 'Cuts city road traffic worldwide and unlocks the city-wide Surface Priority Lanes (Lv 1–3) tier 3 Separated Transitway upgrade.',
     maxRank: 4,
     baseCost: 1,
     costStep: 1,
@@ -1013,7 +1157,7 @@ export const MASTERPLAN_UPGRADES: MasterplanUpgradeDef[] = [
     tier: 1,
     prereqIds: [],
     name: 'High-Density Interiors',
-    description: 'Increases passenger capacity on every transit vehicle across all cities (replaces per-line capacity upgrades).',
+    description: 'Increases passenger capacity on every transit vehicle across all cities.',
     maxRank: 6,
     baseCost: 1,
     costStep: 1,
@@ -1196,7 +1340,7 @@ export const CONTRACT_TEMPLATES: ContractDef[] = [
     kind: 'upgrades',
     tier: 'easy',
     title: 'Pipeline Tune-Up',
-    description: 'Buy 5 upgrades (Station Capacity, Fleet Speed, Hub Clearing, or line upgrades).',
+    description: 'Buy 5 upgrades (Station Capacity, Fleet Speed, Hub Clearing, priority lanes or depot upgrades).',
     target: 5,
     rewardCash: 900,
     rewardBlueprints: 1,
@@ -1345,7 +1489,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'continental-network',
     name: 'Continental Network',
-    description: 'Upgrade International Gateways across all 3 cities.',
+    description: 'Upgrade International Gateways across your city network.',
     conditionKind: 'gateway-levels',
     tiers: [
       { target: 1, bonusFarePct: 3, blueprintReward: 1, label: 'I' },

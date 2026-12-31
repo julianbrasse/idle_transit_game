@@ -4,6 +4,7 @@ import {
   CATCHMENT_RADIUS,
   COMPANY_PRESTIGE_REQ,
   DAY_PERIODS,
+  DEFAULT_TARIFF_POLICY,
   DEPOT_AUTO_REPAIR_SEC,
   DEPOT_BAY_CAPACITY,
   DEPOT_BUILD_BASE_COST,
@@ -13,7 +14,6 @@ import {
   GATEWAY_TRANSFER_LIMITS,
   GATEWAY_ZONE_BONUS,
   LANE_TIER_META,
-  VBZ_ZONE_MULTIPLIERS,
   MAX_DEPOT_LEVEL,
   MAX_LINE_LANE_LEVEL,
   MODE_BASE_LINE_COST,
@@ -22,6 +22,7 @@ import {
   MODE_META,
   NEW_LINE_COST,
   OFFLINE_CAP_TIERS_SEC,
+  PRIORITY_LANE_COSTS,
   SCHEDULE_FREQUENCIES,
   UPGRADE_COSTS,
   createDefaultModeFarePrices,
@@ -42,6 +43,7 @@ import type {
   RushPhase,
   ScheduleFrequency,
   StationState,
+  TariffModel,
   TransitLineState,
   TransitMode,
   VariantDef,
@@ -90,6 +92,20 @@ export function getOfflineCapSeconds(company: CompanyState | null): number | nul
   const rank = Math.max(0, Math.min(OFFLINE_CAP_TIERS_SEC.length - 1, company?.masterplanRanks?.['offline-cap'] ?? 0));
   const val = OFFLINE_CAP_TIERS_SEC[rank];
   return val === undefined ? 12 * 3600 : val;
+}
+
+export function getScaledCost(rawCost: number, company?: CompanyState | null): number {
+  const mult = company?.ruleModifiers?.costMult ?? 1;
+  return roundNiceCost(rawCost * mult);
+}
+
+export function getCityPriorityLaneCost(
+  city: CityState,
+  company?: CompanyState | null
+): number {
+  const nextLvl = (city.sharedLaneLevel ?? 0) + 1;
+  if (nextLvl < 1 || nextLvl >= PRIORITY_LANE_COSTS.length) return 0;
+  return getScaledCost(PRIORITY_LANE_COSTS[nextLvl], company);
 }
 
 export function getNewLineCost(city: CityState, mode: TransitMode): number {
@@ -668,7 +684,15 @@ export function getGlobalFareBreakdown(
 export function getLineZoneInfo(
   city: CityState,
   line: TransitLineState,
-): { zones: number; zoneMult: number; hasGateway: boolean; label: string } {
+): {
+  zones: number;
+  zoneMult: number;
+  hasGateway: boolean;
+  label: string;
+  model: TariffModel;
+  distanceKm: number;
+} {
+  const policy = city.tariffPolicy ?? DEFAULT_TARIFF_POLICY;
   const districtSet = new Set<string>();
   let hasGateway = false;
   for (const sid of line.stopIds) {
@@ -678,11 +702,39 @@ export function getLineZoneInfo(
     if (st.isInternationalGateway) hasGateway = true;
   }
   const zones = Math.max(1, districtSet.size);
-  const baseIdx = Math.min(VBZ_ZONE_MULTIPLIERS.length - 1, zones);
+  const distanceKm = Math.round(Math.max(0.2, (line.totalLength || 200) / 1000) * 100) / 100;
+
+  if (policy.model === 'flat') {
+    return {
+      zones,
+      zoneMult: 1.0,
+      hasGateway,
+      label: 'Flat',
+      model: 'flat',
+      distanceKm,
+    };
+  }
+
+  if (policy.model === 'distance') {
+    const fares = city.modeFarePrices ?? createDefaultModeFarePrices();
+    const basePrice = Math.max(1, fares[line.mode] ?? MODE_FARE_PRESETS[line.mode].defaultPrice);
+    const mult = Math.max(0.75, 1 + (distanceKm * policy.distanceRatePerKm) / basePrice);
+    const zoneMult = Math.round(mult * 100) / 100;
+    return {
+      zones,
+      zoneMult,
+      hasGateway,
+      label: `${distanceKm.toFixed(1)} km`,
+      model: 'distance',
+      distanceKm,
+    };
+  }
+
+  const extraZones = Math.max(0, zones - 1);
   const zoneMult =
-    Math.round((VBZ_ZONE_MULTIPLIERS[baseIdx] + (hasGateway ? GATEWAY_ZONE_BONUS : 0)) * 100) / 100;
+    Math.round((1 + extraZones * policy.extraZoneStep + (hasGateway ? GATEWAY_ZONE_BONUS : 0)) * 100) / 100;
   const label = `${zones >= 4 ? '4+' : zones} Zone${zones > 1 ? 's' : ''}${hasGateway ? ' + Hub' : ''}`;
-  return { zones, zoneMult, hasGateway, label };
+  return { zones, zoneMult, hasGateway, label, model: 'zone', distanceKm };
 }
 
 export function getLineTicketFare(
@@ -844,6 +896,10 @@ export function computeMoraleBreakdown(
   else if (avgPriceRatio < 0.9) factors.push({ label: 'Affordable fares', delta: 5 });
   else if (avgPriceRatio > 1.3) factors.push({ label: 'Premium fares', delta: -12 });
   else if (avgPriceRatio > 1.05) factors.push({ label: 'Higher fares', delta: -6 });
+
+  if (city.tariffPolicy?.model === 'flat') {
+    factors.push({ label: 'Flat fare simplicity', delta: 5 });
+  }
 
   const traffic = city.trafficIndex ?? 40;
   if (traffic >= 55) {

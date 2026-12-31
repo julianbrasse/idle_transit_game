@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CITY_LIST, getCityDef } from './cities';
-import { createNewGame } from './engine';
+import { createLineWithStops, createNewGame } from './engine';
 import { auditMapStyle } from './mapStyleCheck';
 import { dist, pointInPolygon } from './placement';
 import { migrateParsedGameState, parseGameState, serializeLeanBackup } from './storage';
@@ -93,16 +93,34 @@ describe('Lean Backups & Save Migrations', () => {
       startingVariantId: 'solaris-urbino-12',
     });
     const city = state.cities['vespera-bay'];
+    const hub = city.stations.find((s) => s.isHub)!;
+    const vbDef = getCityDef('vespera-bay');
+    city.cash = 12345;
+    const lineRes = createLineWithStops(state, {
+      mode: 'bus',
+      stops: [
+        { pos: vbDef.starterStops[0].pos, name: vbDef.starterStops[0].name },
+        { stationId: hub.id, pos: hub.pos },
+        { pos: vbDef.starterStops[1].pos, name: vbDef.starterStops[1].name },
+      ],
+    });
+    expect(lineRes.ok).toBe(true);
     city.cash = 12345;
     state.company!.blueprints = 77;
     state.company!.prestigeCount = 2;
     city.historyBuckets = [{ cashPerMin: 720, ridersPerMin: 180 }];
+    city.history1h = [{ cashPerMin: 640, ridersPerMin: 150 }];
+    city.history24h = [{ cashPerMin: 590, ridersPerMin: 140 }];
+    city.lines[0].historyBuckets = [{ cashPerMin: 300, ridersPerMin: 80 }];
 
     const lean = serializeLeanBackup(state);
     const parsedEnvelope = JSON.parse(lean) as { format: string; appVersion: string; state: typeof state };
     expect(parsedEnvelope.format).toBe('idle-transit-backup');
-    expect(parsedEnvelope.appVersion).toBe('0.12.0');
+    expect(parsedEnvelope.appVersion).toBe('0.13.0');
     expect(parsedEnvelope.state.cities['vespera-bay'].historyBuckets).toEqual([]);
+    expect(parsedEnvelope.state.cities['vespera-bay'].history1h).toEqual([]);
+    expect(parsedEnvelope.state.cities['vespera-bay'].history24h).toEqual([]);
+    expect(parsedEnvelope.state.cities['vespera-bay'].lines[0].historyBuckets).toEqual([]);
     expect(parsedEnvelope.state.cities['vespera-bay'].lines[0].polyline).toEqual([]);
 
     const restored = parseGameState(lean);

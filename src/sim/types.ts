@@ -60,6 +60,71 @@ export type ResearchBranch = 'operations' | 'civic';
 
 export type AutoBackupCadence = 'off' | 'daily' | 'weekly' | 'monthly';
 
+export type GameModeId = 'standard' | 'hard' | 'smooth' | 'scenario';
+
+export type TariffModel = 'flat' | 'zone' | 'distance';
+
+export interface TariffPolicy {
+  model: TariffModel;
+  extraZoneStep: 0.2 | 0.35 | 0.5; // Extra multiplier per additional district crossed in 'zone' mode
+  distanceRatePerKm: 0.5 | 1.0 | 1.5; // Cash per km in 'distance' mode (1000px = 1km)
+}
+
+export interface HistoryBucket {
+  cashPerMin: number;
+  ridersPerMin: number;
+}
+
+export interface RuleModifiers {
+  demandMult: number; // 1.0 standard, 1.35 hard
+  crisisGraceSec: number; // 12 standard, 7 hard
+  fineMult: number; // 1.0 standard, 1.75 hard
+  wearMult: number; // 1.0 standard, 1.4 hard
+  costMult: number; // 1.0 standard, 1.25 hard
+  noCrises: boolean; // true in smooth
+  noWear: boolean; // true in smooth
+  unlimitedCash: boolean; // toggleable in smooth
+  allUnlocked: boolean; // true in smooth
+  allowedModes?: TransitMode[]; // optional scenario restriction
+  noOverdraft?: boolean; // optional scenario challenge
+}
+
+export interface ScenarioGoal {
+  kind: 'riders' | 'morale' | 'stations' | 'cash' | 'lines';
+  target: number;
+  label: string;
+}
+
+export interface ScenarioDef {
+  id: string;
+  name: string;
+  subtitle: string;
+  cityId: BuiltInCityId;
+  startingCash: number;
+  startingMode: 'bus' | 'tram';
+  modifiers: RuleModifiers;
+  goal: ScenarioGoal;
+  rewardLabel: string;
+}
+
+export interface SaveSlotMeta {
+  slotId: string;
+  label: string;
+  companyName: string;
+  gameMode: GameModeId;
+  scenarioId?: string;
+  scenarioCompleted?: boolean;
+  activeCityId: CityId;
+  cash: number;
+  prestigeCount: number;
+  lastSavedAtMs: number;
+}
+
+export interface GlobalProfile {
+  completedScenarioIds: string[];
+  activeSlotId: string;
+}
+
 export type MasterplanUpgradeId =
   | 'platform-cap'
   | 'fleet-speed'
@@ -420,6 +485,8 @@ export interface TransitLineState {
   offsetTotalLength: number;
   congested: boolean;
   upgrades: LineUpgrades;
+  historyBuckets?: HistoryBucket[];
+  historyBucketAccumSec?: number;
 }
 
 export interface DroneState {
@@ -517,6 +584,7 @@ export interface CityState {
   unlockedModes: TransitMode[];
   unlockedDistrictIds: string[];
   modeFarePrices: Record<TransitMode, number>;
+  tariffPolicy?: TariffPolicy;
   stations: StationState[];
   lines: TransitLineState[];
   vehicles: VehicleState[];
@@ -551,8 +619,12 @@ export interface CityState {
   population: number;
   tourismIndex: number;
   transfersSentTotal: number;
-  historyBuckets?: Array<{ cashPerMin: number; ridersPerMin: number }>;
+  historyBuckets?: HistoryBucket[];
   historyBucketAccumSec?: number;
+  history1h?: HistoryBucket[];
+  history1hAccumSec?: number;
+  history24h?: HistoryBucket[];
+  history24hAccumSec?: number;
 }
 
 export interface CompanyState {
@@ -579,6 +651,10 @@ export interface CompanyState {
   achievementTiers: Record<string, number>;
   dailyContractDate?: string;
   dailySweepClaimedDate?: string;
+  gameMode?: GameModeId;
+  ruleModifiers?: RuleModifiers;
+  scenarioId?: string;
+  scenarioCompleted?: boolean;
 }
 
 export interface GameState {
@@ -687,4 +763,7 @@ export interface FoundingConfig {
   startingCityId: CityId;
   startingMode: 'bus' | 'tram';
   startingVariantId: string;
+  gameMode?: GameModeId;
+  scenarioId?: string;
+  unlimitedCash?: boolean;
 }

@@ -1,6 +1,6 @@
-# Idle Transit — Game Design Document (`v0.12.0` Pre-release)
+# Idle Transit — Game Design Document (`v0.13.0` Pre-release)
 
-> **Single source of truth.** Previous per-release patch logs (`v1–v10`) have been consolidated into this accurate `v0.12.0` specification, with a concise milestone history table at the bottom.
+> **Single source of truth.** Previous per-release patch logs (`v1–v10`) have been consolidated into this accurate `v0.13.0` specification, with a concise milestone history table at the bottom.
 
 ---
 
@@ -42,26 +42,33 @@ All modes are grounded in real urban transit engineering (`elevated` consolidate
 - **Speed (`fleetLevel`):** Compounding `×1.12` fleet speed & `-5%` station dwell time per level (capped `-40%`).
 - **Hub (`hubLevel`):** `+30%` Central Hub clearing rate & `+5%` transfer bonus per level on `2+` line stops.
 
-### 3.2 VBZ Zone Tariff & Live Fare Receipts
-- Multi-district lines multiply ticket yield automatically: **`1Z 1.00×`**, **`2Z 1.35×`**, **`3Z 1.75×`**, **`4+Z 2.15×`**, plus **`+0.35×`** when serving an active International Gateway and **`1.20×`** in Express mode.
-- Expandable **Fare Receipts** break down `Base → Zone Pass → Express → Global Mults → Line Manager → Rapid R&D → Night Surcharge = Net Fare`.
+### 3.2 Zone Tariff Models & Live Fare Receipts
+- Per-city tunable tariff models in **Fares & Finance**:
+  - **Flat:** Uniform mode fares across districts/lengths; grants **`+5 Happiness`** simplicity bonus.
+  - **Zone (Multi-Zone Passes):** Tunable extra-zone step (`+20% | +35% | +50%` per extra district), plus **`+0.35×`** for an active International Gateway and **`1.20×`** in Express mode.
+  - **Distance:** Tunable distance rate (`$0.50 | $1.00 | $1.50` per km, `1,000px = 1 km`).
+- Expandable **Fare Receipts** break down `Base → Zone/Distance Pass → Express → Global Mults → Line Manager → Rapid R&D → Night Surcharge = Net Fare`.
 
-### 3.3 Unified Station Level, Per-Mode Depots & Schedules
+### 3.3 Unified Station Level, Per-Mode Depots, Priority Lanes & Schedules
 - **Unified Station Level (`Lv 0–8`):** `+16` platform capacity and automatic `+12%` transfer bonus on `2+` line stops. Selecting a station reveals its live **`175m` catchment ring**.
+- **City-Wide Surface Priority Lanes (`Lv 0–3`):** Upgraded directly inside City Status (`Mixed → Painted -35% → Signals -70% → Transitway 100% immune`, Tier 3 requires *Dedicated Transitways* Research).
 - **Per-Mode Physical Depots (`Lv 1–5`):** Built & moved inside Build mode beside roads (or waterfronts for *Marine Drydock*). Provide fleet bay capacity, `Lv 2+` auto-repair, `Lv 3+` auto-track maintenance, and bulk **`Recall Worn` / `Dispatch All`** controls. Soft bay cap accelerates wear `1.5×` if exceeded.
 - **Time-of-Day Schedule Matrix:** 5 presets + 4-period matrix (`Morning`, `Midday`, `Evening`, `Night` at `35% / 65% / 85% / 100%`) + **Night Fare Surcharges** (`Off | +25% | +50% | +75%`).
-- **Rolling 5-Min Telemetry:** `30 × 10s` `historyBuckets` power `HistorySparkline` in Stats and Settings (stripped from lean backups).
+- **Multi-Timeframe Telemetry:** `5m` (`30 × 10s`), `1h`, and `24h` city sparklines plus per-line `5m` `historyBuckets` inside Line Details → Schedule (stripped from lean backups).
 
-### 3.4 Active Tools, Staff, Contracts & Onboarding
+### 3.4 Game Modes, Scenarios, Save Slots & Onboarding
+- **4 Game Modes:** **Standard**, **Hard** (`1.35×` demand, `7s` crisis grace, `1.75×` fines, `1.4×` wear, `1.25×` costs), **Smooth** (zero crises/wear, all 6 modes/24 vehicles/districts/gateways Lv 1 unlocked, toggleable **Unlimited Cash**), and **Scenario** (4 handcrafted challenge charters with persistent Charter Ribbons).
+- **Multi-Slot Saves & Reset City:** Up to **6 independent save slots** (`Load`, `Clone`, `Delete`, `+ New Slot`) with a global profile tracking completed scenarios. **Reset City** resets only the selected city to blank while keeping Research, Blueprints, modes, vehicles, Achievements, Prestige, and other cities.
+- **Build View Undo/Redo:** 30-step undo/redo stack (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`, `Ctrl+Y`) with gesture coalescing and always-visible depot banner/toast feedback.
 - **Hold to Boost (`Space`):** Ramps speed, Hub clearing, and fare income up to `+100%+` with a **25% sustain floor** while held.
 - **Courier & Golden Drones:** Instant cash bursts or Golden `2×` fare surges.
 - **5 Staff Specialists (`Lv 1–5`):** *Marta Vance*, *Kenji Sato*, *Elena Rostova*, *Devon Brooks*, and *Henrik Lind* (*Depot Chief*).
 - **Daily Contracts:** 4 deterministic daily goals + **Daily Sweep Bonus (`$3,500 · +4 BP`)**.
-- **6-Step Interactive Starter Guide (`OnboardingGuide.tsx`):** Replaces the old 3-step pill; collapsible, auto-advances on first stage upgrade, replayable in Settings & HQ, and permanently hidden after **City Switch** or **Prestige**.
+- **6-Step Interactive Starter Guide (`OnboardingGuide.tsx`):** Step 1 guides blank-city founding (Depot → 2–3 stops → first vehicle); collapsible, replayable in Settings & HQ, and hidden after **City Switch** or **Prestige**.
 
 ### 3.5 Crisis & Anti-Soft-Lock Guarantees
-- Nominal (`0–74%`) → Congested (`75–94%`) → Critical Grace (`95–100%`, `12s` timer) → Active Crisis (fines down to `-$5,000` overdraft floor, local morale erosion, slowdown).
-- `$0` Emergency Relief, `$0` Hold to Boost, and `$0` Emergency Tow when `cash <= 0`.
+- Nominal (`0–74%`) → Congested (`75–94%`) → Critical Grace (`95–100%`, `12s` Standard / `7s` Hard) → Active Crisis (fines down to `-$5,000` overdraft floor, local morale erosion, slowdown).
+- `$0` Emergency Relief, `$0` Hold to Boost, `$0` Emergency Tow when `cash <= 0`, and automatic low-funds **Blank-City Recovery Banner** with `Reset City`.
 
 ---
 
@@ -95,7 +102,8 @@ Every built-in city has **7 balanced, non-overlapping districts** (`maxArea / mi
 | `v0.1–v0.6` *(legacy v1–v7)* | Core PixiJS v8 engine, road-graph routing, parallel lines, founding screen, 6 consolidated modes, 24 real-world models, International Gateways, Research tree. |
 | `v0.7.0` *(legacy v12–v13.1)* | Landlocked *Valenbrook Valley* (`4400×3200`), winding rivers + river ferries, infinite-edge aprons, adjacency district charters, Map Studio River tool, elevation removed. |
 | `v0.8.0` | Versioning reset (`package.json` → Android `versionCode`), deterministic APK signing, lean backups/auto-backup/Gist sync, per-mode Depots, 4-period Schedule Matrix + Night Surcharges, 2-row Line cards & 3-tab details, all 5 cities as Map Studio templates. |
-| `v0.9.0` | VBZ Zone Tariff & Fare Receipts, `$0.25` fare steps, transparent hidden stats, deduplicated locked borders, modular CSS (`6` files), PR CI checks. |
+| `v0.9.0` | Multi-Zone Tariff & Fare Receipts, `$0.25` fare steps, transparent hidden stats, deduplicated locked borders, modular CSS (`6` files), PR CI checks. |
 | `v0.10.0` | IBM Plex typography, Light-Mode WCAG contrast, zero undefined CSS vars gate, Express Skip-Stop (`EXP`), 5-min `HistorySparkline`, Okabe-Ito colorblind palette, Valenbrook `2.38×` balance, Gateway road layering, `175m` catchment ring, `docs/MAP_STYLE_GUIDE.md` + `scripts/validate-map.ts`, Node 24 CI actions. |
 | `v0.11.0` | Latin-only IBM Plex (`< 500` APK entries), 6-step Starter Guide (fixed Prestige/City-Switch bug), upgraded airliner & forward taxi physics, `community-maps/` auto-bundling, docs/manual/wiki rewrite, weekly GitHub Maintainer schedule. |
-| **`v0.12.0`** | **Aurelia Cruise Port water-only fix + auto-orient guard, clean borderless icon/mipmaps, legacy home-screen & rail mini-cards retired, 47 dead CSS rules pruned, `@capacitor/haptics`, Biome lint + CI, automated GitHub Pages deploy & Dependabot, Vite `manualChunks` & network-first HTML `sw.js`, modular extractions (`gatewayRenderer`, `onboarding`, `contracts`, `migrations`, `mapStyleCheck`), Map Studio Undo/Redo + Live Style Health, dedicated `roadGraph` & `maps-and-backups` test suites.** |
+| `v0.12.0` | Aurelia Cruise Port water-only fix + auto-orient guard, clean borderless icon/mipmaps, legacy home-screen & rail mini-cards retired, 47 dead CSS rules pruned, `@capacitor/haptics`, Biome lint + CI, automated GitHub Pages deploy & Dependabot, Vite `manualChunks` & network-first HTML `sw.js`, modular extractions, Map Studio Undo/Redo + Live Style Health, dedicated `roadGraph` & `maps-and-backups` test suites. |
+| **`v0.13.0`** | **Game Modes (Standard, Hard, Smooth w/ Unlimited Cash toggle), 4 Scenarios w/ Charter Ribbons, 6 Save Slots (`Load/Clone/Delete/+New`), Reset City + blank-city recovery banner, Build View 30-step Undo/Redo, always-visible Depot banner & toasts, tunable Flat/Zone/Distance Tariff Policy, city-wide Surface Priority Lanes (`Lv 0–3`), multi-timeframe (`5m/1h/24h`) & per-line sparklines, updated Starter Guide Step 1, 4-stage multi-agent workflow documented.** |

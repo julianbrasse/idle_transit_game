@@ -17,12 +17,21 @@ Thanks for helping build **Idle Transit**! Like *Mindustry*, this project is ope
 4. **PixiJS v8 WebGL safety:** Zero `Graphics.arc()` calls inside `src/render/` — use pure polygon/line helpers (`circle()`, `roundRect()`, `poly()`).
 5. **Save safety:** Preserve backwards-compatible migrations when changing `schemaVersion` in `src/sim/storage.ts`.
 
+## Multi-Agent Workflow
+
+Major feature waves follow a disciplined 4-stage process:
+1. **Shared Contracts First:** Define types, catalog metadata, and exported signatures before parallel edits begin.
+2. **Scoped Parallel Waves:** Specialists work concurrently inside disjoint directory scopes (`src/sim/`, `src/render/`, `src/ui/` + `src/styles/` + docs).
+3. **Independent QA Review:** A dedicated reviewer audits regressions, zero-dark-patterns compliance, banned terms, and visual layout across dark/light themes.
+4. **CI & Release Verification:** Run full typecheck, lint, test, build, and CSS token gates before tagging a pre-release.
+
 ## Development Checks
 
 Before opening a PR, run:
 
 ```bash
 npm run typecheck
+npm run lint
 npm test
 npm run build
 ```

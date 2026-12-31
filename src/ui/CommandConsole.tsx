@@ -117,6 +117,12 @@ interface CommandConsoleProps {
   onOpenContracts: () => void;
   onOpenDispatchers: () => void;
   onOpenCities: () => void;
+  canUndo?: boolean;
+  canRedo?: boolean;
+  onUndo?: () => void;
+  onRedo?: () => void;
+  scenarioProgress?: { current: number; target: number; label: string; completed: boolean } | null;
+  onResetCity?: () => void;
 }
 
 function formatCompactPop(pop: number): string {
@@ -190,6 +196,12 @@ export function CommandConsole({
   onOpenContracts,
   onOpenDispatchers,
   onOpenCities,
+  canUndo = false,
+  canRedo = false,
+  onUndo,
+  onRedo,
+  scenarioProgress = null,
+  onResetCity,
 }: CommandConsoleProps) {
   const [editorTab, setEditorTab] = useState<'line' | 'stations'>('line');
   const [renamingStationId, setRenamingStationId] = useState<string | null>(null);
@@ -258,6 +270,10 @@ export function CommandConsole({
           depotBuildCost={depotBuildCost}
           onToggleDepotBuild={onToggleDepotBuild}
           onSelectDepotBuildMode={onSelectDepotBuildMode}
+          canUndo={canUndo}
+          canRedo={canRedo}
+          onUndo={onUndo}
+          onRedo={onRedo}
         />
 
         <div className="desktop-editor-details" id="desktop-editor-details">
@@ -574,6 +590,31 @@ export function CommandConsole({
 
   return (
     <section className="console-pane" aria-label="Transit Command Console">
+      {company.gameMode === 'scenario' && scenarioProgress && (
+        <div className={`scenario-goal-bar ${scenarioProgress.completed ? 'is-complete' : ''}`} id="console-scenario-goal">
+          <span style={{ fontWeight: 800, fontSize: 11.5 }}>{scenarioProgress.label}</span>
+          <span className="mono" style={{ fontWeight: 800, fontSize: 11.5 }}>
+            {scenarioProgress.completed
+              ? 'COMPLETE'
+              : `${scenarioProgress.current.toLocaleString()} / ${scenarioProgress.target.toLocaleString()}`}
+          </span>
+        </div>
+      )}
+
+      {city.lines.length === 0 &&
+        city.cash < 400 &&
+        !company.ruleModifiers?.unlimitedCash &&
+        onResetCity && (
+          <div className="recovery-banner" id="blank-city-recovery-banner">
+            <span style={{ fontSize: 11.5, fontWeight: 700 }}>
+              Low funds on blank city — reset city to restore starting budget.
+            </span>
+            <Button id="recovery-reset-city-btn" variant="accent" size="sm" onClick={onResetCity}>
+              Reset City
+            </Button>
+          </div>
+        )}
+
       {brokenVehicleCount > 0 && (
         <div className="breakdown-bar">
           <button

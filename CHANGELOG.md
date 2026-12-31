@@ -3,6 +3,22 @@
 All notable changes to **Idle Transit** are documented in this file.
 This project follows a pre-1.0 semantic versioning cadence while core systems are refined.
 
+## [0.13.0] — 2026-12-31 (Pre-release)
+
+### Added
+- **Game Modes & 4 Scenarios:** Added **Standard**, **Hard** (`1.35×` demand, `7s` crisis grace, steeper fines/wear/costs), **Smooth** (zero crises/wear, all modes/vehicles/districts/gateways unlocked, toggleable **Unlimited Cash**), and 4 **Scenario** charters with persistent completion medals.
+- **Multi-Slot Saves & Reset City:** Added up to 6 independent save slots (`Load`, `Clone`, `Delete`, `+ New Slot` with Cancel back to active slot), per-city **Reset City** (2-step confirm, preserving Research/Blueprints/Prestige/other cities), and an automatic low-funds blank-city recovery banner.
+- **Build View Undo/Redo:** Added 30-step Undo/Redo history (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`, `Ctrl+Y`) and compact Undo/Redo buttons in the Build tray, plus a beginner hint when starting on a blank city.
+- **Tunable Tariff Models & Surface Priority Lanes:** Replaced read-only zone multipliers with a per-city **Tariff Policy** switcher (**Flat** `+5 Happiness`, **Zone** `+20%/+35%/+50%` extra-zone steps, **Distance** `$0.50/$1.00/$1.50` per km) and a city-wide **Surface Priority Lanes** upgrade row (`Lv 0–3`).
+- **Multi-Timeframe & Per-Line Sparklines:** Added `5m | 1h | 24h` tabs in Fares & Finance and per-line `5m` trend sparklines inside Line Details → Schedule.
+
+### Fixed
+- **Depot banner & toast visibility:** Kept `.depot-place-banner` visible during Build Editor mode and ensured `.toast-banner` always renders above inspectors, depot mode, and Build Editor (`z-index: 32`) so placement errors are never hidden.
+- **Blank-city Build target & Starter Guide:** Defaulted `openEditor()` directly to `'new'` when a city has zero lines, updated Starter Guide Step 1 for blank-city founding, scrubbed all legacy zone-brand strings (renamed `.zone-tariff-grid` / `.zone-tariff-pill`), and bumped `sw.js` cache to `idle-transit-v0-13-0`.
+
+### Docs
+- Updated `CONTRIBUTING.md` with the 4-stage multi-agent workflow and `npm run lint`, and synchronized `README.md`, `DESIGN.md`, `STYLEGUIDE.md`, `ManualModal`, and `docs/wiki/` for `v0.13.0`.
+
 ## [0.12.0] — 2026-12-31 (Pre-release)
 
 ### Fixed
@@ -11,7 +27,7 @@ This project follows a pre-1.0 semantic versioning cadence while core systems ar
 - **Map Studio Finish button:** Fixed river polyline drawing not revealing the `Finish` button after 2+ points.
 
 ### Removed
-- **Widgets removed:** Completely removed Android home screen widgets (`Network Pulse`, `Gazette`), `WidgetBridgePlugin`, `src/sim/widgets.ts`, and the desktop right-rail sparkline mini-widget (and cleaned all related code/docs).
+- **Legacy home-screen & rail cards removed:** Completely removed Android home screen mini-cards (`Network Pulse`, `Gazette`), bridge plugin code, and the desktop right-rail sparkline panel (and cleaned all related code/docs).
 - **Dead CSS pruned:** Removed 47 unused rules/selector groups across 32 legacy classes in `src/styles/modals.css` (2,109 → 1,773 lines).
 
 ### Added
@@ -27,7 +43,7 @@ This project follows a pre-1.0 semantic versioning cadence while core systems ar
 - Switched typography to IBM Plex Sans & Mono, fixed Light-mode WCAG contrast, added Express Skip-Stop (`EXP`), 5-minute Sparklines, Okabe-Ito colorblind-safe palette, rebuilt Valenbrook Valley (`2.38×`), `175m` catchment ring, and `docs/MAP_STYLE_GUIDE.md`.
 
 ## [0.9.0] — 2026-12-27 (Pre-release)
-- Unified station levels, refined VBZ zone fare transparency & whole-number/quarter rounding, and shipped visual/brand polish across all 5 cities.
+- Unified station levels, refined Multi-Zone fare transparency & whole-number/quarter rounding, and shipped visual/brand polish across all 5 cities.
 
 ## [0.8.0] — 2026-12-25 (Pre-release)
 - Re-versioned to honest pre-1.0 cadence, added per-mode depots, schedule matrices, lean portable backups, and Map Studio city templates.

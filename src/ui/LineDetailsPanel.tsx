@@ -56,6 +56,7 @@ import {
   IconUp,
   ModeIcon,
 } from './Icons';
+import { HistorySparkline } from './HistorySparkline';
 import { Badge, Button, ColorSwatchPicker, SegmentedTabs, Stack, StatBar } from './kit';
 
 export interface LineDetailsPanelProps {
@@ -512,6 +513,14 @@ export function LineDetailsPanel({
                 </div>
               </>
             )}
+
+            <div className="panel-block" style={{ padding: 10 }}>
+              <div className="panel-row" style={{ marginBottom: 4 }}>
+                <span className="section-label" style={{ margin: 0 }}>{line.code} 5-Min Trend</span>
+                <span className="mono" style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Rolling 10s</span>
+              </div>
+              <HistorySparkline buckets={line.historyBuckets} height={48} label={`${line.code} 5-min`} />
+            </div>
           </Stack>
         )}
 

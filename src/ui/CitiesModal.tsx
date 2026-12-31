@@ -18,6 +18,7 @@ interface CitiesModalProps {
   onSendTransfer: (fromId: CityId, toId: CityId, amount: number) => void;
   onFocusGateway: () => void;
   onImportCustomMap?: (rawJson: string) => { ok: boolean; message: string };
+  onResetCity?: (cityId: CityId) => void;
 }
 
 export function CitiesModal({
@@ -27,6 +28,7 @@ export function CitiesModal({
   onSendTransfer,
   onFocusGateway,
   onImportCustomMap,
+  onResetCity,
 }: CitiesModalProps) {
   const activeCity = state.cities[state.activeCityId];
   const activeDef = getCityDef(state.activeCityId);
@@ -35,6 +37,7 @@ export function CitiesModal({
   const allCities = getAllCities();
   const mapInputRef = useRef<HTMLInputElement | null>(null);
   const [importMsg, setImportMsg] = useState<string | null>(null);
+  const [confirmResetCityId, setConfirmResetCityId] = useState<CityId | null>(null);
 
   return (
     <Modal
@@ -217,7 +220,48 @@ export function CitiesModal({
                         : 'Wire Cap Reached'}
                     </button>
                   )}
+
+                  {onResetCity && c.founded && (
+                    confirmResetCityId === def.id ? (
+                      <div style={{ display: 'flex', gap: 4 }}>
+                        <button
+                          id={`confirm-reset-city-${def.id}`}
+                          type="button"
+                          className="btn-danger btn-sm"
+                          onClick={() => {
+                            onResetCity(def.id);
+                            setConfirmResetCityId(null);
+                          }}
+                          title="Wipes only this city to blank; keeps Research, Blueprints, modes, vehicles, Achievements, Prestige & other cities"
+                        >
+                          Confirm Reset
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-secondary btn-sm"
+                          onClick={() => setConfirmResetCityId(null)}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        id={`reset-city-${def.id}`}
+                        type="button"
+                        className="btn-secondary btn-sm"
+                        onClick={() => setConfirmResetCityId(def.id)}
+                        title="Resets only this city to blank; keeps Research, Blueprints, modes, vehicles, Achievements, Prestige & other cities"
+                      >
+                        Reset City
+                      </button>
+                    )
+                  )}
                 </div>
+                {confirmResetCityId === def.id && (
+                  <div style={{ fontSize: 11, color: 'var(--signal-amber)' }}>
+                    Resets only {def.name} to a blank city. Keeps Research, Blueprints, modes, vehicles, Achievements, Prestige &amp; other cities.
+                  </div>
+                )}
               </div>
             );
           })}

@@ -436,3 +436,34 @@
   font-size: 11px;
 }
 
+/* v0.13.0 Scenario Goal Pill & Blank-City Recovery Banner */
+.scenario-goal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--signal-cyan-soft);
+  border: 1px solid var(--signal-cyan);
+  color: var(--text-primary);
+}
+
+.scenario-goal-bar.is-complete {
+  background: var(--signal-emerald-soft);
+  border-color: var(--signal-emerald);
+}
+
+.recovery-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--signal-amber-soft);
+  border: 1px solid var(--signal-amber);
+  color: var(--text-primary);
+}
+
+

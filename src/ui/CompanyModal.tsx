@@ -2,13 +2,20 @@ import { getActiveTransitColors } from '../sim/catalog';
 import { HistorySparkline } from './HistorySparkline';
 import { useRef, useState } from 'react';
 import { ACHIEVEMENTS, MASTERPLAN_UPGRADES } from '../sim/catalog';
-import { getCityDef } from '../sim/cities';
+import { getAllCities, getCityDef } from '../sim/cities';
 import {
   formatMoney,
   formatRate,
   getAchievementFareMultiplier,
   getAchievementMetricValue,
+  getScenarioProgress,
 } from '../sim/engine';
+import {
+  MAX_SAVE_SLOTS,
+  cloneSaveSlot,
+  deleteSaveSlot,
+  listSaveSlots,
+} from '../sim/slots';
 import {
   exportBackupToFile,
   loadAutoBackups,
@@ -20,18 +27,22 @@ import {
   type AutoBackupSnapshot,
 } from '../sim/backups';
 import { parseGameState, serializeLeanBackup } from '../sim/storage';
-import type { AutoBackupCadence, GameState } from '../sim/types';
+import type { AutoBackupCadence, CityId, GameModeId, GameState, SaveSlotMeta } from '../sim/types';
 import {
   IconAnalytics,
   IconBook,
+  IconCopy,
   IconDownload,
   IconEmblem,
+  IconMedal,
   IconMoon,
   IconMute,
+  IconPlus,
   IconResearch,
   IconSettings,
   IconSound,
   IconSun,
+  IconTrash,
   IconTrophy,
   IconUpload,
 } from './Icons';
@@ -39,6 +50,7 @@ import { Button, ColorSwatchPicker, StatBar, Modal, Badge } from './kit';
 
 interface CompanyModalProps {
   state: GameState;
+  activeSlotId?: string;
   onClose: () => void;
   onOpenResearch: () => void;
   onOpenManual: () => void;
@@ -48,16 +60,27 @@ interface CompanyModalProps {
   onToggleColorblind?: () => void;
   onToggleMute: () => void;
   onToggleNotifications: () => void;
+  onToggleUnlimitedCash?: () => void;
   onSetAutoBackupCadence?: (cadence: AutoBackupCadence) => void;
   onImportCustomMap?: (rawJson: string) => { ok: boolean; message: string };
   onChangeLiveryColor: (hex: string) => void;
   onImportSave: (imported: GameState) => void;
+  onLoadSlot?: (slotId: string) => void;
+  onNewSlot?: () => void;
+  onResetCity?: (cityId: CityId) => void;
   onResetGame: () => void;
 }
 
+const MODE_BADGE_LABELS: Record<GameModeId, string> = {
+  standard: 'STD',
+  hard: 'HARD',
+  smooth: 'SMOOTH',
+  scenario: 'SCENARIO',
+};
 
 export function CompanyModal({
   state,
+  activeSlotId,
   onClose,
   onOpenResearch,
   onOpenManual,
@@ -67,26 +90,59 @@ export function CompanyModal({
   onToggleColorblind,
   onToggleMute,
   onToggleNotifications,
+  onToggleUnlimitedCash,
   onSetAutoBackupCadence,
   onImportCustomMap,
   onChangeLiveryColor,
   onImportSave,
+  onLoadSlot,
+  onNewSlot,
+  onResetCity,
   onResetGame,
 }: CompanyModalProps) {
   const company = state.company!;
   const mapFileInputRef = useRef<HTMLInputElement | null>(null);
   const city = state.cities[state.activeCityId];
   const cityDef = getCityDef(city.cityId);
+  const allCities = getAllCities();
   const fareMult = getAchievementFareMultiplier(company);
+  const scenarioProgress = company.gameMode === 'scenario' ? getScenarioProgress(state) : null;
   const [nameDraft, setNameDraft] = useState(company.name);
   const [importText, setImportText] = useState('');
   const [showPasteBox, setShowPasteBox] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmResetCity, setConfirmResetCity] = useState(false);
+  const [slots, setSlots] = useState<SaveSlotMeta[]>(() => listSaveSlots());
+  const [confirmDeleteSlotId, setConfirmDeleteSlotId] = useState<string | null>(null);
   const [autoSnaps, setAutoSnaps] = useState<AutoBackupSnapshot[]>(() => loadAutoBackups());
   const [gistCfg, setGistCfg] = useState(() => loadGistSyncConfig());
   const [gistBusy, setGistBusy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleCloneSlot = (slotId: string) => {
+    const cloned = cloneSaveSlot(slotId);
+    if (!cloned) {
+      setFeedback(`Cannot clone — max ${MAX_SAVE_SLOTS} save slots reached.`);
+      return;
+    }
+    setSlots(listSaveSlots());
+    setFeedback(`Cloned slot: ${cloned.companyName}.`);
+  };
+
+  const handleDeleteSlot = (slotId: string) => {
+    if (slots.length <= 1) return;
+    const ok = deleteSaveSlot(slotId);
+    if (ok) {
+      const nextSlots = listSaveSlots();
+      setSlots(nextSlots);
+      setConfirmDeleteSlotId(null);
+      if (slotId === activeSlotId && nextSlots[0] && onLoadSlot) {
+        onLoadSlot(nextSlots[0].slotId);
+      }
+      setFeedback('Deleted save slot.');
+    }
+  };
 
   const busiestStation = city.stations
     .filter((s) => !s.isHub)
@@ -251,10 +307,21 @@ export function CompanyModal({
                 </Button>
               </div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                <Badge tone="cyan">{MODE_BADGE_LABELS[company.gameMode ?? 'standard']}</Badge>
                 <Badge tone="gold">{company.blueprints} BP</Badge>
                 <Badge tone="gold">Prestige ×{company.prestigeCount ?? 0} (+{(company.prestigeCount ?? 0) * 35}%)</Badge>
                 <Badge tone="emerald">Ach +{Math.round((fareMult - 1) * 100)}%</Badge>
               </div>
+              {scenarioProgress && (
+                <div className="scenario-progress-inline" id="settings-scenario-progress">
+                  <span style={{ fontWeight: 700, fontSize: 12 }}>
+                    {scenarioProgress.label}
+                  </span>
+                  <span className="mono" style={{ fontSize: 12, fontWeight: 800, color: scenarioProgress.completed ? 'var(--signal-gold)' : 'var(--signal-cyan)' }}>
+                    {scenarioProgress.completed ? 'COMPLETED' : `${scenarioProgress.current.toLocaleString()} / ${scenarioProgress.target.toLocaleString()}`}
+                  </span>
+                </div>
+              )}
             </div>
 
             <div className="settings-card" id="company-settings-card">
@@ -290,6 +357,21 @@ export function CompanyModal({
                   {onReplayGuide && (
                     <button id="settings-replay-guide-btn" type="button" className="btn-secondary btn-sm" style={{ justifyContent: 'center' }} onClick={onReplayGuide}>
                       Starter Guide
+                    </button>
+                  )}
+                  {company.gameMode === 'smooth' && onToggleUnlimitedCash && (
+                    <button
+                      id="settings-unlimited-cash-btn"
+                      type="button"
+                      className={`btn-secondary btn-sm ${company.ruleModifiers?.unlimitedCash ? 'active' : ''}`}
+                      style={{
+                        justifyContent: 'center',
+                        gridColumn: '1 / -1',
+                        borderColor: company.ruleModifiers?.unlimitedCash ? 'var(--signal-emerald)' : undefined,
+                      }}
+                      onClick={onToggleUnlimitedCash}
+                    >
+                      Unlimited Cash: {company.ruleModifiers?.unlimitedCash ? 'On' : 'Off'}
                     </button>
                   )}
                 </div>
@@ -520,6 +602,109 @@ export function CompanyModal({
             })}
           </div>
 
+          {(onLoadSlot || onNewSlot) && (
+            <div className="panel-block" id="hq-save-slots-panel">
+              <div className="panel-row">
+                <span className="section-label">Save Slots ({slots.length}/{MAX_SAVE_SLOTS})</span>
+                {onNewSlot && (
+                  <Button
+                    id="new-save-slot-btn"
+                    variant="primary"
+                    size="sm"
+                    icon={<IconPlus size={13} />}
+                    disabled={slots.length >= MAX_SAVE_SLOTS}
+                    onClick={onNewSlot}
+                  >
+                    New Slot
+                  </Button>
+                )}
+              </div>
+              <div className="slots-list">
+                {slots.map((slot) => {
+                  const isActive = slot.slotId === activeSlotId;
+                  const cityLabel =
+                    allCities.find((c) => c.id === slot.activeCityId)?.name ?? slot.activeCityId;
+                  const modeTone =
+                    slot.gameMode === 'hard'
+                      ? 'coral'
+                      : slot.gameMode === 'smooth'
+                        ? 'emerald'
+                        : slot.gameMode === 'scenario'
+                          ? 'gold'
+                          : 'cyan';
+                  return (
+                    <div
+                      key={slot.slotId}
+                      id={`save-slot-${slot.slotId}`}
+                      className={`slot-row ${isActive ? 'is-active' : ''}`}
+                    >
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <strong style={{ fontSize: 13 }}>{slot.companyName}</strong>
+                          <Badge tone={modeTone}>{MODE_BADGE_LABELS[slot.gameMode ?? 'standard']}</Badge>
+                          {slot.scenarioCompleted && (
+                            <Badge tone="gold">
+                              <IconMedal size={10} /> Done
+                            </Badge>
+                          )}
+                          {isActive && <Badge tone="emerald">Active</Badge>}
+                        </div>
+                        <div className="mono" style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
+                          {cityLabel} · {formatMoney(slot.cash)} · P{slot.prestigeCount ?? 0}
+                        </div>
+                      </div>
+                      <div className="slot-actions">
+                        {onLoadSlot && (
+                          <Button
+                            id={`slot-load-${slot.slotId}`}
+                            size="sm"
+                            variant={isActive ? 'surface' : 'primary'}
+                            disabled={isActive}
+                            onClick={() => onLoadSlot(slot.slotId)}
+                          >
+                            Load
+                          </Button>
+                        )}
+                        <Button
+                          id={`slot-clone-${slot.slotId}`}
+                          size="sm"
+                          variant="surface"
+                          icon={<IconCopy size={12} />}
+                          disabled={slots.length >= MAX_SAVE_SLOTS}
+                          onClick={() => handleCloneSlot(slot.slotId)}
+                        >
+                          Clone
+                        </Button>
+                        {confirmDeleteSlotId === slot.slotId ? (
+                          <Button
+                            id={`slot-confirm-delete-${slot.slotId}`}
+                            size="sm"
+                            variant="danger"
+                            onClick={() => handleDeleteSlot(slot.slotId)}
+                          >
+                            Confirm
+                          </Button>
+                        ) : (
+                          <Button
+                            id={`slot-delete-${slot.slotId}`}
+                            size="sm"
+                            variant="danger"
+                            icon={<IconTrash size={12} />}
+                            disabled={slots.length <= 1}
+                            onClick={() => setConfirmDeleteSlotId(slot.slotId)}
+                            aria-label={`Delete slot ${slot.companyName}`}
+                          >
+                            Delete
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div className="panel-block" id="hq-backups-panel">
             <div className="section-label">Offline Save Backup</div>
             <input
@@ -693,6 +878,50 @@ export function CompanyModal({
               )}
             </div>
           </details>
+
+          {onResetCity && (
+            <div className="panel-block">
+              <div className="panel-row" style={{ gap: 8 }}>
+                <div>
+                  <div style={{ fontWeight: 800, fontSize: 13 }}>Reset {cityDef.name}</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                    Resets only this city to blank. Keeps Research, Blueprints, modes, vehicles, Achievements, Prestige &amp; other cities.
+                  </div>
+                </div>
+                {!confirmResetCity ? (
+                  <button
+                    id="settings-reset-city-btn"
+                    type="button"
+                    className="btn-secondary btn-sm"
+                    onClick={() => setConfirmResetCity(true)}
+                  >
+                    Reset City
+                  </button>
+                ) : (
+                  <div style={{ display: 'flex', gap: 4 }}>
+                    <button
+                      id="settings-confirm-reset-city-btn"
+                      type="button"
+                      className="btn-danger btn-sm"
+                      onClick={() => {
+                        onResetCity(city.cityId);
+                        setConfirmResetCity(false);
+                      }}
+                    >
+                      Confirm
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-secondary btn-sm"
+                      onClick={() => setConfirmResetCity(false)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
           <div className="panel-block">
             <div className="panel-row">

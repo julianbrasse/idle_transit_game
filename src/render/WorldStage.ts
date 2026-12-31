@@ -789,7 +789,14 @@ export class WorldStage {
   public setDepotPlaceMode(active: boolean, mode?: TransitMode): void {
     this.depotPlaceMode = active;
     if (mode) this.depotBuildMode = mode;
-    if (!active) this.depotHoverPos = null;
+    if (active) {
+      this.draggingStationRef = null;
+      this.draggingDraftHandle = null;
+      this.draftConnectSourceRef = null;
+      this.draftConnectCursor = null;
+    } else {
+      this.depotHoverPos = null;
+    }
   }
 
   public setSelectedDepotId(depotId: string | null): void {
@@ -1000,10 +1007,20 @@ export class WorldStage {
           }
         }
 
+        // While placing a depot, track hover position and allow map panning only (never draft drags)
+        if (this.depotPlaceMode) {
+          this.depotHoverPos = worldPt;
+          this.draggingStationRef = null;
+          this.draggingDraftHandle = null;
+          this.draftConnectSourceRef = null;
+          this.draftConnectCursor = null;
+          return;
+        }
+
         // Unified Plan & Build Editor interactions:
         // - Drag bend handle to reshape leg
         // - Shift+drag OR drag from hub/gateway to connect stop→stop!
-        // - Drag movable stop to relocate stop
+        // - Drag movable stop belonging to the active draft to relocate stop
         if (this.networkDraft && this.latestState) {
           const hitRadius = Math.max(44, 28 / this.zoom);
           for (const h of this.draftBendHandles) {
@@ -1032,7 +1049,7 @@ export class WorldStage {
               if (st.isHub || st.isInternationalGateway || e.shiftKey) {
                 this.draftConnectSourceRef = st.id;
                 this.draftConnectCursor = worldPt;
-              } else {
+              } else if (this.networkDraft.stopRefs.includes(st.id)) {
                 this.draggingStationRef = st.id;
               }
               return;
@@ -1050,8 +1067,11 @@ export class WorldStage {
     });
 
     canvas.addEventListener('pointermove', (e) => {
-      if (!this.activePointers.has(e.pointerId)) return;
       const pt = getLocalPos(e);
+      if (this.depotPlaceMode && this.activePointers.size < 2) {
+        this.depotHoverPos = this.screenToWorld(pt.x, pt.y);
+      }
+      if (!this.activePointers.has(e.pointerId)) return;
       this.activePointers.set(e.pointerId, pt);
 
       if (this.activePointers.size === 2) {
@@ -1068,16 +1088,24 @@ export class WorldStage {
         return;
       }
 
-      if (this.depotPlaceMode) {
-        this.depotHoverPos = this.screenToWorld(pt.x, pt.y);
-      }
       if (this.dragStart) {
         const dx = pt.x - this.dragStart.x;
         const dy = pt.y - this.dragStart.y;
         if (Math.hypot(dx, dy) > 7) this.movedBeyondTap = true;
         const wp = this.screenToWorld(pt.x, pt.y);
 
-        if (this.draggingDraftHandle !== null && this.networkDraft) {
+        if (this.depotPlaceMode) {
+          this.depotHoverPos = wp;
+          if (this.movedBeyondTap) {
+            const clamped = this.clampCamera(
+              this.dragStart.camX - dx / this.zoom,
+              this.dragStart.camY - dy / this.zoom,
+              this.targetZoom
+            );
+            this.targetCamX = clamped.x;
+            this.targetCamY = clamped.y;
+          }
+        } else if (this.draggingDraftHandle !== null && this.networkDraft) {
           this.callbacks.onDraftWaypointDrag?.(this.draggingDraftHandle, wp);
         } else if (this.draftConnectSourceRef && this.networkDraft) {
           this.draftConnectCursor = wp;
@@ -1098,7 +1126,13 @@ export class WorldStage {
     const onPointerUp = (e: PointerEvent) => {
       const pt = getLocalPos(e);
       const worldPt = this.screenToWorld(pt.x, pt.y);
-      if (this.draftConnectSourceRef && this.networkDraft && this.movedBeyondTap && this.latestState) {
+      if (
+        !this.depotPlaceMode &&
+        this.draftConnectSourceRef &&
+        this.networkDraft &&
+        this.movedBeyondTap &&
+        this.latestState
+      ) {
         const curCity = this.latestState.cities[this.latestState.activeCityId];
         const snapR = Math.max(56, 36 / this.zoom);
         let targetRef: string | null = null;
@@ -1173,6 +1207,12 @@ export class WorldStage {
       }
     }
 
+    if (this.depotPlaceMode) {
+      this.depotHoverPos = worldPos;
+      this.callbacks.onDepotPlaceTap?.(worldPos);
+      return;
+    }
+
     if (this.networkDraft) {
       for (const ns of this.networkDraft.newStations) {
         if (dist(worldPos, ns.pos) < 44) {
@@ -1190,11 +1230,6 @@ export class WorldStage {
         }
       }
       this.callbacks.onDraftTapMap?.(worldPos);
-      return;
-    }
-
-    if (this.depotPlaceMode) {
-      this.callbacks.onDepotPlaceTap?.(worldPos);
       return;
     }
 
@@ -2615,6 +2650,42 @@ export class WorldStage {
       }
     }
 
+    if (this.depotPlaceMode && this.depotHoverPos) {
+      const def = getCityDef(city.cityId);
+      const mode = this.depotBuildMode;
+      const snapped = snapDepotBesideRoad(def, this.depotHoverPos, mode, 120);
+      const p = snapped.snapped ? snapped.pos : this.depotHoverPos;
+      const distDef = findDistrictAt(def, p);
+      const unlocked = Boolean(distDef && city.unlockedDistrictIds.includes(distDef.id));
+      const valid =
+        mode === 'ferry'
+          ? unlocked &&
+            snapped.snapped &&
+            !city.stations.some((s) => dist(s.pos, p) < 88) &&
+            !(city.depots ?? []).some((d) => dist(d.pos, p) < 95)
+          : canPlaceDepotAt(def, city, p).ok;
+
+      if (snapped.drivewayPos) {
+        g.beginPath();
+        g.moveTo(p.x, p.y).lineTo(snapped.drivewayPos.x, snapped.drivewayPos.y);
+        g.stroke({ width: 10, color: this.theme === 'dark' ? 0x1e293b : 0x94a3b8, alpha: 0.72, cap: 'round' });
+      }
+      drawDepotAsset(g, p, 1, this.theme, 0.3, valid, mode);
+      g.beginPath();
+      g.circle(p.x, p.y, 44);
+      g.stroke({ width: 2.5, color: valid ? 0x22d3ee : 0xef4444, alpha: 0.9 });
+      g.beginPath();
+      g.circle(p.x, p.y, 88);
+      g.stroke({ width: 2, color: valid ? 0x38bdf8 : 0xef4444, alpha: valid ? 0.42 : 0.55 });
+      if (!valid) {
+        g.beginPath();
+        g.moveTo(p.x - 16, p.y - 16).lineTo(p.x + 16, p.y + 16);
+        g.moveTo(p.x + 16, p.y - 16).lineTo(p.x - 16, p.y + 16);
+        g.stroke({ width: 3.5, color: 0xef4444, alpha: 0.92, cap: 'round' });
+      }
+      return;
+    }
+
     if (this.networkDraft) {
       const draft = this.networkDraft;
       const def = getCityDef(city.cityId);
@@ -2746,42 +2817,6 @@ export class WorldStage {
       }
       return;
     }
-
-    if (this.depotPlaceMode && this.depotHoverPos) {
-      const def = getCityDef(city.cityId);
-      const mode = this.depotBuildMode;
-      const snapped = snapDepotBesideRoad(def, this.depotHoverPos, mode, 120);
-      const p = snapped.snapped ? snapped.pos : this.depotHoverPos;
-      const distDef = findDistrictAt(def, p);
-      const unlocked = Boolean(distDef && city.unlockedDistrictIds.includes(distDef.id));
-      const valid =
-        mode === 'ferry'
-          ? unlocked &&
-            snapped.snapped &&
-            !city.stations.some((s) => dist(s.pos, p) < 88) &&
-            !(city.depots ?? []).some((d) => dist(d.pos, p) < 95)
-          : canPlaceDepotAt(def, city, p).ok;
-
-      if (snapped.drivewayPos) {
-        g.beginPath();
-        g.moveTo(p.x, p.y).lineTo(snapped.drivewayPos.x, snapped.drivewayPos.y);
-        g.stroke({ width: 10, color: this.theme === 'dark' ? 0x1e293b : 0x94a3b8, alpha: 0.72, cap: 'round' });
-      }
-      drawDepotAsset(g, p, 1, this.theme, 0.3, valid, mode);
-      g.beginPath();
-      g.circle(p.x, p.y, 44);
-      g.stroke({ width: 2.5, color: valid ? 0x22d3ee : 0xef4444, alpha: 0.9 });
-      g.beginPath();
-      g.circle(p.x, p.y, 88);
-      g.stroke({ width: 2, color: valid ? 0x38bdf8 : 0xef4444, alpha: valid ? 0.42 : 0.55 });
-      if (!valid) {
-        g.beginPath();
-        g.moveTo(p.x - 16, p.y - 16).lineTo(p.x + 16, p.y + 16);
-        g.moveTo(p.x + 16, p.y - 16).lineTo(p.x - 16, p.y + 16);
-        g.stroke({ width: 3.5, color: 0xef4444, alpha: 0.92, cap: 'round' });
-      }
-      return;
-    }
   }
 
   private renderDepots(city: CityState, company: GameState['company']): void {
@@ -2860,7 +2895,15 @@ export class WorldStage {
 
     const movedDraft = this.networkDraft?.movedStations.find((m) => m.stationId === st.id);
     const isMovedOrigin = Boolean(movedDraft && dist(st.pos, movedDraft.pos) > 6);
-    const stAlpha = isMovedOrigin ? 0.25 : 1;
+    const isEditingExistingLine = Boolean(
+      this.networkDraft && this.networkDraft.targetLineId !== 'new' && !this.depotPlaceMode
+    );
+    const isOnActiveDraft = Boolean(this.networkDraft?.stopRefs.includes(st.id));
+    const stAlpha = isMovedOrigin
+      ? 0.25
+      : isEditingExistingLine && !isOnActiveDraft && !st.isHub && !isGw
+        ? 0.65
+        : 1;
 
     if (st.isHub) {
       g.beginPath();
@@ -2942,8 +2985,11 @@ export class WorldStage {
         const dy = -r - 8;
         g.beginPath();
         g.circle(st.pos.x + dx, st.pos.y + dy, 5.2);
-        g.fill(hexToNum(resolveDisplayLineColor(ln.color, this.latestState?.company?.colorblindPalette)));
-        g.stroke({ width: 2, color: pal.stationPlate });
+        g.fill({
+          color: hexToNum(resolveDisplayLineColor(ln.color, this.latestState?.company?.colorblindPalette)),
+          alpha: stAlpha,
+        });
+        g.stroke({ width: 2, color: pal.stationPlate, alpha: stAlpha });
       });
     }
 
@@ -2955,7 +3001,7 @@ export class WorldStage {
       const a = -Math.PI * 0.5 + (i / 10) * Math.PI * 2;
       g.beginPath();
       g.circle(st.pos.x + Math.cos(a) * (r + 11), st.pos.y + Math.sin(a) * (r + 11), 3.4);
-      g.fill(st.crisisActive ? 0xfb7185 : isGw ? gold : pal.windowCool);
+      g.fill({ color: st.crisisActive ? 0xfb7185 : isGw ? gold : pal.windowCool, alpha: stAlpha });
     }
 
     let pair = this.stationBadges.get(st.id);
@@ -2994,7 +3040,11 @@ export class WorldStage {
     const qVal = st.isHub ? Math.round(city.hubQueue) : Math.round(st.queue);
     pair.count.text = `${qVal}`;
     pair.count.style.fontSize = qVal >= 1000 ? (st.isHub ? 17 : 15) : qVal >= 100 ? (st.isHub ? 20 : 17) : st.isHub || isGw ? 23 : 21;
-    pair.count.style.fill = st.crisisActive ? '#EF4444' : pal.stationCountFill;
+    pair.count.style.fill = st.crisisActive
+      ? this.theme === 'light'
+        ? '#DC2626'
+        : '#EF4444'
+      : pal.stationCountFill;
     pair.count.position.set(st.pos.x, st.pos.y);
     pair.count.alpha = stAlpha;
 
@@ -3034,13 +3084,15 @@ export class WorldStage {
       pair.gatewayTag.style.fill = gwLvl === 0 ? gwTagLockedFill : gwTagOpenFill;
       pair.gatewayTag.style.stroke = { color: gwTagStrokeColor, width: 4.5 };
       pair.gatewayTag.visible = true;
-      pair.gatewayTag.alpha = 0.8 + pulse * 0.2;
+      pair.gatewayTag.alpha = (0.8 + pulse * 0.2) * stAlpha;
       pair.gatewayTag.position.set(st.pos.x, st.pos.y - r - 12);
       if (pair.orphanTag) pair.orphanTag.visible = false;
     } else {
       if (pair.gatewayTag) pair.gatewayTag.visible = false;
       const isOrphan = !st.isHub && servingLines.length === 0;
       if (isOrphan) {
+        const orphanFill = this.theme === 'light' ? '#B45309' : '#F59E0B';
+        const orphanStroke = this.theme === 'light' ? '#F8FAFC' : pal.oceanHex;
         if (!pair.orphanTag) {
           const tag = new Text({
             text: 'NO LINE',
@@ -3049,16 +3101,18 @@ export class WorldStage {
               fontFamily: "'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
               fontSize: 13,
               fontWeight: '900',
-              fill: '#F59E0B',
-              stroke: { color: pal.oceanHex, width: 4 },
+              fill: orphanFill,
+              stroke: { color: orphanStroke, width: 4 },
             }),
           });
           tag.anchor.set(0.5, 1);
           this.stationsLayer.addChild(tag);
           pair.orphanTag = tag;
         }
+        pair.orphanTag.style.fill = orphanFill;
+        pair.orphanTag.style.stroke = { color: orphanStroke, width: 4 };
         pair.orphanTag.visible = true;
-        pair.orphanTag.alpha = 0.62 + pulse * 0.38;
+        pair.orphanTag.alpha = (0.62 + pulse * 0.38) * stAlpha;
         pair.orphanTag.position.set(st.pos.x, st.pos.y - r - 9);
       } else if (pair.orphanTag) {
         pair.orphanTag.visible = false;

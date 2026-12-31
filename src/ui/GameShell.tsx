@@ -25,11 +25,16 @@ import {
   claimDailySweepBonus,
   collectDrone,
   connectStationToNearestLine,
+  createNewGame,
   deleteDepot,
   dispatchAllParkedVehicles,
+  getScenarioProgress,
   recallWornVehicles,
+  resetCity,
+  setCityTariffPolicy,
   toggleColorblindPalette,
   toggleLineExpressMode,
+  toggleUnlimitedCash,
   deleteStation,
   dismissOnboarding,
   emergencyRelief,
@@ -75,6 +80,7 @@ import {
   unlockDistrict,
   unlockTechMode,
   unlockVariant,
+  upgradeCityPriorityLanes,
   upgradeDepot,
   upgradeDispatcher,
   upgradeInternationalGateway,
@@ -83,16 +89,25 @@ import {
   type SimEvent,
 } from '../sim/engine';
 import { snapStationToRoadside, snapToShoreline } from '../sim/placement';
+import {
+  createNewSlotId,
+  getActiveSlotId,
+  loadGameFromSlot,
+  saveGameToSlot,
+  setActiveSlotId,
+} from '../sim/slots';
 import { saveGameToStorage } from '../sim/storage';
 import type {
   BottleneckStage,
   CityId,
+  FoundingConfig,
   GameState,
   NetworkDraft,
   OfflineReport,
   DayPeriod,
   ScheduleFrequency,
   SchedulePresetId,
+  TariffPolicy,
   TransitMode,
   Vec2,
 } from '../sim/types';
@@ -102,6 +117,7 @@ import { CommandConsole } from './CommandConsole';
 import { CompanyModal } from './CompanyModal';
 import { ContractsModal } from './ContractsModal';
 import { DispatchersModal } from './DispatchersModal';
+import { FoundingScreen } from './FoundingScreen';
 import { GazetteModal } from './GazetteModal';
 import { OnboardingGuide } from './OnboardingGuide';
 import {
@@ -147,6 +163,7 @@ export function GameShell({
   onResetGame,
   onImportSave,
 }: GameShellProps) {
+  const activeSlotIdRef = useRef<string>(getActiveSlotId());
   const stateRef = useRef<GameState>(initialState);
   const stageRef = useRef<WorldStage | null>(null);
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -155,12 +172,15 @@ export function GameShell({
 
   const [, setUiTick] = useState(0);
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
+  const [showNewSlotFounding, setShowNewSlotFounding] = useState(false);
   const [statsTab, setStatsTab] = useState<'morale' | 'finance'>('morale');
   const [expandedLineId, setExpandedLineId] = useState<string | null>(null);
   const [offlineReport, setOfflineReport] = useState<OfflineReport | null>(initialOfflineReport);
   const [selectedStationId, setSelectedStationId] = useState<string | null>(null);
   const [paused, setPaused] = useState(false);
   const [networkDraft, setNetworkDraft] = useState<NetworkDraft | null>(null);
+  const [draftPast, setDraftPast] = useState<NetworkDraft[]>([]);
+  const [draftFuture, setDraftFuture] = useState<NetworkDraft[]>([]);
   const [snapToRoad, setSnapToRoad] = useState(true);
   const [showMiniMap, setShowMiniMap] = useState(false);
   const [showHeatmap, setShowHeatmap] = useState(false);
@@ -169,11 +189,105 @@ export function GameShell({
 
   const pausedRef = useRef(false);
   const networkDraftRef = useRef<NetworkDraft | null>(null);
+  const draftPastRef = useRef<NetworkDraft[]>([]);
+  const draftFutureRef = useRef<NetworkDraft[]>([]);
+  const lastDraftCoalesceRef = useRef<{ key: string; at: number }>({ key: '', at: 0 });
   const snapToRoadRef = useRef(true);
   const draftSeqRef = useRef(1);
   pausedRef.current = paused;
   snapToRoadRef.current = snapToRoad;
   networkDraftRef.current = networkDraft;
+  draftPastRef.current = draftPast;
+  draftFutureRef.current = draftFuture;
+
+  const MAX_DRAFT_HISTORY = 30;
+  const cloneDraft = (d: NetworkDraft): NetworkDraft => ({
+    ...d,
+    stopRefs: [...d.stopRefs],
+    newStations: d.newStations.map((n) => ({
+      ...n,
+      pos: { ...n.pos },
+      roadSnapPos: n.roadSnapPos ? { ...n.roadSnapPos } : undefined,
+    })),
+    movedStations: d.movedStations.map((m) => ({
+      ...m,
+      pos: { ...m.pos },
+      roadSnapPos: m.roadSnapPos ? { ...m.roadSnapPos } : undefined,
+    })),
+    segmentWaypoints: Object.fromEntries(
+      Object.entries(d.segmentWaypoints ?? {}).map(([k, v]) => [k, { ...v }])
+    ),
+  });
+
+  const resetDraftHistory = () => {
+    draftPastRef.current = [];
+    draftFutureRef.current = [];
+    lastDraftCoalesceRef.current = { key: '', at: 0 };
+    setDraftPast([]);
+    setDraftFuture([]);
+  };
+
+  const pushDraftSnapshot = (prev: NetworkDraft, coalesceKey?: string, windowMs = 450) => {
+    const now = performance.now();
+    if (
+      coalesceKey &&
+      lastDraftCoalesceRef.current.key === coalesceKey &&
+      now - lastDraftCoalesceRef.current.at < windowMs
+    ) {
+      lastDraftCoalesceRef.current.at = now;
+      return;
+    }
+    lastDraftCoalesceRef.current = { key: coalesceKey ?? '', at: now };
+    const nextPast = [...draftPastRef.current, cloneDraft(prev)];
+    if (nextPast.length > MAX_DRAFT_HISTORY) {
+      nextPast.splice(0, nextPast.length - MAX_DRAFT_HISTORY);
+    }
+    draftPastRef.current = nextPast;
+    draftFutureRef.current = [];
+    setDraftPast(nextPast);
+    setDraftFuture([]);
+  };
+
+  const undoDraft = () => {
+    const cur = networkDraftRef.current;
+    const past = draftPastRef.current;
+    if (!cur || past.length === 0) return;
+    sfx.playClick();
+    const prev = past[past.length - 1];
+    const nextPast = past.slice(0, -1);
+    const nextFuture = [cloneDraft(cur), ...draftFutureRef.current].slice(0, MAX_DRAFT_HISTORY);
+    draftPastRef.current = nextPast;
+    draftFutureRef.current = nextFuture;
+    networkDraftRef.current = prev;
+    lastDraftCoalesceRef.current = { key: '', at: 0 };
+    setDraftPast(nextPast);
+    setDraftFuture(nextFuture);
+    setNetworkDraft(prev);
+    stageRef.current?.setNetworkDraft(prev, evaluateNetworkDraft(stateRef.current, prev));
+  };
+
+  const redoDraft = () => {
+    const cur = networkDraftRef.current;
+    const future = draftFutureRef.current;
+    if (!cur || future.length === 0) return;
+    sfx.playClick();
+    const next = future[0];
+    const nextFuture = future.slice(1);
+    const nextPast = [...draftPastRef.current, cloneDraft(cur)].slice(-MAX_DRAFT_HISTORY);
+    draftPastRef.current = nextPast;
+    draftFutureRef.current = nextFuture;
+    networkDraftRef.current = next;
+    lastDraftCoalesceRef.current = { key: '', at: 0 };
+    setDraftPast(nextPast);
+    setDraftFuture(nextFuture);
+    setNetworkDraft(next);
+    stageRef.current?.setNetworkDraft(next, evaluateNetworkDraft(stateRef.current, next));
+  };
+
+  const persistState = (st: GameState) => {
+    saveGameToSlot(st, activeSlotIdRef.current);
+    saveGameToStorage(st);
+  };
 
   const [selectedDepotId, setSelectedDepotId] = useState<string | null>(null);
   const [selectedDistrictId, setSelectedDistrictId] = useState<string | null>(null);
@@ -239,10 +353,28 @@ export function GameShell({
     const isTypingTarget = (target: EventTarget | null) => {
       if (!(target instanceof HTMLElement)) return false;
       const tag = target.tagName;
-      return tag === 'INPUT' || tag === 'TEXTAREA' || target.isContentEditable;
+      return tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || target.isContentEditable;
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (isTypingTarget(e.target)) return;
+      if ((e.metaKey || e.ctrlKey) && networkDraftRef.current && !activeModal) {
+        const lk = e.key.toLowerCase();
+        if (lk === 'z' && e.shiftKey) {
+          e.preventDefault();
+          redoDraft();
+          return;
+        }
+        if (lk === 'z' && !e.shiftKey) {
+          e.preventDefault();
+          undoDraft();
+          return;
+        }
+        if (lk === 'y') {
+          e.preventDefault();
+          redoDraft();
+          return;
+        }
+      }
       if (e.key === 'Escape') {
         if (activeModal) {
           setActiveModal(null);
@@ -453,6 +585,7 @@ export function GameShell({
     const host = hostRef.current;
     if (!host) return;
     sfx.setMuted(Boolean(stateRef.current.company?.muted));
+    persistState(stateRef.current);
     maybeRunScheduledAutoBackup(stateRef.current, Date.now());
 
     const stage = new WorldStage(host, {
@@ -484,7 +617,7 @@ export function GameShell({
             stageRef.current?.setDepotPlaceMode(false);
             setSelectedDepotId(relocateId);
             stageRef.current?.setSelectedDepotId(relocateId);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
           } else if (res.reason) {
             showToast(res.reason);
           }
@@ -500,7 +633,7 @@ export function GameShell({
             setSelectedDepotId(res.depotId);
             stageRef.current?.setSelectedDepotId(res.depotId);
           }
-          saveGameToStorage(stateRef.current);
+          persistState(stateRef.current);
         } else if (res.reason) {
           showToast(res.reason);
         }
@@ -520,6 +653,7 @@ export function GameShell({
         const cityDef = getCityDef(stateRef.current.activeCityId);
         setNetworkDraft((prev) => {
           if (!prev) return prev;
+          pushDraftSnapshot(prev);
           const isDock = prev.mode === 'ferry';
           let pos = raw;
           let roadSnapPos: Vec2 | undefined;
@@ -546,6 +680,7 @@ export function GameShell({
         setNetworkDraft((prev) => {
           if (!prev) return prev;
           if (prev.stopRefs.includes(ref)) {
+            pushDraftSnapshot(prev);
             return {
               ...prev,
               stopRefs: prev.stopRefs.filter((r) => r !== ref),
@@ -566,6 +701,7 @@ export function GameShell({
               return prev;
             }
           }
+          pushDraftSnapshot(prev);
           return { ...prev, stopRefs: [...prev.stopRefs, ref] };
         });
       },
@@ -574,6 +710,7 @@ export function GameShell({
         const cityDef = getCityDef(stateRef.current.activeCityId);
         setNetworkDraft((prev) => {
           if (!prev) return prev;
+          pushDraftSnapshot(prev, `move:${ref}`, 450);
           let pos = raw;
           let roadSnapPos: Vec2 | undefined;
           const isDraftDock =
@@ -612,6 +749,7 @@ export function GameShell({
         const rounded = { x: Math.round(worldPos.x), y: Math.round(worldPos.y) };
         setNetworkDraft((prev) => {
           if (!prev) return prev;
+          pushDraftSnapshot(prev, `wp:${legIndex}`, 450);
           return {
             ...prev,
             segmentWaypoints: { ...prev.segmentWaypoints, [legIndex]: rounded },
@@ -621,7 +759,7 @@ export function GameShell({
       onDroneTap: (droneId) => {
         const res = collectDrone(stateRef.current, droneId, Date.now());
         handleSimEvents(res.events);
-        saveGameToStorage(stateRef.current);
+        persistState(stateRef.current);
         forceUiSync();
       },
       onVehicleTap: (vehicleId) => {
@@ -637,13 +775,16 @@ export function GameShell({
           const fromIdx = refs.indexOf(fromRef);
           const toIdx = refs.indexOf(toRef);
           if (fromIdx === -1 && toIdx === -1) {
+            pushDraftSnapshot(prev);
             return { ...prev, stopRefs: [...refs, fromRef, toRef] };
           }
           if (fromIdx !== -1 && toIdx === -1) {
+            pushDraftSnapshot(prev);
             if (fromIdx === 0) return { ...prev, stopRefs: [toRef, ...refs] };
             return { ...prev, stopRefs: [...refs, toRef] };
           }
           if (fromIdx === -1 && toIdx !== -1) {
+            pushDraftSnapshot(prev);
             return { ...prev, stopRefs: [...refs, fromRef] };
           }
           if (
@@ -652,6 +793,7 @@ export function GameShell({
             ((fromIdx === 0 && toIdx === refs.length - 1) ||
               (fromIdx === refs.length - 1 && toIdx === 0))
           ) {
+            pushDraftSnapshot(prev);
             return { ...prev, isLoop: true };
           }
           return prev;
@@ -689,7 +831,7 @@ export function GameShell({
         saveAcc = 0;
         const nowMs = Date.now();
         stateRef.current.lastSavedAtMs = nowMs;
-        saveGameToStorage(stateRef.current);
+        persistState(stateRef.current);
         maybeRunScheduledAutoBackup(stateRef.current, nowMs);
       }
       rafId = requestAnimationFrame(loop);
@@ -698,7 +840,7 @@ export function GameShell({
 
     const persistOnHide = () => {
       stateRef.current.lastSavedAtMs = Date.now();
-      saveGameToStorage(stateRef.current);
+      persistState(stateRef.current);
       if (document.visibilityState === 'hidden') {
         void scheduleBackgroundNotifications(stateRef.current);
       } else {
@@ -768,11 +910,12 @@ export function GameShell({
   const closeEditor = () => {
     setNetworkDraft(null);
     networkDraftRef.current = null;
+    resetDraftHistory();
     stageRef.current?.setNetworkDraft(null, null);
     setDepotPlaceMode(false);
     setMovingDepotId(null);
     stageRef.current?.setDepotPlaceMode(false);
-    saveGameToStorage(stateRef.current);
+    persistState(stateRef.current);
   };
 
   const openEditor = (targetLineId?: string | 'new') => {
@@ -784,8 +927,11 @@ export function GameShell({
     setDepotPlaceMode(false);
     setMovingDepotId(null);
     stageRef.current?.setDepotPlaceMode(false);
-    const chosen = targetLineId ?? city.lines[0]?.id ?? 'new';
+    const curCity = stateRef.current.cities[stateRef.current.activeCityId];
+    const chosen =
+      curCity.lines.length === 0 ? 'new' : (targetLineId ?? curCity.lines[0]?.id ?? 'new');
     const nextDraft = buildDraftForTarget(chosen);
+    resetDraftHistory();
     setNetworkDraft(nextDraft);
     networkDraftRef.current = nextDraft;
     stageRef.current?.setNetworkDraft(nextDraft, evaluateNetworkDraft(stateRef.current, nextDraft));
@@ -797,9 +943,61 @@ export function GameShell({
     setMovingDepotId(null);
     stageRef.current?.setDepotPlaceMode(false);
     const nextDraft = buildDraftForTarget(targetId);
+    resetDraftHistory();
     setNetworkDraft(nextDraft);
     networkDraftRef.current = nextDraft;
     stageRef.current?.setNetworkDraft(nextDraft, evaluateNetworkDraft(stateRef.current, nextDraft));
+  };
+
+  const handleResetCity = (cityId: CityId) => {
+    const res = resetCity(stateRef.current, cityId, Date.now());
+    handleSimEvents(res.events);
+    if (res.ok) {
+      if (cityId === stateRef.current.activeCityId) {
+        closeEditor();
+        setSelectedStationId(null);
+        setSelectedDepotId(null);
+        setSelectedDistrictId(null);
+        stageRef.current?.setSelectedDepotId(null);
+        stageRef.current?.recenter();
+      }
+      persistState(stateRef.current);
+    } else if (res.reason) {
+      showToast(res.reason);
+    }
+    forceUiSync();
+  };
+
+  const handleToggleUnlimitedCash = () => {
+    const res = toggleUnlimitedCash(stateRef.current);
+    handleSimEvents(res.events);
+    if (!res.ok && res.reason) showToast(res.reason);
+    else showToast(res.enabled ? 'Unlimited Cash enabled' : 'Unlimited Cash disabled');
+    persistState(stateRef.current);
+    forceUiSync();
+  };
+
+  const handleLoadSlot = (slotId: string) => {
+    const loaded = loadGameFromSlot(slotId);
+    if (!loaded || !loaded.company) {
+      showToast('Could not load selected save slot');
+      return;
+    }
+    activeSlotIdRef.current = slotId;
+    setActiveSlotId(slotId);
+    saveGameToStorage(loaded);
+    onImportSave(loaded);
+  };
+
+  const handleLaunchNewSlot = (config: FoundingConfig) => {
+    const newSlotId = createNewSlotId();
+    const next = createNewGame(config, Date.now());
+    activeSlotIdRef.current = newSlotId;
+    saveGameToSlot(next, newSlotId);
+    setActiveSlotId(newSlotId);
+    saveGameToStorage(next);
+    setShowNewSlotFounding(false);
+    onImportSave(next);
   };
 
   const applyDraft = () => {
@@ -809,7 +1007,7 @@ export function GameShell({
     if (res.ok) {
       triggerHaptic('medium');
       closeEditor();
-      saveGameToStorage(stateRef.current);
+      persistState(stateRef.current);
       forceUiSync();
     } else if (res.reason) {
       showToast(res.reason);
@@ -832,7 +1030,7 @@ export function GameShell({
     if (!res.ok && res.reason) {
       showToast(res.reason);
     } else {
-      saveGameToStorage(stateRef.current);
+      persistState(stateRef.current);
     }
     forceUiSync();
   };
@@ -842,7 +1040,7 @@ export function GameShell({
     document.documentElement.setAttribute('data-theme', company.theme);
     stageRef.current?.setTheme(company.theme);
     sfx.playClick();
-    saveGameToStorage(stateRef.current);
+    persistState(stateRef.current);
     forceUiSync();
   };
 
@@ -850,7 +1048,7 @@ export function GameShell({
     company.muted = !company.muted;
     sfx.setMuted(company.muted);
     if (!company.muted) sfx.playClick();
-    saveGameToStorage(stateRef.current);
+    persistState(stateRef.current);
     forceUiSync();
   };
 
@@ -860,7 +1058,7 @@ export function GameShell({
       company.notificationsEnabled = false;
       void cancelPendingNotifications();
       showToast('Notifications disabled');
-      saveGameToStorage(stateRef.current);
+      persistState(stateRef.current);
       forceUiSync();
       return;
     }
@@ -873,7 +1071,7 @@ export function GameShell({
         stateRef.current.company.notificationsEnabled = false;
         showToast('Notification permission denied');
       }
-      saveGameToStorage(stateRef.current);
+      persistState(stateRef.current);
       forceUiSync();
     });
   };
@@ -889,7 +1087,7 @@ export function GameShell({
     } else if (res.reason) {
       showToast(res.reason);
     }
-    saveGameToStorage(stateRef.current);
+    persistState(stateRef.current);
     forceUiSync();
   };
 
@@ -949,7 +1147,7 @@ export function GameShell({
     handleSimEvents(res.events);
     if (res.ok) sfx.playClick();
     else if (res.reason) showToast(res.reason);
-    saveGameToStorage(stateRef.current);
+    persistState(stateRef.current);
     forceUiSync();
   };
 
@@ -958,7 +1156,7 @@ export function GameShell({
     handleSimEvents(res.events);
     if (res.ok) sfx.playUpgrade();
     else if (res.reason) showToast(res.reason);
-    saveGameToStorage(stateRef.current);
+    persistState(stateRef.current);
     forceUiSync();
   };
 
@@ -967,7 +1165,7 @@ export function GameShell({
     handleSimEvents(res.events);
     if (res.ok) sfx.playClick();
     else if (res.reason) showToast(res.reason);
-    saveGameToStorage(stateRef.current);
+    persistState(stateRef.current);
     forceUiSync();
   };
 
@@ -976,7 +1174,7 @@ export function GameShell({
     handleSimEvents(res.events);
     if (res.ok) sfx.playClick();
     else if (res.reason) showToast(res.reason);
-    saveGameToStorage(stateRef.current);
+    persistState(stateRef.current);
     forceUiSync();
   };
 
@@ -985,14 +1183,14 @@ export function GameShell({
     handleSimEvents(res.events);
     if (res.ok) sfx.playLineUpgrade();
     else if (res.reason) showToast(res.reason);
-    saveGameToStorage(stateRef.current);
+    persistState(stateRef.current);
     forceUiSync();
   };
 
   const handleRenameDepot = (depotId: string, name: string) => {
     const res = renameDepot(stateRef.current, depotId, name);
     handleSimEvents(res.events);
-    saveGameToStorage(stateRef.current);
+    persistState(stateRef.current);
     forceUiSync();
   };
 
@@ -1005,7 +1203,7 @@ export function GameShell({
     } else if (res.reason) {
       showToast(res.reason);
     }
-    saveGameToStorage(stateRef.current);
+    persistState(stateRef.current);
     forceUiSync();
   };
 
@@ -1013,7 +1211,7 @@ export function GameShell({
     const res = setLineSchedulePreset(stateRef.current, lineId, presetId);
     handleSimEvents(res.events);
     if (res.ok) sfx.playClick();
-    saveGameToStorage(stateRef.current);
+    persistState(stateRef.current);
     forceUiSync();
   };
 
@@ -1021,7 +1219,7 @@ export function GameShell({
     const res = setLinePeriodFrequency(stateRef.current, lineId, period, freq);
     handleSimEvents(res.events);
     if (res.ok) sfx.playClick();
-    saveGameToStorage(stateRef.current);
+    persistState(stateRef.current);
     forceUiSync();
   };
 
@@ -1042,7 +1240,7 @@ export function GameShell({
       }
       registerCustomCityDefs(loadCustomCityDefs());
       ensureAllRegisteredCities(stateRef.current, Date.now());
-      saveGameToStorage(stateRef.current);
+      persistState(stateRef.current);
       forceUiSync();
       const msg = `Imported map: ${val.cityDef.name}`;
       showToast(msg);
@@ -1057,7 +1255,7 @@ export function GameShell({
   const handleChangeLiveryColor = (hex: string) => {
     company.liveryColor = hex;
     sfx.playClick();
-    saveGameToStorage(stateRef.current);
+    persistState(stateRef.current);
     forceUiSync();
   };
 
@@ -1067,7 +1265,7 @@ export function GameShell({
       advanceOnboarding(stateRef.current);
     }
     handleSimEvents(res.events);
-    saveGameToStorage(stateRef.current);
+    persistState(stateRef.current);
     forceUiSync();
   };
 
@@ -1079,7 +1277,7 @@ export function GameShell({
     closeEditor();
     setSelectedStationId(null);
     setActiveModal(null);
-    saveGameToStorage(stateRef.current);
+    persistState(stateRef.current);
     forceUiSync();
   };
 
@@ -1177,7 +1375,7 @@ export function GameShell({
                       const res = buyVehicle(stateRef.current, line.id);
                       handleSimEvents(res.events);
                       if (!res.ok && res.reason) showToast(res.reason);
-                      saveGameToStorage(stateRef.current);
+                      persistState(stateRef.current);
                       forceUiSync();
                     }}
                     title={
@@ -1317,20 +1515,20 @@ export function GameShell({
                 onPrev={() => {
                   sfx.playClick();
                   retreatOnboarding(stateRef.current);
-                  saveGameToStorage(stateRef.current);
+                  persistState(stateRef.current);
                   forceUiSync();
                 }}
                 onNext={() => {
                   sfx.playClick();
                   advanceOnboarding(stateRef.current);
-                  saveGameToStorage(stateRef.current);
+                  persistState(stateRef.current);
                   forceUiSync();
                 }}
                 onDismiss={() => {
                   sfx.playClick();
                   dismissOnboarding(stateRef.current);
                   setReplayingGuide(false);
-                  saveGameToStorage(stateRef.current);
+                  persistState(stateRef.current);
                   forceUiSync();
                 }}
                 onOpenBuild={() => openEditor('new')}
@@ -1350,13 +1548,13 @@ export function GameShell({
               onBoostPlatform={(id) => {
                 const res = boostStationPlatform(stateRef.current, id);
                 handleSimEvents(res.events);
-                saveGameToStorage(stateRef.current);
+                persistState(stateRef.current);
                 forceUiSync();
               }}
               onEmergencyRelief={(id) => {
                 const ev = emergencyRelief(stateRef.current, id);
                 handleSimEvents(ev);
-                saveGameToStorage(stateRef.current);
+                persistState(stateRef.current);
                 forceUiSync();
               }}
               onMoveStation={(id) => {
@@ -1372,13 +1570,13 @@ export function GameShell({
                 } else if (res.reason) {
                   showToast(res.reason);
                 }
-                saveGameToStorage(stateRef.current);
+                persistState(stateRef.current);
                 forceUiSync();
               }}
               onRenameStation={(id, name) => {
                 const res = renameStation(stateRef.current, id, name);
                 handleSimEvents(res.events);
-                saveGameToStorage(stateRef.current);
+                persistState(stateRef.current);
                 forceUiSync();
               }}
               onToggleLineMembership={(lineId, stationId, add) => {
@@ -1388,14 +1586,14 @@ export function GameShell({
                 sfx.playClick();
                 handleSimEvents(res.events);
                 if (!res.ok && res.reason) showToast(res.reason);
-                saveGameToStorage(stateRef.current);
+                persistState(stateRef.current);
                 forceUiSync();
               }}
               onDeployVehicleOnLine={(lineId, stId) => {
                 const res = buyVehicle(stateRef.current, lineId, stId);
                 handleSimEvents(res.events);
                 if (!res.ok && res.reason) showToast(res.reason);
-                saveGameToStorage(stateRef.current);
+                persistState(stateRef.current);
                 forceUiSync();
               }}
               onConnectNearest={(stId) => {
@@ -1406,20 +1604,20 @@ export function GameShell({
                 } else if (res.reason) {
                   showToast(res.reason);
                 }
-                saveGameToStorage(stateRef.current);
+                persistState(stateRef.current);
                 forceUiSync();
               }}
               onUpgradeGateway={() => {
                 const res = upgradeInternationalGateway(stateRef.current, Date.now());
                 handleSimEvents(res.events);
                 if (!res.ok && res.reason) showToast(res.reason);
-                saveGameToStorage(stateRef.current);
+                persistState(stateRef.current);
                 forceUiSync();
               }}
             />
           )}
 
-          {depotPlaceMode && !networkDraft && (
+          {depotPlaceMode && (
             <div className="depot-place-banner">
               <span>
                 {movingDepotId
@@ -1475,7 +1673,7 @@ export function GameShell({
                   handleSimEvents(res.events);
                   if (res.ok) {
                     setSelectedDistrictId(null);
-                    saveGameToStorage(stateRef.current);
+                    persistState(stateRef.current);
                   } else if (res.reason) {
                     showToast(res.reason);
                   }
@@ -1485,7 +1683,7 @@ export function GameShell({
             );
           })()}
 
-          {toast && !selectedStation && !selectedDepotId && !selectedDistrictId && !networkDraft && !depotPlaceMode && <div className="toast-banner">{toast}</div>}
+          {toast && <div className="toast-banner">{toast}</div>}
         </main>
 
         <CommandConsole
@@ -1501,7 +1699,7 @@ export function GameShell({
           onRepairAll={() => {
             const res = repairAllVehicles(stateRef.current);
             handleSimEvents(res.events);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onFocusBrokenVehicle={() => {
@@ -1525,42 +1723,68 @@ export function GameShell({
           onSelectDraftTarget={selectDraftTarget}
           onChangeDraftMode={(m) => {
             sfx.playClick();
-            setNetworkDraft((prev) =>
-              prev ? { ...prev, mode: m, stopRefs: [], newStations: [], segmentWaypoints: {} } : prev
-            );
+            setNetworkDraft((prev) => {
+              if (!prev) return prev;
+              pushDraftSnapshot(prev);
+              return { ...prev, mode: m, stopRefs: [], newStations: [], segmentWaypoints: {} };
+            });
           }}
           onChangeDraftCode={(code) =>
-            setNetworkDraft((prev) => (prev ? { ...prev, code } : prev))
+            setNetworkDraft((prev) => {
+              if (!prev) return prev;
+              pushDraftSnapshot(prev, 'code', 600);
+              return { ...prev, code };
+            })
           }
           onChangeDraftColor={(color) =>
-            setNetworkDraft((prev) => (prev ? { ...prev, color } : prev))
+            setNetworkDraft((prev) => {
+              if (!prev) return prev;
+              pushDraftSnapshot(prev);
+              return { ...prev, color };
+            })
           }
           onToggleDraftLoop={() =>
-            setNetworkDraft((prev) => (prev ? { ...prev, isLoop: !prev.isLoop } : prev))
+            setNetworkDraft((prev) => {
+              if (!prev) return prev;
+              pushDraftSnapshot(prev);
+              return { ...prev, isLoop: !prev.isLoop };
+            })
           }
           onResetDraftWaypoints={() => {
             sfx.playClick();
-            setNetworkDraft((prev) => (prev ? { ...prev, segmentWaypoints: {} } : prev));
+            setNetworkDraft((prev) => {
+              if (!prev) return prev;
+              pushDraftSnapshot(prev);
+              return { ...prev, segmentWaypoints: {} };
+            });
           }}
           onRemoveDraftStopRef={(ref) =>
-            setNetworkDraft((prev) =>
-              prev
-                ? {
-                    ...prev,
-                    stopRefs: prev.stopRefs.filter((r) => r !== ref),
-                    newStations: ref.startsWith('draft-')
-                      ? prev.newStations.filter((n) => n.tempId !== ref)
-                      : prev.newStations,
-                  }
-                : prev
-            )
+            setNetworkDraft((prev) => {
+              if (!prev) return prev;
+              pushDraftSnapshot(prev);
+              return {
+                ...prev,
+                stopRefs: prev.stopRefs.filter((r) => r !== ref),
+                newStations: ref.startsWith('draft-')
+                  ? prev.newStations.filter((n) => n.tempId !== ref)
+                  : prev.newStations,
+              };
+            })
           }
           onClearDraft={() => {
             sfx.playClick();
-            setNetworkDraft((prev) =>
-              prev ? buildDraftForTarget(prev.targetLineId) : prev
-            );
+            setNetworkDraft((prev) => {
+              if (!prev) return prev;
+              pushDraftSnapshot(prev);
+              return buildDraftForTarget(prev.targetLineId);
+            });
           }}
+          canUndo={draftPast.length > 0}
+          canRedo={draftFuture.length > 0}
+          onUndo={undoDraft}
+          onRedo={redoDraft}
+          scenarioProgress={company.gameMode === 'scenario' ? getScenarioProgress(state) : null}
+          onResetCity={() => handleResetCity(city.cityId)}
           onUnlockDistrict={handleUnlockDistrict}
           onApplyDraft={applyDraft}
           onCloseEditor={closeEditor}
@@ -1570,13 +1794,13 @@ export function GameShell({
             const res = buyVehicle(stateRef.current, lineId);
             handleSimEvents(res.events);
             if (!res.ok && res.reason) showToast(res.reason);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onSellVehicle={(lineId) => {
             const res = sellVehicle(stateRef.current, lineId);
             handleSimEvents(res.events);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onRecallVehicle={handleRecallVehicle}
@@ -1600,74 +1824,74 @@ export function GameShell({
           onRecallWorn={() => {
             const r = recallWornVehicles(stateRef.current);
             showToast(r.count > 0 ? `Recalled ${r.count} worn unit${r.count > 1 ? 's' : ''} to depot` : 'No worn active units (<65%) to recall');
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onDispatchAllParked={() => {
             const r = dispatchAllParkedVehicles(stateRef.current);
             showToast(r.count > 0 ? `Dispatched ${r.count} ready unit${r.count > 1 ? 's' : ''}` : 'No rested units (>=50%) parked');
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onToggleExpress={(lineId) => {
             const r = toggleLineExpressMode(stateRef.current, lineId);
             if (!r.ok && r.reason) showToast(r.reason);
             else showToast(r.enabled ? 'Express Skip-Stop enabled (+35% speed, +20% fare)' : 'Express Skip-Stop disabled');
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onSelectVariant={(lineId, variantId) => {
             const res = setLineVariant(stateRef.current, lineId, variantId);
             handleSimEvents(res.events);
             if (!res.ok && res.reason) showToast(res.reason);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onUnlockVariant={(variantId) => {
             const res = unlockVariant(stateRef.current, variantId);
             handleSimEvents(res.events);
             if (!res.ok && res.reason) showToast(res.reason);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onUpgradeVariant={(variantId) => {
             const res = upgradeVariant(stateRef.current, variantId);
             handleSimEvents(res.events);
             if (!res.ok && res.reason) showToast(res.reason);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onToggleLoop={(lineId) => {
             const res = toggleLineLoop(stateRef.current, lineId);
             handleSimEvents(res.events);
             if (!res.ok && res.reason) showToast(res.reason);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onSetLineCode={(lineId, code) => {
             const res = setLineCode(stateRef.current, lineId, code);
             handleSimEvents(res.events);
             if (!res.ok && res.reason) showToast(res.reason);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onSetLineColor={(lineId, hex) => {
             const res = setLineColor(stateRef.current, lineId, hex);
             handleSimEvents(res.events);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onReorderStop={(lineId, fromIdx, toIdx) => {
             const res = reorderLineStop(stateRef.current, lineId, fromIdx, toIdx);
             handleSimEvents(res.events);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onRemoveStop={(lineId, stationId) => {
             const res = removeStationFromLine(stateRef.current, lineId, stationId);
             handleSimEvents(res.events);
             if (!res.ok && res.reason) showToast(res.reason);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onChangeLineMode={handleChangeLineMode}
@@ -1686,14 +1910,14 @@ export function GameShell({
           onRenameStation={(id, name) => {
             const res = renameStation(stateRef.current, id, name);
             handleSimEvents(res.events);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onBoostStation={(id) => {
             const res = boostStationPlatform(stateRef.current, id);
             handleSimEvents(res.events);
             if (!res.ok && res.reason) showToast(res.reason);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onDeleteStation={(id) => {
@@ -1704,7 +1928,7 @@ export function GameShell({
             } else if (res.reason) {
               showToast(res.reason);
             }
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onOpenStats={openStatsModal}
@@ -1728,7 +1952,20 @@ export function GameShell({
           onSetModeFare={(mode, price) => {
             const res = setModeFarePrice(stateRef.current, mode, price);
             handleSimEvents(res.events);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
+            forceUiSync();
+          }}
+          onSetTariffPolicy={(patch: Partial<TariffPolicy>) => {
+            const res = setCityTariffPolicy(stateRef.current, patch);
+            handleSimEvents(res.events);
+            persistState(stateRef.current);
+            forceUiSync();
+          }}
+          onUpgradePriorityLanes={() => {
+            const res = upgradeCityPriorityLanes(stateRef.current);
+            handleSimEvents(res.events);
+            if (!res.ok && res.reason) showToast(res.reason);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onUnlockDistrict={handleUnlockDistrict}
@@ -1742,7 +1979,7 @@ export function GameShell({
           onRespondEvent={(accept) => {
             const res = respondToCivicEvent(stateRef.current, accept);
             handleSimEvents(res.events);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
         />
@@ -1760,14 +1997,14 @@ export function GameShell({
             const res = buyVehicle(stateRef.current, lineId);
             handleSimEvents(res.events);
             if (!res.ok && res.reason) showToast(res.reason);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onSellVehicle={(lineId) => {
             const res = sellVehicle(stateRef.current, lineId);
             handleSimEvents(res.events);
             if (!res.ok && res.reason) showToast(res.reason);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onRecallVehicle={handleRecallVehicle}
@@ -1778,21 +2015,21 @@ export function GameShell({
             const res = setLineVariant(stateRef.current, lineId, variantId);
             handleSimEvents(res.events);
             if (!res.ok && res.reason) showToast(res.reason);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onUnlockVariant={(variantId) => {
             const res = unlockVariant(stateRef.current, variantId);
             handleSimEvents(res.events);
             if (!res.ok && res.reason) showToast(res.reason);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onUpgradeVariant={(variantId) => {
             const res = upgradeVariant(stateRef.current, variantId);
             handleSimEvents(res.events);
             if (!res.ok && res.reason) showToast(res.reason);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onCreateNewLine={() => openEditor('new')}
@@ -1802,34 +2039,34 @@ export function GameShell({
             const res = toggleLineLoop(stateRef.current, lineId);
             handleSimEvents(res.events);
             if (!res.ok && res.reason) showToast(res.reason);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onToggleExpress={(lineId) => {
             const res = toggleLineExpressMode(stateRef.current, lineId);
             if (!res.ok && res.reason) showToast(res.reason);
             else showToast(res.enabled ? 'Express Skip-Stop enabled (+35% speed, +20% fare)' : 'Express Skip-Stop disabled');
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onSetLineCode={(lineId, code) => {
             const res = setLineCode(stateRef.current, lineId, code);
             handleSimEvents(res.events);
             if (!res.ok && res.reason) showToast(res.reason);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onSetLineColor={(lineId, hex) => {
             const res = setLineColor(stateRef.current, lineId, hex);
             handleSimEvents(res.events);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onReorderStop={(lineId, fromIdx, toIdx) => {
             const res = reorderLineStop(stateRef.current, lineId, fromIdx, toIdx);
             sfx.playClick();
             handleSimEvents(res.events);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onRemoveStop={(lineId, stationId) => {
@@ -1837,7 +2074,7 @@ export function GameShell({
             sfx.playClick();
             handleSimEvents(res.events);
             if (!res.ok && res.reason) showToast(res.reason);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onChangeLineMode={handleChangeLineMode}
@@ -1856,28 +2093,28 @@ export function GameShell({
             const res = buyMasterplanUpgrade(stateRef.current, id);
             handleSimEvents(res.events);
             if (!res.ok && res.reason) showToast(res.reason);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onUnlockTechMode={(mode) => {
             const res = unlockTechMode(stateRef.current, mode, Date.now());
             handleSimEvents(res.events);
             if (!res.ok && res.reason) showToast(res.reason);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onUnlockVariant={(variantId) => {
             const res = unlockVariant(stateRef.current, variantId);
             handleSimEvents(res.events);
             if (!res.ok && res.reason) showToast(res.reason);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onUpgradeVariant={(variantId) => {
             const res = upgradeVariant(stateRef.current, variantId);
             handleSimEvents(res.events);
             if (!res.ok && res.reason) showToast(res.reason);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onTriggerPrestige={() => {
@@ -1891,7 +2128,7 @@ export function GameShell({
             } else if (res.reason) {
               showToast(res.reason);
             }
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
         />
@@ -1904,20 +2141,20 @@ export function GameShell({
           onClaim={(ctId) => {
             const res = claimContract(stateRef.current, ctId, Date.now());
             handleSimEvents(res.events);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onClaimAll={() => {
             const res = claimAllContracts(stateRef.current, Date.now());
             handleSimEvents(res.events);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onClaimSweep={() => {
             const res = claimDailySweepBonus(stateRef.current, Date.now());
             handleSimEvents(res.events);
             if (!res.ok && res.reason) showToast(res.reason);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
         />
@@ -1930,27 +2167,27 @@ export function GameShell({
             const res = hireDispatcher(stateRef.current, id);
             handleSimEvents(res.events);
             if (!res.ok && res.reason) showToast(res.reason);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onUpgrade={(id) => {
             const res = upgradeDispatcher(stateRef.current, id);
             handleSimEvents(res.events);
             if (!res.ok && res.reason) showToast(res.reason);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onTrigger={(id) => {
             const res = triggerDispatcher(stateRef.current, id);
             handleSimEvents(res.events);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onAssign={(id, targetId) => {
             const res = assignDispatcher(stateRef.current, id, targetId);
             sfx.playClick();
             handleSimEvents(res.events);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
         />
@@ -1969,11 +2206,13 @@ export function GameShell({
           }}
           onFocusGateway={handleFocusGateway}
           onImportCustomMap={handleImportCustomMap}
+          onResetCity={handleResetCity}
         />
       )}
       {activeModal === 'company' && (
         <CompanyModal
           state={state}
+          activeSlotId={activeSlotIdRef.current}
           onClose={() => setActiveModal(null)}
           onOpenResearch={() => setActiveModal('research')}
           onOpenManual={() => setActiveModal('manual')}
@@ -1982,33 +2221,43 @@ export function GameShell({
             setReplayingGuide(true);
             setActiveModal(null);
             setSelectedStationId(null);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onRenameCompany={(newName) => {
             const res = renameCompany(stateRef.current, newName);
             handleSimEvents(res.events);
             if (!res.ok && res.reason) showToast(res.reason);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onToggleTheme={handleToggleTheme}
           onToggleColorblind={() => {
             toggleColorblindPalette(stateRef.current);
             showToast(stateRef.current.company?.colorblindPalette ? 'Colorblind-safe line palette enabled' : 'Standard line palette restored');
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onToggleMute={handleToggleMute}
           onToggleNotifications={handleToggleNotifications}
+          onToggleUnlimitedCash={handleToggleUnlimitedCash}
           onSetAutoBackupCadence={(cad) => {
             setAutoBackupCadence(stateRef.current, cad);
-            saveGameToStorage(stateRef.current);
+            persistState(stateRef.current);
             forceUiSync();
           }}
           onImportCustomMap={handleImportCustomMap}
           onChangeLiveryColor={handleChangeLiveryColor}
-          onImportSave={onImportSave}
+          onImportSave={(imported) => {
+            persistState(imported);
+            onImportSave(imported);
+          }}
+          onLoadSlot={handleLoadSlot}
+          onNewSlot={() => {
+            setActiveModal(null);
+            setShowNewSlotFounding(true);
+          }}
+          onResetCity={handleResetCity}
           onResetGame={onResetGame}
         />
       )}
@@ -2017,6 +2266,15 @@ export function GameShell({
       )}
       {offlineReport && (
         <OfflineModal report={offlineReport} onClose={() => setOfflineReport(null)} />
+      )}
+      {showNewSlotFounding && (
+        <div className="new-slot-founding-overlay" id="new-slot-founding-overlay">
+          <FoundingScreen
+            onLaunch={handleLaunchNewSlot}
+            onCancel={() => setShowNewSlotFounding(false)}
+            cancelLabel="Cancel"
+          />
+        </div>
       )}
     </div>
   );

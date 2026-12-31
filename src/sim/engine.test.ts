@@ -120,23 +120,141 @@ import {
 import { createAlpineValleyTemplate, validateCustomCityDef } from './customMaps';
 import {
   buildCorridorPath,
+  canPlaceDepotAt,
   checkDistrictModeRestriction,
   closestPointOnSegment,
   computeCorridorInfraCost,
   dist,
   evaluateStationPlacement,
   findLandPolygonIndex,
+  findOffRoadDepotSpot,
   isDistrictUnlockable,
   isPointInLake,
   isPointInRiver,
   isPointOnRoad,
-  findOffRoadDepotSpot,
   pointInPolygon,
   snapDepotBesideRoad,
   snapStationToRoadside,
   snapToShoreline,
 } from './placement';
+import { rebuildAllLines, recomputeCityTelemetry } from './engine';
 import { parseGameState, serializeGameState, serializeLeanBackup } from './storage';
+import type { FoundingConfig, GameState, StationState } from './types';
+
+function createGameWithStarterLine(config: FoundingConfig, nowMs?: number): GameState {
+  const state = createNewGame(config, nowMs);
+  for (const def of CITY_LIST) {
+    const city = state.cities[def.id];
+    const isStart = def.id === state.activeCityId;
+    const mode = isStart ? config.startingMode : 'bus';
+    const variantId = isStart ? config.startingVariantId : 'solaris-urbino-12';
+    const meta = MODE_META[mode];
+    const variant = getVariantById(variantId);
+    const hub = city.stations.find((s) => s.isHub)!;
+    const lineId = `${def.id}-${mode}-starter-1`;
+    const starterStops: StationState[] = def.starterStops.map((s, idx) => {
+      const distDef = def.districts.find((d) => d.id === s.districtId);
+      return {
+        id: `${def.id}-starter-stop-${idx + 1}`,
+        name: s.name,
+        districtId: s.districtId,
+        districtName: distDef?.name ?? 'Downtown',
+        pos: { ...s.pos },
+        isHub: false,
+        lineId,
+        queue: 8,
+        capacity: 46,
+        baseDemandPerMin: Math.round((distDef?.demandDensity ?? 1.1) * 14 * 10) / 10,
+        effectiveDemandPerMin: 14,
+        catchmentRadius: 175,
+        alertLevel: 'nominal',
+        crisisTimer: 0,
+        crisisActive: false,
+        finePerSec: 0,
+        localBoostLevel: 0,
+        buildCostPaid: 220,
+      };
+    });
+    city.stations.push(...starterStops);
+    const chosenDepotPos = findOffRoadDepotSpot(
+      def,
+      hub.pos,
+      [hub, ...starterStops],
+      [],
+      def.hubDistrictId
+    );
+    const starterSnap = snapDepotBesideRoad(def, chosenDepotPos, mode, 100);
+    const finalDepotPos =
+      starterSnap.snapped && canPlaceDepotAt(def, city, starterSnap.pos).ok
+        ? starterSnap.pos
+        : chosenDepotPos;
+    city.depots.push({
+      id: `${def.id}-depot-starter`,
+      name: mode === 'tram' ? 'Tram Yard' : 'Bus Depot',
+      mode,
+      pos: { x: Math.round(finalDepotPos.x), y: Math.round(finalDepotPos.y) },
+      drivewayPos: finalDepotPos === starterSnap.pos ? starterSnap.drivewayPos : undefined,
+      level: 1,
+      isStarter: true,
+      districtId: def.hubDistrictId,
+    });
+    city.lines.push({
+      id: lineId,
+      code: meta.lineCode,
+      name: meta.lineName,
+      mode,
+      color: meta.color,
+      variantId: variant.id,
+      scheduleMatrix: { morning: 1.0, midday: 1.0, evening: 1.0, night: 1.0 },
+      schedulePreset: 'balanced',
+      trackCondition: 100,
+      autoRecallPct: 25,
+      nightFareSurchargePct: 0,
+      recentEarnings: [],
+      cashPerMin: 0,
+      isLoop: false,
+      loadFactor: 0.35,
+      stopIds: [starterStops[0].id, hub.id, starterStops[1].id],
+      segmentWaypoints: {},
+      edgeKeys: [],
+      polyline: [],
+      segmentLengths: [],
+      totalLength: 1,
+      offsetPolyline: [],
+      offsetSegmentLengths: [],
+      offsetTotalLength: 1,
+      congested: false,
+      upgrades: { capacity: 0, lanes: 0, depot: 0 },
+    });
+    rebuildAllLines(def, city);
+    for (let i = 0; i < 2; i++) {
+      city.vehicles.push({
+        id: `${def.id}-veh-starter-${i + 1}`,
+        lineId,
+        mode,
+        variantId: variant.id,
+        segmentIndex: 0,
+        segmentProgress: i === 0 ? 0.16 : 0.72,
+        direction: i === 0 ? 1 : -1,
+        passengers: 8,
+        dwellTimer: 0,
+        pendingBoard: false,
+        reliability: variant.reliability,
+        brokenDown: false,
+        atStationId: null,
+        pos: { ...hub.pos },
+        angle: 0,
+        lastBoardedCount: 0,
+        lastBoardedTick: 0,
+      });
+    }
+    city.hubQueue = 4;
+    city.hubPendingCash = 16;
+    city.lastSafeBackgroundCashPerSec = 8;
+    recomputeCityTelemetry(city, state.company);
+  }
+  return state;
+}
 
 describe('Idle Transit v12 simulation core', () => {
   it('verifies all 5 edge-to-edge cities (incl. landlocked Valenbrook Valley) at 3600x2600 with 7 larger districts (2 starter & 5 locked) and clean water', () => {
@@ -179,7 +297,7 @@ describe('Idle Transit v12 simulation core', () => {
   });
 
   it('audits exact 60s income accounting with zero ambient trickle and zero cross-mode bus fare buff', () => {
-    const state = createNewGame({
+    const state = createGameWithStarterLine({
       companyName: 'Exact Ledger Co',
       emblem: 'compass',
       liveryColor: TRANSIT_COLORS[0].hex,
@@ -219,7 +337,7 @@ describe('Idle Transit v12 simulation core', () => {
   });
 
   it('implements Hold-Only Boost (1A): brief taps give 0%, holding boosts income and sustains 25% floor', () => {
-    const state = createNewGame({
+    const state = createGameWithStarterLine({
       companyName: 'Hold Surge Co',
       emblem: 'flame',
       liveryColor: TRANSIT_COLORS[2].hex,
@@ -259,7 +377,7 @@ describe('Idle Transit v12 simulation core', () => {
   });
 
   it('applies Traffic slowdown to surface modes (4A) and gates Priority Lanes Lv 3-4 behind R&D', () => {
-    const state = createNewGame({
+    const state = createGameWithStarterLine({
       companyName: 'Traffic Lane Co',
       emblem: 'compass',
       liveryColor: TRANSIT_COLORS[0].hex,
@@ -299,7 +417,7 @@ describe('Idle Transit v12 simulation core', () => {
   });
 
   it('enforces unlockable city districts (5A) during station placement and creation', () => {
-    const state = createNewGame({
+    const state = createGameWithStarterLine({
       companyName: 'Charter Expand Co',
       emblem: 'crown',
       liveryColor: TRANSIT_COLORS[3].hex,
@@ -331,7 +449,7 @@ describe('Idle Transit v12 simulation core', () => {
   });
 
   it('gates modes via R&D tech unlocks and supports code-first createLineWithStops & setLineCode', () => {
-    const state = createNewGame({
+    const state = createGameWithStarterLine({
       companyName: 'R&D Lines Co',
       emblem: 'navigation',
       liveryColor: TRANSIT_COLORS[1].hex,
@@ -397,7 +515,7 @@ describe('Idle Transit v12 simulation core', () => {
   });
 
   it('requires hiring & promoting Crew, upgrading Interchanges, tuning Per-Mode Fares, Morale factors & Ambient Gazette', () => {
-    const state = createNewGame({
+    const state = createGameWithStarterLine({
       companyName: 'Crew & Stats Co',
       emblem: 'anchor',
       liveryColor: TRANSIT_COLORS[6].hex,
@@ -477,7 +595,7 @@ describe('Idle Transit v12 simulation core', () => {
     expect(r.name.length).toBeGreaterThan(3);
     expect(TRANSIT_COLORS.some((c) => c.hex === r.liveryColor)).toBe(true);
 
-    const state = createNewGame({
+    const state = createGameWithStarterLine({
       companyName: 'Migration Test Co',
       emblem: 'compass',
       liveryColor: TRANSIT_COLORS[0].hex,
@@ -559,7 +677,7 @@ describe('Idle Transit v12 simulation core', () => {
   });
 
   it('keeps multi-city gateway lock, offline zero-loss, route editing, crisis recovery & charter prestige working', () => {
-    const state = createNewGame({
+    const state = createGameWithStarterLine({
       companyName: 'Core Systems Co',
       emblem: 'crown',
       liveryColor: TRANSIT_COLORS[7].hex,
@@ -655,13 +773,26 @@ describe('Idle Transit v12 simulation core', () => {
     expect(state.company!.achievementTiers['master-operator']).toBe(1);
     expect(state.cities['vespera-bay'].lifetimeRiders).toBe(0);
     expect(state.cities['aurelia-crossing'].gatewayLevel).toBe(0);
+    expect(state.cities['vespera-bay'].lines.length).toBe(0);
 
-    expect(sellVehicle(state, state.cities['vespera-bay'].lines[0].id).ok).toBe(true);
-    expect(sellVehicle(state, state.cities['vespera-bay'].lines[0].id).ok).toBe(false);
+    const vbDef = getCityDef('vespera-bay');
+    const postHub = state.cities['vespera-bay'].stations.find((s) => s.isHub)!;
+    state.cities['vespera-bay'].cash = 10000;
+    const newLine = createLineWithStops(state, {
+      mode: 'bus',
+      stops: [
+        { pos: vbDef.starterStops[0].pos },
+        { stationId: postHub.id, pos: postHub.pos },
+      ],
+    });
+    expect(newLine.ok).toBe(true);
+    expect(buyVehicle(state, newLine.lineId!).ok).toBe(true);
+    expect(sellVehicle(state, newLine.lineId!).ok).toBe(true);
+    expect(sellVehicle(state, newLine.lineId!).ok).toBe(false);
   });
 
   it('enforces v9 locked gateway cap/warning, maxSeenUtcMs guard, and atomic NetworkDraft editor', () => {
-    const state = createNewGame(
+    const state = createGameWithStarterLine(
       {
         companyName: 'V9 Systems Co',
         emblem: 'compass',
@@ -794,7 +925,7 @@ describe('Idle Transit v12 simulation core', () => {
     expect(snap.roadSnapPos).toBeDefined();
     expect(Math.round(dist(snap.pos, snap.roadSnapPos!))).toBe(0);
 
-    const state = createNewGame(
+    const state = createGameWithStarterLine(
       {
         companyName: 'V11 Transit',
         emblem: 'compass',
@@ -895,7 +1026,7 @@ describe('Idle Transit v12 simulation core', () => {
     expect(findLandPolygonIndex(vv, { x: lakeCx, y: lakeCy })).toBe(-1);
 
     // 2. Terminus turnaround & equal headway distribution
-    const state = createNewGame(
+    const state = createGameWithStarterLine(
       {
         companyName: 'V12 Alpine Transit',
         emblem: 'compass',
@@ -1118,7 +1249,7 @@ describe('Idle Transit v12 simulation core', () => {
   });
 
   it('enforces C2 adjacency district unlocking and flat vehicle bay cap', () => {
-    const state = createNewGame({
+    const state = createGameWithStarterLine({
       companyName: 'Adjacency Transit',
       emblem: 'compass',
       liveryColor: TRANSIT_COLORS[0].hex,
@@ -1160,7 +1291,7 @@ describe('Idle Transit v12 simulation core', () => {
   it('v13.1: keeps all starter, placed, moved, and migrated depots strictly off roads', () => {
     const cityIds = ['vespera-bay', 'aurelia-crossing', 'montclair-basin', 'solara-peninsula', 'valenbrook-valley'] as const;
     for (const cid of cityIds) {
-      const state = createNewGame({
+      const state = createGameWithStarterLine({
         companyName: 'Offroad Yard Co',
         emblem: 'compass',
         liveryColor: TRANSIT_COLORS[0].hex,
@@ -1204,7 +1335,7 @@ describe('Idle Transit v12 simulation core', () => {
     }
 
     // Legacy save rescue: a saved depot parked on a road is moved off-road on load
-    const state = createNewGame({
+    const state = createGameWithStarterLine({
       companyName: 'Rescue Test',
       emblem: 'compass',
       liveryColor: TRANSIT_COLORS[0].hex,
@@ -1251,7 +1382,7 @@ describe('Idle Transit v12 simulation core', () => {
     expect(isPointInRiver(vv, sampleCheck, 20) || isPointInLake(vv, sampleCheck, 20)).toBe(true);
 
     // Confirm river ferry line can be created on unlocked Valenbrook River districts
-    const state = createNewGame({
+    const state = createGameWithStarterLine({
       companyName: 'River Ferry Co',
       emblem: 'anchor',
       liveryColor: TRANSIT_COLORS[2].hex,
@@ -1314,7 +1445,7 @@ describe('Idle Transit v12 simulation core', () => {
   });
 
   it('v0.8.0: enforces per-mode depots, condition recall, auto-recall, track wear, scheduling & night surcharge', () => {
-    const state = createNewGame({
+    const state = createGameWithStarterLine({
       companyName: 'Depot Systems Co',
       emblem: 'compass',
       liveryColor: TRANSIT_COLORS[0].hex,
@@ -1375,7 +1506,7 @@ describe('Idle Transit v12 simulation core', () => {
   });
 
   it('v0.8.0: lean backup round-trip and v13->v14 save migration', () => {
-    const state = createNewGame({
+    const state = createGameWithStarterLine({
       companyName: 'Backup Test Transit',
       emblem: 'compass',
       liveryColor: TRANSIT_COLORS[1].hex,
@@ -1407,7 +1538,7 @@ describe('Idle Transit v12 simulation core', () => {
     expect(migrated.cities['valenbrook-valley'].lines[0].trackCondition).toBe(100);
   });
 
-  it('v0.9.0: VBZ zone pricing, $0.25 fare rounding, fare receipts, hidden telemetry & balanced districts', () => {
+  it('v0.9.0: zone pricing, $0.25 fare rounding, fare receipts, hidden telemetry & balanced districts', () => {
     expect(roundDisplayFare(0)).toBe(0);
     expect(roundDisplayFare(3.62)).toBe(3.5);
     expect(roundDisplayFare(3.68)).toBe(3.75);
@@ -1416,7 +1547,7 @@ describe('Idle Transit v12 simulation core', () => {
     expect(formatFare(5)).toBe('$5');
     expect(formatFare(14.7)).toBe('$15');
 
-    const state = createNewGame({
+    const state = createGameWithStarterLine({
       companyName: 'Zurich Zone Transit',
       emblem: 'compass',
       liveryColor: TRANSIT_COLORS[0].hex,
@@ -1475,7 +1606,7 @@ describe('Idle Transit v12 simulation core', () => {
     expect(resolveDisplayLineColor(TRANSIT_COLORS[0].hex, false)).toBe(TRANSIT_COLORS[0].hex);
 
     // 3. Express Skip-Stop mode (+20% receipt, stop skipping)
-    const state = createNewGame({
+    const state = createGameWithStarterLine({
       companyName: 'IBM Plex Transit',
       emblem: 'compass',
       liveryColor: TRANSIT_COLORS[0].hex,
@@ -1533,7 +1664,7 @@ describe('Idle Transit v12 simulation core', () => {
   });
 
   it('v0.11.0: 6-step onboarding guide caps cleanly, resets, and auto-completes on city switch & prestige', () => {
-    const state = createNewGame({
+    const state = createGameWithStarterLine({
       companyName: 'Guide Rail Co',
       emblem: 'compass',
       liveryColor: '#22D3EE',

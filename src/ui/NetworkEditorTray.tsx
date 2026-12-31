@@ -20,8 +20,10 @@ import {
   IconLoop,
   IconMagnet,
   IconPlus,
+  IconRedo,
   IconReset,
   IconSliders,
+  IconUndo,
   ModeIcon,
 } from './Icons';
 import { Button, ColorSwatchPicker, IconButton } from './kit';
@@ -50,6 +52,10 @@ interface NetworkEditorTrayProps {
   depotBuildCost?: number;
   onToggleDepotBuild?: () => void;
   onSelectDepotBuildMode?: (mode: TransitMode) => void;
+  canUndo?: boolean;
+  canRedo?: boolean;
+  onUndo?: () => void;
+  onRedo?: () => void;
 }
 
 export function NetworkEditorTray({
@@ -76,6 +82,10 @@ export function NetworkEditorTray({
   depotBuildCost = 1100,
   onToggleDepotBuild,
   onSelectDepotBuildMode,
+  canUndo = false,
+  canRedo = false,
+  onUndo,
+  onRedo,
 }: NetworkEditorTrayProps) {
   const isNew = draft.targetLineId === 'new';
   const unlockedTech = MODE_ORDER.filter((m) =>
@@ -188,6 +198,12 @@ export function NetworkEditorTray({
         </div>
       ) : (
         <>
+          {city.lines.length === 0 && (
+            <div className="editor-blank-hint" id="editor-blank-city-hint">
+              Blank city — tap land to place stops, tap Hub to connect, or + Depot to build a depot
+            </div>
+          )}
+
           {/* Row 1b: Direct-manipulation hint + Road Snap toggle */}
           <div className="editor-tool-row" role="toolbar" aria-label="Editor snapping">
             <span style={{ fontSize: 11, color: 'var(--text-secondary)', flex: 1, minWidth: 0 }}>
@@ -288,6 +304,30 @@ export function NetworkEditorTray({
       {/* Row 5: Action buttons + reactive Build/Apply CTA */}
       <div className="editor-actions-row">
         <div className="editor-util-btns">
+          {onUndo && (
+            <IconButton
+              id="editor-undo-btn"
+              size="sm"
+              disabled={!canUndo}
+              onClick={onUndo}
+              title="Undo (Ctrl/Cmd+Z)"
+              aria-label="Undo draft edit"
+            >
+              <IconUndo size={13} />
+            </IconButton>
+          )}
+          {onRedo && (
+            <IconButton
+              id="editor-redo-btn"
+              size="sm"
+              disabled={!canRedo}
+              onClick={onRedo}
+              title="Redo (Ctrl/Cmd+Shift+Z)"
+              aria-label="Redo draft edit"
+            >
+              <IconRedo size={13} />
+            </IconButton>
+          )}
           <Button
             id="editor-loop-btn"
             variant={draft.isLoop ? 'accent' : 'surface'}

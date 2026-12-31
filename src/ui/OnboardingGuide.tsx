@@ -24,9 +24,11 @@ interface GuideStepMeta {
 
 const GUIDE_STEPS: GuideStepMeta[] = [
   {
-    title: 'Balance the 3-Stage Pipeline',
-    body: 'Passengers flow through Platforms (station queue cap), Speed (fleet pace & dwell), and Hub (Central Interchange gates).',
-    tip: 'Upgrade whichever card is highlighted amber ("Slow") first for the biggest earnings jump.',
+    title: 'Build Your First Depot & Line',
+    body: 'Open Build, tap land beside a road to place a Depot, then place 2–3 stops connected to the Central Hub and tap Build to launch your line.',
+    tip: 'Once built, deploy your first vehicle in Lines (or tap + on the route badge) to start carrying commuters!',
+    actionLabel: 'Open Build',
+    actionId: 'build',
   },
   {
     title: 'Hold to Boost & Tap Drones',
@@ -48,9 +50,9 @@ const GUIDE_STEPS: GuideStepMeta[] = [
     actionId: 'lines',
   },
   {
-    title: 'Depots, VBZ Fares & Happiness',
+    title: 'Depots, Zone Fares & Happiness',
     body: 'Per-mode Depots (Build → + Depot) unlock bays, scheduling, auto-repair (Lv 2+), and track maintenance (Lv 3+) with $0 passive upkeep.',
-    tip: 'Multi-district lines automatically earn VBZ Zone Passes (up to 2.15× + 0.35× Gateway).',
+    tip: 'Choose Flat, Zone, or Distance tariffs in Fares — multi-district Zone Passes scale up automatically!',
     actionLabel: 'Open Fares',
     actionId: 'fares',
   },

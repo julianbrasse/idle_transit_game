@@ -1750,18 +1750,18 @@
   flex: 1 1 120px;
 }
 
-/* v0.9.0 VBZ Zone Tariff Grid */
-.vbz-zone-grid {
+/* v0.13.0 Zone Tariff Grid */
+.zone-tariff-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
 }
 @media (max-width: 480px) {
-  .vbz-zone-grid {
+  .zone-tariff-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-.vbz-zone-pill {
+.zone-tariff-pill {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1771,3 +1771,141 @@
   background: var(--surface-well);
   border: 1px solid var(--border-steel);
 }
+
+/* v0.13.0 Game Modes, Scenarios & Save Slots */
+.founding-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-well);
+  border: 1px solid var(--border-steel);
+  cursor: pointer;
+}
+
+.founding-toggle-row input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--signal-emerald);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.scenario-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 560px) {
+  .scenario-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.scenario-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 10px;
+  border-radius: var(--radius-md);
+  background: var(--surface-well);
+  border: 1.5px solid var(--border-steel);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: border-color 140ms var(--ease-ui), background 140ms var(--ease-ui);
+}
+
+.scenario-card:hover:not(.selected) {
+  border-color: var(--border-steel-hi);
+  background: var(--surface-card-hi);
+}
+
+.scenario-card.selected {
+  border-color: var(--signal-gold);
+  background: var(--signal-amber-soft);
+}
+
+.scenario-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.scenario-mod-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.scenario-progress-inline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-well);
+  border: 1px solid var(--border-steel);
+}
+
+.slots-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.slot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-well);
+  border: 1px solid var(--border-steel);
+  flex-wrap: wrap;
+}
+
+.slot-row.is-active {
+  border-color: var(--signal-emerald);
+  background: var(--signal-emerald-soft);
+}
+
+.slot-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 480px) {
+  .slot-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .slot-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+}
+
+.new-slot-founding-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: var(--bg-ocean);
+}
+
+.city-card:disabled,
+.mode-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+

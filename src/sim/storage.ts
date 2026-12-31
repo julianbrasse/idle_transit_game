@@ -32,6 +32,10 @@ export function serializeLeanBackup(state: GameState): string {
     city.drones = [];
     city.historyBuckets = [];
     city.historyBucketAccumSec = 0;
+    city.history1h = [];
+    city.history1hAccumSec = 0;
+    city.history24h = [];
+    city.history24hAccumSec = 0;
     city.incomeLedger = (city.incomeLedger ?? []).slice(-12);
     if (city.analytics) {
       city.analytics.netCashHistory = (city.analytics.netCashHistory ?? []).slice(-16);
@@ -46,12 +50,14 @@ export function serializeLeanBackup(state: GameState): string {
       line.offsetTotalLength = 0;
       line.edgeKeys = [];
       line.recentEarnings = [];
+      line.historyBuckets = [];
+      line.historyBucketAccumSec = 0;
     }
   }
   return JSON.stringify({
     format: 'idle-transit-backup',
     backupVersion: 2,
-    appVersion: '0.12.0',
+    appVersion: '0.13.0',
     exportedAtUtcMs: Date.now(),
     state: clone,
   });

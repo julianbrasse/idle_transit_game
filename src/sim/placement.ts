@@ -1324,42 +1324,308 @@ export function evaluateStationPlacement(
   };
 }
 
+const CURATED_URBAN_NAMES: readonly string[] = [
+  // Historic & civic quarters
+  'Old Prison',
+  'Bakers Road',
+  'Barbican Estate',
+  'Foundry Lane',
+  'Tanners Row',
+  'Chancery Court',
+  'Clocktower Walk',
+  'Copper Wharf',
+  'Saffron Gate',
+  'Mercer Cross',
+  'Loom Street',
+  'Ironworks',
+  'Bellringer Mews',
+  'Candlewick',
+  'Millpond',
+  "St. Jude's",
+  "King's Steps",
+  'Gasworks',
+  'Watchhouse',
+  'Customs House',
+  'Weavers Yard',
+  'Glasshouse Row',
+  'Old Corn Exchange',
+  'Linden Walk',
+  'Timber Yard',
+  'Salt Market',
+  'Northgate',
+  'Maltings',
+  'Silver Street',
+  'Alderney Close',
+  // Squares, arches, crosses & terraces
+  'Pigeon Square',
+  'Bramwell Arch',
+  'Guildhall Steps',
+  'Trinity Terrace',
+  'Cobblers Green',
+  'Ashford Cross',
+  'Lantern Lane',
+  'Redbrick Court',
+  'Bishops Gate',
+  'Charterhouse',
+  'Mint Street',
+  'Quarry Bank',
+  'Saddleback Row',
+  'Fletcher Mews',
+  'Bellows Yard',
+  'Harrow Hill',
+  'Marigold Walk',
+  'Steeple Close',
+  'Hawthorn Rise',
+  'Priors Field',
+  // Market, port & trade names
+  'Fishmongers Quay',
+  'Spice Arcade',
+  'Rope Walk',
+  'Cooperage',
+  'Barge Basin',
+  'Granary Steps',
+  'Butter Market',
+  'Drapers Hall',
+  'Tallow Wharf',
+  'Drydock Lane',
+  'Anchor Slip',
+  'Sailmakers Row',
+  'Shipwrights Gate',
+  'Wool Exchange',
+  'Coal Drops',
+  'Bricklayers Arms',
+  'Chandlers Reach',
+  'Tollhouse',
+  'Packhorse Inn',
+  'Haymarket',
+  // Residential, green & neighborhood names
+  'Sycamore Park',
+  'Willowbrook',
+  'Elmwood Avenue',
+  'Cedar Heights',
+  'Orchard Rise',
+  'Meadowbank',
+  'Cloverfield',
+  'Juniper Gardens',
+  'Hazelwood',
+  'Chestnut Parade',
+  'Poplar Crescent',
+  'Briarwood',
+  'Ferndale',
+  'Ivybridge',
+  'Bramble Lane',
+  'Sparrow Hill',
+  'Kestrel View',
+  'Larkspur Row',
+  'Finchley Green',
+  'Wrenfield',
+  // Modern, campus & civic landmarks
+  'Founders Circle',
+  'Civic Pavilion',
+  'Academy Walk',
+  'Observatory Rise',
+  'Library Terrace',
+  'Exchange Plaza',
+  'Archive Court',
+  'Patent Hall',
+  'Conservatory Row',
+  'Printworks',
+  'Pottery Yard',
+  'Silk Mill',
+  'Limekiln',
+  'Boiler House',
+  'Engine Shed',
+  'Turbine Hall',
+  'Signal Box',
+  'Goods Yard',
+  'Water Tower',
+  'Pumping House',
+  // Continental & harbor color
+  'Verbena Arcade',
+  'Sienna Terrace',
+  'Ochre Court',
+  'Cinnabar Gate',
+  'Alabaster Steps',
+  'Slatebridge',
+  'Cobblestone Quay',
+  'Bellwether Lane',
+  'Locksmith Row',
+  'Glassblower Mews',
+  'Apothecary Cross',
+  'Turnpike Gate',
+  'Carriage House',
+  'Mews Gardens',
+  'Highgate',
+  'Westgate',
+  'Southwark Steps',
+  'Eastbourne Row',
+  'Millbrook',
+  'Brookside',
+  'Stonebridge',
+  'Crosskeys',
+];
+
+const BIOME_NAME_POOLS: Record<NonNullable<DistrictDef['kind']>, readonly string[]> = {
+  core: [
+    'Bankside Arcade',
+    'Treasury Walk',
+    'Herald Square',
+    'Senate Court',
+    'Exchange Gate',
+    'Forum Steps',
+    'Mercantile Row',
+    'Bourse Plaza',
+  ],
+  market: [
+    'Bakers Market',
+    'Canvas Wharf',
+    'Pedlars Cross',
+    'Arcade Passage',
+    'Weighbridge',
+    'Produce Hall',
+    'Saffron Row',
+    'Harbor Arcade',
+  ],
+  industrial: [
+    'Smelters Lane',
+    'Kiln Yard',
+    'Coke Works',
+    'Riveters Row',
+    'Crane Basin',
+    'Siding Nine',
+    'Forge Cross',
+    'Steelworks Gate',
+  ],
+  residential: [
+    'Rowan Terrace',
+    'Maple Close',
+    'Sunlit Green',
+    'Birchwood Walk',
+    'Gable End',
+    'Linden Crescent',
+    'Parkside Mews',
+    'Alder Rise',
+  ],
+  campus: [
+    'Scholars Green',
+    'Fellows Court',
+    'Science Walk',
+    'Atrium Gate',
+    'Quad Terrace',
+    'Botany Lane',
+    'Lecture Hall',
+    'Commons Rise',
+  ],
+  historic: [
+    'Abbey Steps',
+    'Old Ramparts',
+    'Cloister Walk',
+    'Lantern Gate',
+    'Masonry Row',
+    'Parish Green',
+    'Belfry Court',
+    'Citadel Wall',
+  ],
+};
+
+function getLandmarkStationCandidates(landmark: CityDef['landmarks'][number]): string[] {
+  const words = landmark.name
+    .replace(/\b(Grand|Old|The|City|Central|Royal|Intl|International)\b/gi, '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  const short = words[0]?.endsWith('.') && words.length > 1 ? words[words.length - 1] : words[0] || landmark.name;
+
+  switch (landmark.kind) {
+    case 'opera-house':
+      return ['Opera Steps', `${landmark.name}`, `${short} Promenade`];
+    case 'lighthouse':
+      return [`${short} Quay`, `${short} Point`, `${short} Watch`];
+    case 'citadel':
+    case 'castle':
+      return [`${short} Gate`, `${short} Keep`, `${short} Wall`];
+    case 'cathedral':
+      return [`${short} Close`, `${short} Square`, `${short} Parvis`];
+    case 'stadium':
+      return [`${short} Plaza`, `${short} Gate`, `${short} Concourse`];
+    case 'market-hall':
+      return [`${short} Hall`, `${short} Arcade`, `${short} Row`];
+    case 'botanical-dome':
+      return [`${short} Gardens`, `${short} Walk`, `${short} Terrace`];
+    case 'observatory':
+      return [`${short} Rise`, `${short} Ridge`, `${short} Hill`];
+    case 'tech-spire':
+      return [`${short} Tower`, `${short} Commons`, `${short} Plaza`];
+    case 'thermal-spa':
+      return [`${short} Baths`, `${short} Terrace`, `${short} Spring`];
+    case 'campus':
+      return [`${short} Quad`, `${short} Gate`, `${short} Lawn`];
+    default:
+      return [`${landmark.name}`, `${short} Square`, `${short} Walk`];
+  }
+}
+
 export function generateStationName(
   districtName: string,
   existingNames: Set<string>,
-  mode: TransitMode = 'bus'
+  cityDef?: CityDef,
+  pos?: Vec2
 ): string {
-  const suffixes =
-    mode === 'ferry'
-      ? ['Pier', 'Wharf', 'Landing', 'Jetty', 'Quay', 'Slip', 'Marina', 'Ferry Dock']
-      : mode === 'cable'
-        ? ['Gondola', 'Peak', 'Ridge', 'Vista', 'Lift', 'Overlook', 'Station']
-        : mode === 'metro'
-          ? ['Underground', 'Tube', 'Subway', 'Concourse', 'Tunnel Gate', 'Terminal', 'Deep']
-          : mode === 'elevated'
-            ? ['Express', 'Viaduct', 'Skyway', 'Grand Terminal', 'Concourse', 'Junction', 'Central']
-            : [
-                'Square',
-                'Plaza',
-                'Crossing',
-                'Commons',
-                'Terrace',
-                'Gate',
-                'Arcade',
-                'Corner',
-                'Point',
-                'Park',
-                'Loop',
-                'Station',
-                'Yard',
-                'Row',
-              ];
-  const base = districtName.split(' ')[0];
-  for (const s of suffixes) {
-    const candidate = `${base} ${s}`;
+  // 1) Landmark proximity priority (<= 260px)
+  if (cityDef && pos && cityDef.landmarks.length > 0) {
+    const nearby = cityDef.landmarks
+      .map((lm) => ({ lm, d: dist(lm.pos, pos) }))
+      .filter((entry) => entry.d <= 260)
+      .sort((a, b) => a.d - b.d);
+    for (const { lm } of nearby) {
+      for (const candidate of getLandmarkStationCandidates(lm)) {
+        const clean = candidate.trim();
+        if (clean && !existingNames.has(clean)) return clean;
+      }
+    }
+  }
+
+  // Compute deterministic start offset from pos or existing count so names vary organically
+  const hashSeed = pos
+    ? Math.abs(Math.round(pos.x * 73 + pos.y * 137 + existingNames.size * 31))
+    : existingNames.size * 29 + districtName.length * 17;
+
+  // 2) Biome / district-kind pool (if district is matched)
+  const district = cityDef && pos ? findDistrictAt(cityDef, pos) : null;
+  if (district) {
+    const pool = BIOME_NAME_POOLS[district.kind];
+    if (pool && pool.length > 0) {
+      const start = hashSeed % pool.length;
+      for (let i = 0; i < pool.length; i++) {
+        const candidate = pool[(start + i) % pool.length];
+        if (!existingNames.has(candidate)) return candidate;
+      }
+    }
+  }
+
+  // 3) 130+ curated urban place names (zero mode-specific suffixes!)
+  const startIdx = hashSeed % CURATED_URBAN_NAMES.length;
+  for (let i = 0; i < CURATED_URBAN_NAMES.length; i++) {
+    const candidate = CURATED_URBAN_NAMES[(startIdx + i) % CURATED_URBAN_NAMES.length];
     if (!existingNames.has(candidate)) return candidate;
   }
-  let n = 2;
-  while (existingNames.has(`${base} Stop ${n}`)) n += 1;
-  return `${base} Stop ${n}`;
+
+  // 4) Capped district-prefix names (never repeat the same district prefix more than twice)
+  const base = (districtName.split(' ')[0] || 'Civic').trim();
+  let prefixCount = 0;
+  for (const name of existingNames) {
+    if (name.startsWith(`${base} `)) prefixCount += 1;
+  }
+  const neutralSuffixes = ['Square', 'Crossing', 'Commons', 'Terrace', 'Gate', 'Corner', 'Walk', 'Row'];
+  if (prefixCount < 2) {
+    for (const s of neutralSuffixes) {
+      const candidate = `${base} ${s}`;
+      if (!existingNames.has(candidate)) return candidate;
+    }
+  }
+
+  // 5) Final fallback without repeating district prefix
+  let n = 1;
+  while (existingNames.has(`Sector ${n} Cross`)) n += 1;
+  return `Sector ${n} Cross`;
 }

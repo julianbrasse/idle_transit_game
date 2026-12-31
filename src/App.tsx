@@ -1,12 +1,18 @@
 import { useState } from 'react';
 import { createNewGame, simulateOffline } from './sim/engine';
+import {
+  getActiveSlotId,
+  loadGameFromSlot,
+  saveGameToSlot,
+} from './sim/slots';
 import { clearGameStorage, loadGameFromStorage, saveGameToStorage } from './sim/storage';
 import type { FoundingConfig, GameState, OfflineReport } from './sim/types';
 import { FoundingScreen } from './ui/FoundingScreen';
 import { GameShell } from './ui/GameShell';
 
 function bootstrap(): { state: GameState | null; offline: OfflineReport | null } {
-  const loaded = loadGameFromStorage();
+  const slotId = getActiveSlotId();
+  const loaded = loadGameFromSlot(slotId) ?? loadGameFromStorage();
   if (!loaded || !loaded.company) {
     return { state: null, offline: null };
   }
@@ -16,6 +22,7 @@ function bootstrap(): { state: GameState | null; offline: OfflineReport | null }
   const offline = simulateOffline(loaded, elapsedSec, now);
   loaded.maxSeenUtcMs = Math.max(loaded.maxSeenUtcMs ?? 0, now);
   loaded.lastSavedAtMs = now;
+  saveGameToSlot(loaded, slotId);
   saveGameToStorage(loaded);
   return { state: loaded, offline };
 }
@@ -32,6 +39,7 @@ export function App() {
 
   const handleLaunch = (config: FoundingConfig) => {
     const next = createNewGame(config, Date.now());
+    saveGameToSlot(next, getActiveSlotId());
     saveGameToStorage(next);
     setSession({ state: next, offline: null, key: session.key + 1 });
   };
@@ -42,6 +50,7 @@ export function App() {
   };
 
   const handleImport = (imported: GameState) => {
+    saveGameToSlot(imported, getActiveSlotId());
     saveGameToStorage(imported);
     setSession({ state: imported, offline: null, key: session.key + 1 });
   };
