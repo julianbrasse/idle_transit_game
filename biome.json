@@ -1,0 +1,39 @@
+{
+	"$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+	"files": {
+		"includes": ["src/**/*.ts", "src/**/*.tsx", "scripts/**/*.ts"]
+	},
+	"formatter": {
+		"enabled": false
+	},
+	"linter": {
+		"enabled": true,
+		"rules": {
+			"preset": "recommended",
+			"a11y": "off",
+			"style": {
+				"noNonNullAssertion": "off",
+				"useTemplate": "off",
+				"useConst": "warn",
+				"noParameterAssign": "off",
+				"useExponentiationOperator": "off"
+			},
+			"complexity": {
+				"noForEach": "off",
+				"useOptionalChain": "off",
+				"noBannedTypes": "warn"
+			},
+			"suspicious": {
+				"noArrayIndexKey": "off",
+				"noExplicitAny": "error",
+				"noDoubleEquals": "warn",
+				"noAssignInExpressions": "off"
+			},
+			"correctness": {
+				"noUnusedVariables": "error",
+				"noUnusedImports": "error",
+				"useExhaustiveDependencies": "off"
+			}
+		}
+	}
+}

@@ -13,7 +13,7 @@ Open **Map Studio** from the Founding screen, **Settings & HQ → Custom Maps**,
    - **Island Preset:** Coastal archipelago with airport gateway.
 2. **Edit with Interactive Tools:**
    - `Pan`, `Hub`, `Gateway` (auto-routes edge corridor to nearest map border), `Road` (`highway`/`arterial`/`avenue`/`local`), `Bridge`, `River` (carves winding navigable waterways that seamlessly merge with lakes!), `Lake` (carves water out of landlocked maps), `Land` (adds island polygons), `District` (supports `car-free` / `alpine-steep` / `no-metro` / `no-elevated`), and `Landmark`.
-3. **Live Validation:** Shows green **Valid map** status via the exact same `validateCustomCityDef()` engine check used on import.
+3. **Undo/Redo & Live Style Health:** Full 40-step Undo/Redo history (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`, `Ctrl+Y`) plus live `validateCustomCityDef()` and `auditMapStyle()` health badges (balance ratio, overlaps, landmark clearance, car-free roads, bridges, and cruise-port water check).
 4. **Save or Share:**
    - **Save Map to Idle Transit:** Saves directly to browser `localStorage` (`idle-transit.custom-maps.v1`) so it appears immediately on the Founding screen and inside **Cities**.
    - **Export / Import `.json`:** Download `.idletransit-map.json` files to back up or share with friends, and import them anytime via **Settings & HQ → Import Map (.json)** or **Cities → Import Map (.json)**.
@@ -38,7 +38,7 @@ Every official and community map follows the **[Map Style & Submission Guide](ht
 - **7 districts** with **zero overlaps** and **`maxArea / minArea <= 2.5×`** area balance.
 - **Landmarks** kept **`>= 85px`** clear of every road segment centerline.
 - **Car-free zones** restricted strictly to `local` roads (zero `avenue`/`arterial`/`highway`).
-- **Seamless rivers & lakes**, connected bridges, and International Gateways drawn above approach roads.
+- **Seamless rivers & lakes**, connected bridges, **water-only `cruise-port` corridors**, and International Gateways drawn above approach roads.
 
 To submit a map via Pull Request:
 1. Export your `.json` from Map Studio using a lowercase hyphenated `id` (e.g., `alpine-fjord.json`).

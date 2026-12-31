@@ -1,7 +1,7 @@
 {
   "name": "idle_transit_game",
   "private": true,
-  "version": "0.11.0",
+  "version": "0.12.0",
   "type": "module",
   "license": "GPL-3.0-or-later",
   "description": "Offline, zero-dark-patterns idle public transit tycoon",
@@ -17,6 +17,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
+    "lint": "biome lint src scripts",
     "android:sync": "npm run build && npx cap sync android",
     "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug",
     "validate:map": "esbuild --bundle --platform=node --format=cjs scripts/validate-map.ts --outfile=/tmp/validate-map.cjs && node /tmp/validate-map.cjs"
@@ -25,6 +26,7 @@
     "@capacitor/android": "^7.6.11",
     "@capacitor/core": "^7.6.11",
     "@capacitor/filesystem": "^7.1.9",
+    "@capacitor/haptics": "^7.0.5",
     "@capacitor/local-notifications": "^7.0.7",
     "@capacitor/share": "^7.0.4",
     "@fontsource-variable/ibm-plex-sans": "^6.0.1",
@@ -35,6 +37,7 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
     "@capacitor/cli": "^7.6.11",
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",

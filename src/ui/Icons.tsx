@@ -147,7 +147,6 @@ export function IconEmblem({ id, size = 20 }: { id: EmblemId; size?: number }) {
       return <Flame size={size} strokeWidth={2.2} />;
     case 'navigation':
       return <Navigation size={size} strokeWidth={2.2} />;
-    case 'compass':
     default:
       return <Compass size={size} strokeWidth={2.2} />;
   }

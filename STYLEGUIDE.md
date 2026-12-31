@@ -1,4 +1,4 @@
-# Idle Transit — Style Guide (`v0.11.0`)
+# Idle Transit — Style Guide (`v0.12.0`)
 
 **Idle Transit** pairs two crisp cartographic control themes — **Midnight Metro Control** (default dark) and **Swiss Transit Atlas** (light) — deliberately rejecting default Material You / M3 app chrome, emojis, pastel bento boxes, decorative thick left borders, and CDN fonts.
 
@@ -20,7 +20,7 @@
 | Token | Hex | Usage |
 | --- | --- | --- |
 | `--bg-ocean` | `#070E18` | Viewport canvas & water floor |
-| `--surface-console` | `#0B131F` | Command console, modal base & Android widget card |
+| `--surface-console` | `#0B131F` | Command console & modal base |
 | `--surface-card` | `#111C2D` | Opaque cards, floating inspectors & Starter Guide |
 | `--surface-card-hi` | `#17253B` | Active/pressed controls & hover states |
 | `--border-steel` | `#24364F` | Primary crisp `1px` specular hardware edge |
@@ -42,20 +42,19 @@
 ## 3. UI Component Kit & Modular CSS
 
 - **Zero undefined CSS variables:** Verified automatically in both Vitest (`src/sim/engine.test.ts`) and GitHub Actions CI (`.github/workflows/ci.yml`).
-- **Modular Stylesheets (`src/styles/`):** `tokens.css` → `kit.css` → `fonts.css` → `app.css` (`base.css`, `topbar.css`, `inspectors.css`, `console.css`, `modals.css`, `editor.css`).
+- **Modular Stylesheets (`src/styles/`):** `tokens.css` → `kit.css` → `fonts.css` → `app.css` (`base.css`, `topbar.css`, `inspectors.css`, `console.css`, `modals.css`, `editor.css`) — pruned of dead legacy classes.
 - **Shared Primitives (`src/ui/kit/`):** `<Modal>`, `<UpgradeRow>` (single-line `Lv x/y` badge + explicit `Current → Next` delta), `<Button>` (`primary | accent | surface | danger`), `<IconButton>`, `<Badge>`, `<SegmentedTabs>`, `<ColorSwatchPicker>`, `<StatBar>`, `<Stack>`, `<Cluster>`.
 - **Zero thick decorative `border-left` stripes** — use crisp `1px` hairlines, border tints, and semantic badges.
-- **Icons & App Icon:** `lucide-react` crisp stroke SVGs (zero emojis anywhere in UI strings) + custom tram-hub vector icon (`public/icon.svg`, `192px`, `512px`).
+- **Icons & App Icon:** `lucide-react` crisp stroke SVGs (zero emojis anywhere in UI strings) + borderless full-bleed dark slate tram-hub emblem (`public/icon.svg`, `192px`, `512px`, adaptive Android mipmaps on `#0A1320`).
 
 ---
 
 ## 4. Layout & Cartographic Standards
 
 - **Mobile Portrait (`390×844`):** Compact single-row TopBar (`32px` uniform controls), tappable Gazette ticker, live PixiJS map (`~58%`), slim 3-stage upgrade row, Hold to Boost bar, and 6-button dock (`Build | Lines | Research | Contracts | Staff | Cities`).
-- **Desktop (`>= 900px`):** Interactive world fills left `~68–72%`; `360px` right rail adds **City Pulse**, clickable **5-Min Live Sparkline Mini-Widget**, `Space` keycap badge on Boost, and City Depots overview when `+ Depot` is active.
-- **Android Home Screen Widgets:** Rounded `14dp` `#0B131F` card (`widget_card_bg.xml`) with `1.5dp #24364F` border, monospace cash/rate counters, amber `GAZETTE` pill (`widget_pill_gold.xml`), matching the in-game console palette.
-- **PixiJS v8 Rules:** **Zero `Graphics.arc()` calls** in `src/render/` (use `circle()`, `roundRect()`, `poly()`). Gateways & landmarks always render on top of roads/bridges.
-- **Map Style Rules:** Standardized in **[`docs/MAP_STYLE_GUIDE.md`](./docs/MAP_STYLE_GUIDE.md)** and checked by `scripts/validate-map.ts`.
+- **Desktop (`>= 900px`):** Interactive world fills left `~68–72%`; `360px` right rail shows **City Pulse**, `Space` keycap badge on Boost, and City Depots overview when `+ Depot` is active.
+- **PixiJS v8 Rules:** **Zero `Graphics.arc()` calls** in `src/render/` (use `circle()`, `roundRect()`, `poly()`). Gateways & landmarks always render on top of roads/bridges (extracted in `src/render/gatewayRenderer.ts`).
+- **Map Style Rules:** Standardized in **[`docs/MAP_STYLE_GUIDE.md`](./docs/MAP_STYLE_GUIDE.md)** and checked live in Map Studio and PR CI via `src/sim/mapStyleCheck.ts` / `scripts/validate-map.ts`.
 
 ---
 

@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { getCityDef } from '../sim/cities';
 import type { CityId, CityState, ThemeMode, Vec2 } from '../sim/types';
 

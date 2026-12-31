@@ -5,7 +5,7 @@ An offline-first, **zero-dark-patterns** idle public transit tycoon built with R
 **[Play Live on GitHub Pages](https://julianbrasse.github.io/idle_transit_game/)** | **[Map Studio](https://julianbrasse.github.io/idle_transit_game/map-builder.html)** | **[Download Android APK](https://github.com/julianbrasse/idle_transit_game/releases/latest)** | **[Wiki](https://github.com/julianbrasse/idle_transit_game/wiki)** | **[Discussions](https://github.com/julianbrasse/idle_transit_game/discussions)** | **[Issues](https://github.com/julianbrasse/idle_transit_game/issues)**
 
 ![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)
-![Version](https://img.shields.io/badge/Pre--release-v0.11.0-22D3EE.svg)
+![Version](https://img.shields.io/badge/Pre--release-v0.12.0-22D3EE.svg)
 
 ---
 
@@ -18,15 +18,14 @@ An offline-first, **zero-dark-patterns** idle public transit tycoon built with R
 
 ---
 
-## Highlights (`v0.11.0` Pre-release)
+## Highlights (`v0.12.0` Pre-release)
 
-- **Android Home Screen Widgets, PWA Shortcuts & Desktop Live Sparkline:** Native Android `Network Pulse` (cash, `$/s`, happiness, live Offline Vault status, contracts) and `Gazette` widgets synced via `WidgetBridgePlugin`, PWA long-press shortcuts (`Map Studio`, `Fares`, `Contracts`), and a compact clickable 5-minute **Live Sparkline Mini-Widget** on desktop.
-- **6-Step Interactive Starter Guide:** Replaces the tiny 3-step pill with a collapsible, step-by-step **Starter Guide** (with quick-jump buttons & **Replay Starter Guide** in Settings). Never re-appears on **City Switch** or **Prestige**.
-- **Lean Latin-Only IBM Plex Bundle (`< 500` APK Entries):** Bundles only `latin` (+ essential symbol/arrow) subsets of **`IBM Plex Sans Variable`** and **`IBM Plex Mono`**, dropping `.woff2` files from `35 → 6` and keeping the signed APK attachable and lean.
-- **Upgraded Commercial Airliner & Forward Taxi Physics:** Detailed wide-body jetliner (livery cheatline, swept wings, winglets, turbofan nacelles, landing lights, nav strobes, climb-out contrails) with continuous tangent-following curved taxiways and realistic gate pushback.
-- **VBZ Zone Tariff, Express Skip-Stop & 5-Min Telemetry:** Multi-district passes (`1Z 1.00×` → `4+Z 2.15×`, `+0.35×` Gateway, `1.20×` Express), `$0.25` fare steps below `$10` (Elevated Rail `$10`), expandable **Fare Receipts**, per-mode `Est. $/m`, wear rate (`%/min`), **Okabe-Ito colorblind-safe palette**, and translucent `175m` station catchment rings.
-- **5 Infinite-Edge Cities + Auto-Bundled Community Maps:** *Vespera Bay*, *Aurelia Crossing*, *Montclair Basin*, *Solara Peninsula*, and `4400×3200` landlocked *Valenbrook Valley* (`<= 2.5×` district balance). Validated `.json` PRs merged into `community-maps/` auto-bundle into the game via Vite `import.meta.glob`.
-- **Clean Docs & Automated CI:** Fully rewritten `DESIGN.md`, `STYLEGUIDE.md`, `README.md`, `CONTRIBUTING.md`, Wiki, and in-game Field Manual matching `v0.11.0`, plus **zero undefined CSS variables** and **zero `g.arc()`** gates in Vitest & GitHub Actions.
+- **Aurelia Cruise Port Water-Only Route & Safety Guard:** Fixed the reversed sea corridor so cruise ships sail strictly south into open water (never crossing islands/land), protected by an auto-orient guard in `gatewayRenderer.ts` and automated invariant tests.
+- **Clean Borderless Icon, Haptics & Leaner Bundle:** Removed the rounded-square corner outline from `icon-512.png` / `icon.svg` and regenerated all Android mipmaps (`icon-512.png` `338 KB → 165 KB`), retired legacy home-screen & rail mini-card add-ons, pruned 47 unused CSS rules, added `@capacitor/haptics` tactile feedback on Android, and split Vite vendor chunks (`pixi`, `react-vendor`).
+- **Map Studio Undo/Redo & Live Style Health:** Added 40-step Undo/Redo history (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`, `Ctrl+Y`), a live `auditMapStyle` health checklist (balance ratio, overlaps, landmark clearance, car-free roads, bridges, cruise-port water check), river `Finish` button fix, and a Community Map PR Guide link.
+- **Modular Architecture & Automated CI/CD:** Extracted `gatewayRenderer.ts`, `onboarding.ts`, `contracts.ts`, `migrations.ts`, and shared `mapStyleCheck.ts`; added **Biome** linting (`npm run lint`), automated **GitHub Pages deployment** (`deploy-pages.yml`), weekly **Dependabot** updates, network-first HTML service worker (`idle-transit-v0-12-0`), and dedicated `roadGraph` + `maps-and-backups` test suites.
+- **6-Step Interactive Starter Guide & Lean Latin-Only IBM Plex:** Collapsible step-by-step onboarding (never re-appears on City Switch or Prestige) and latin-only `IBM Plex Sans Variable` + `IBM Plex Mono` (`< 500` APK entries).
+- **VBZ Zone Tariff, Express Skip-Stop & 5 Infinite-Edge Cities:** Multi-district passes (`1Z 1.00×` → `4+Z 2.15×`, `+0.35×` Gateway, `1.20×` Express), `$0.25` fare steps below `$10`, **Fare Receipts**, **Okabe-Ito colorblind-safe palette**, `175m` catchment rings, and auto-bundled `community-maps/*.json`.
 
 ---
 
@@ -49,13 +48,14 @@ An offline-first, **zero-dark-patterns** idle public transit tycoon built with R
 npm install
 npm run dev          # Start Vite dev server (game + /map-builder.html)
 npm run typecheck    # Run TypeScript check
-npm test             # Run Vitest simulation & CSS variable suite
+npm run lint         # Run Biome linter across src/ & scripts/
+npm test             # Run Vitest simulation, map & CSS variable suite
 npm run build        # Build multi-page bundle into dist/
 npm run validate:map # Bundle scripts/validate-map.ts
 ```
 
 ### Android APK
-Signed deterministically with `android/community-debug.keystore` (`versionName` & `versionCode` parsed from `package.json`, e.g. `0.11.0` → `1100`):
+Signed deterministically with `android/community-debug.keystore` (`versionName` & `versionCode` parsed from `package.json`, e.g. `0.12.0` → `1200`):
 ```bash
 npm run android:sync
 cd android && ./gradlew assembleDebug
@@ -66,7 +66,7 @@ cd android && ./gradlew assembleDebug
 ## Documentation & Community
 
 - **[Wiki](https://github.com/julianbrasse/idle_transit_game/wiki)** — Economy formulas, all 24 vehicles, all 5 cities, and modding guide.
-- **[DESIGN.md](./DESIGN.md)** & **[STYLEGUIDE.md](./STYLEGUIDE.md)** — Current `v0.11.0` architecture & visual design system.
+- **[DESIGN.md](./DESIGN.md)**, **[STYLEGUIDE.md](./STYLEGUIDE.md)** & **[CHANGELOG.md](./CHANGELOG.md)** — Current `v0.12.0` architecture, visual design system, and release notes.
 - **[docs/MAP_STYLE_GUIDE.md](./docs/MAP_STYLE_GUIDE.md)** & **[community-maps/](./community-maps/)** — Submit custom maps via automated PR validation!
 - **[CONTRIBUTING.md](./CONTRIBUTING.md)** — Bug reports, balance PRs, and project rules.
 

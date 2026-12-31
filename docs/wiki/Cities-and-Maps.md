@@ -7,17 +7,17 @@ Every built-in city features **7 balanced, non-overlapping districts** (`maxArea
 ## 1. Vespera Bay (Island)
 - **Biome:** Oceanic Coastal Estuary
 - **International Gateway:** **Vespera Intl Airport** (`airport`, `$2,500` Lv 1) — upgraded wide-body commercial airliner with forward-tangent curved taxiways, gate pushback, landing lights, nav strobes & climb-out contrails.
-- **Terrain Restrictions:** *West Botanic* (`alpine-steep` · No Tram), *Harbor Isle* (`car-free` · No Bus, local lanes only).
+- **Terrain Restrictions:** *East Docks* (`no-metro` · No Metro), *Harbor Island* (`car-free` · No Bus, local lanes only).
 
 ## 2. Aurelia Crossing (Island)
 - **Biome:** Grand Canal Lagoon (Venetian sandstone & terracotta)
-- **International Gateway:** **Aurelia Cruise Port** (`cruise-port`, `$2,500` Lv 1) — animated cruise ship sailing to/from the southern sea edge with wake.
-- **Terrain Restrictions:** *Delta Quarter* (`car-free` · No Bus), *University Hill* (`alpine-steep` · No Tram).
+- **International Gateway:** **Aurelia Cruise Port** (`cruise-port`, `$2,500` Lv 1) — animated cruise ship berthing at the port and sailing strictly south into open water (auto-oriented water-only invariant).
+- **Terrain Restrictions:** *Rialto Isle* (`car-free` · No Bus), *Glassworks Isle* (`no-metro` · No Metro).
 
 ## 3. Montclair Basin (Island)
 - **Biome:** Swiss Alpine Horseshoe Lake (glacial sapphire lake & conifer slopes)
 - **International Gateway:** **Montclair Euro-Rail** (`euro-rail`, `$2,500` Lv 1) — permanent viaduct & animated 3-car express train running past the eastern edge.
-- **Terrain Restrictions:** *Chapel Islet* (`car-free` · No Bus), *Glacier Ridge* (`alpine-steep` · No Tram).
+- **Terrain Restrictions:** *Chapel Islet* (`car-free` · No Bus), *Glacier Islet* (`alpine-steep` · No Tram).
 
 ## 4. Solara Peninsula (Island)
 - **Biome:** Volcanic Headland & Reef Archipelago

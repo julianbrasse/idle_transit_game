@@ -1,4 +1,4 @@
-const CACHE_NAME = 'idle-transit-v0-11-0';
+const CACHE_NAME = 'idle-transit-v0-12-0';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -39,6 +39,31 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
+  const isHtmlNav =
+    request.mode === 'navigate' ||
+    url.pathname.endsWith('/') ||
+    url.pathname.endsWith('.html');
+
+  // Network-first for HTML navigations so users get fresh releases on first load,
+  // while falling back cleanly to cached HTML when offline.
+  if (isHtmlNav) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.status === 200 && response.type === 'basic') {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          }
+          return response;
+        })
+        .catch(() =>
+          caches.match(request).then((cached) => cached || caches.match('./index.html'))
+        )
+    );
+    return;
+  }
+
+  // Cache-first for immutable hashed assets & icons
   event.respondWith(
     caches.match(request).then((cached) => {
       if (cached) return cached;
@@ -51,7 +76,7 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
           return response;
         })
-        .catch(() => caches.match('./index.html'));
+        .catch(() => new Response('', { status: 504 }));
     })
   );
 });

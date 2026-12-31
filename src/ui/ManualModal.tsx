@@ -158,7 +158,7 @@ export function ManualModal({ onClose }: ManualModalProps) {
               </div>
               <div className="manual-card">
                 <strong>5-Min Sparklines &amp; Offline Vault</strong>
-                <span>Rolling 5-minute earnings &amp; rider sparklines appear in Stats, Settings, and the desktop sidebar. Offline progress uses monotonic UTC timestamps (2h → Unlimited via Research) with zero losses.</span>
+                <span>Rolling 5-minute earnings &amp; rider sparklines appear in Stats and Settings. Offline progress uses monotonic UTC timestamps (2h → Unlimited via Research) with zero losses.</span>
               </div>
             </div>
           </div>
@@ -166,14 +166,14 @@ export function ManualModal({ onClose }: ManualModalProps) {
 
         {section === 'progression' && (
           <div className="manual-section">
-            <h3>5. Cities, Staff, Gateways, Prestige &amp; Widgets</h3>
+            <h3>5. Cities, Staff, Gateways &amp; Prestige</h3>
             <ul className="manual-list">
               <li><strong>5 Built-In Cities + Community Maps:</strong> Vespera Bay, Aurelia Crossing, Montclair Basin, Solara Peninsula, and landlocked <strong>Valenbrook Valley</strong> (4400×3200 with 2 rivers feeding a central lake).</li>
               <li><strong>Daily Contracts (4/day):</strong> Four tiered objectives refresh each calendar day. Claim all 4 for the <strong>Daily Sweep Bonus (+$3,500 · +4 BP)</strong>.</li>
               <li><strong>5 Staff Specialists:</strong> Hire, assign, and promote <em>Marta Vance</em>, <em>Kenji Sato</em>, <em>Elena Rostova</em>, <em>Devon Brooks</em>, and <em>Henrik Lind</em> (Depot Chief — instant fleet-wide repair).</li>
               <li><strong>International Gateways:</strong> Upgrade your Airport, Cruise Port, or Euro-Rail hub to Lv 1 to unlock multi-city switching, population/tourism growth, and cash transfers.</li>
               <li><strong>Whole-Company Prestige:</strong> Once 3+ cities have active Gateways (Lv 1+) and targets are met, reset cities together for permanent Blueprints and <strong>+35% global fares per Prestige</strong>. Research, modes, vehicle ranks, and Achievements persist forever.</li>
-              <li><strong>Accessibility &amp; Widgets:</strong> Toggle the <strong>Okabe-Ito colorblind-safe palette</strong> or replay the 6-step Starter Guide inside Settings &amp; HQ. Android adds <strong>Network Pulse</strong> &amp; <strong>Gazette</strong> home screen widgets, and PWA adds long-press app shortcuts.</li>
+              <li><strong>Accessibility &amp; Feel:</strong> Toggle the <strong>Okabe-Ito colorblind-safe palette</strong> or replay the 6-step Starter Guide inside Settings &amp; HQ. Android includes subtle tactile haptics, and PWA adds long-press app shortcuts.</li>
             </ul>
           </div>
         )}

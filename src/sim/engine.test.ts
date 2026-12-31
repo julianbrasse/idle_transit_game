@@ -621,7 +621,9 @@ describe('Idle Transit v12 simulation core', () => {
     expect(b1.stopIds.filter((id) => id === orphan.id).length).toBe(1);
 
     orphan.queue = orphan.capacity;
-    city.vehicles.forEach((v) => (v.brokenDown = true));
+    city.vehicles.forEach((v) => {
+      v.brokenDown = true;
+    });
     city.cash = 10;
     for (let i = 0; i < Math.ceil((CRISIS_GRACE_SEC + 8) / 0.25); i++) {
       tickSimulation(state, 0.25, 1000 + i * 250);

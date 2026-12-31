@@ -501,8 +501,9 @@ export const AURELIA_CROSSING: CityDef = {
     districtId: 'ac-cruiseport',
     unlockCost: 2500,
     edgeCorridor: [
+      { x: AC_CRUISE_POS.x, y: AC_CRUISE_POS.y + 72 },
+      { x: AC_CRUISE_POS.x + 50, y: AC_CRUISE_POS.y + 180 },
       { x: AC_CRUISE_POS.x + 120, y: 2600 },
-      { x: AC_CRUISE_POS.x + 40, y: AC_CRUISE_POS.y + 85 },
     ],
   },
   bridges: [

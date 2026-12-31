@@ -1,5 +1,6 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CITY_LIST } from '../sim/cities';
+import { auditMapStyle } from '../sim/mapStyleCheck';
 import {
   createBlankIslandTemplate,
   createBlankLandlockedTemplate,
@@ -90,8 +91,12 @@ function stampRect(cx: number, cy: number, halfW: number, halfH: number, maxW: n
   ];
 }
 
+const MAX_HISTORY = 40;
+
 export function MapStudioApp() {
   const [mapDef, setMapDef] = useState<CityDef>(() => createAlpineValleyTemplate());
+  const [past, setPast] = useState<CityDef[]>([]);
+  const [future, setFuture] = useState<CityDef[]>([]);
   const [savedMaps, setSavedMaps] = useState<CityDef[]>(() => loadCustomCityDefs());
   const [tool, setTool] = useState<StudioTool>('pan');
   const [roadTier, setRoadTier] = useState<RoadTier>('arterial');
@@ -119,6 +124,66 @@ export function MapStudioApp() {
   const importRef = useRef<HTMLInputElement | null>(null);
 
   const validation = useMemo(() => validateCustomCityDef(mapDef), [mapDef]);
+  const styleAudit = useMemo(() => auditMapStyle(mapDef), [mapDef]);
+
+  const commitMap = useCallback((updater: CityDef | ((prev: CityDef) => CityDef)) => {
+    setMapDef((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      if (next === prev) return prev;
+      setPast((p) => (p.length >= MAX_HISTORY ? [...p.slice(1), prev] : [...p, prev]));
+      setFuture([]);
+      return next;
+    });
+  }, []);
+
+  const handleUndo = useCallback(() => {
+    if (pendingPts.length > 0) {
+      setPendingPts((prev) => prev.slice(0, -1));
+      return;
+    }
+    setPast((p) => {
+      if (p.length === 0) return p;
+      const previous = p[p.length - 1];
+      setMapDef((curr) => {
+        setFuture((f) => [curr, ...f].slice(0, MAX_HISTORY));
+        return previous;
+      });
+      setStatusMsg('Undid last map change.');
+      return p.slice(0, -1);
+    });
+  }, [pendingPts.length]);
+
+  const handleRedo = useCallback(() => {
+    setFuture((f) => {
+      if (f.length === 0) return f;
+      const next = f[0];
+      setMapDef((curr) => {
+        setPast((p) => (p.length >= MAX_HISTORY ? [...p.slice(1), curr] : [...p, curr]));
+        return next;
+      });
+      setStatusMsg('Redid map change.');
+      return f.slice(1);
+    });
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+      } else if (e.ctrlKey && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        handleRedo();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleUndo, handleRedo]);
 
   const toWorld = (clientX: number, clientY: number): Vec2 => {
     const svg = svgRef.current;
@@ -149,7 +214,7 @@ export function MapStudioApp() {
         : kind === 'valley'
           ? createBlankLandlockedTemplate()
           : createBlankIslandTemplate();
-    setMapDef(next);
+    commitMap(next);
     setPendingPts([]);
     resetView(next);
     setStatusMsg(`Loaded ${next.name} preset.`);
@@ -160,7 +225,7 @@ export function MapStudioApp() {
     cloned.id = `custom-${src.id}-remix`;
     cloned.name = `${src.name} (Remix)`;
     cloned.isCustom = true;
-    setMapDef(cloned);
+    commitMap(cloned);
     setPendingPts([]);
     resetView(cloned);
     setStatusMsg(`Cloned ${src.name} as editable template.`);
@@ -168,7 +233,7 @@ export function MapStudioApp() {
 
   const commitPending = () => {
     if (tool === 'road' && pendingPts.length >= 2) {
-      setMapDef((prev) => ({
+      commitMap((prev) => ({
         ...prev,
         roads: [
           ...prev.roads,
@@ -177,13 +242,13 @@ export function MapStudioApp() {
       }));
       setStatusMsg(`Added ${roadTier} road (${pendingPts.length} pts).`);
     } else if (tool === 'lake' && pendingPts.length >= 3) {
-      setMapDef((prev) => ({
+      commitMap((prev) => ({
         ...prev,
         lakes: [...(prev.lakes ?? []), pendingPts],
       }));
       setStatusMsg(`Carved lake (${pendingPts.length} vertices).`);
     } else if (tool === 'river' && pendingPts.length >= 2) {
-      setMapDef((prev) => ({
+      commitMap((prev) => ({
         ...prev,
         rivers: [
           ...(prev.rivers ?? []),
@@ -198,7 +263,7 @@ export function MapStudioApp() {
       }));
       setStatusMsg(`Carved river (${pendingPts.length} pts, ${riverWidth}px wide).`);
     } else if (tool === 'land' && pendingPts.length >= 3) {
-      setMapDef((prev) => ({
+      commitMap((prev) => ({
         ...prev,
         landPolygons: [...prev.landPolygons, pendingPts],
       }));
@@ -209,12 +274,12 @@ export function MapStudioApp() {
 
   const handleCanvasClick = (worldPt: Vec2) => {
     if (tool === 'hub') {
-      setMapDef((prev) => ({ ...prev, hubPos: worldPt }));
+      commitMap((prev) => ({ ...prev, hubPos: worldPt }));
       setStatusMsg(`Moved Central Hub to (${worldPt.x}, ${worldPt.y}).`);
       return;
     }
     if (tool === 'gateway') {
-      setMapDef((prev) => ({
+      commitMap((prev) => ({
         ...prev,
         gateway: {
           ...prev.gateway,
@@ -229,7 +294,7 @@ export function MapStudioApp() {
       if (pendingPts.length === 0) {
         setPendingPts([worldPt]);
       } else {
-        setMapDef((prev) => ({
+        commitMap((prev) => ({
           ...prev,
           bridges: [
             ...prev.bridges,
@@ -255,7 +320,7 @@ export function MapStudioApp() {
 
     if (tool === 'district') {
       const idx = mapDef.districts.length + 1;
-      setMapDef((prev) => ({
+      commitMap((prev) => ({
         ...prev,
         districts: [
           ...prev.districts,
@@ -278,7 +343,7 @@ export function MapStudioApp() {
       return;
     }
     if (tool === 'landmark') {
-      setMapDef((prev) => ({
+      commitMap((prev) => ({
         ...prev,
         landmarks: [
           ...prev.landmarks,
@@ -341,29 +406,12 @@ export function MapStudioApp() {
         setStatusMsg(`Invalid map: ${res.errors[0]}`);
         return;
       }
-      setMapDef(res.cityDef);
+      commitMap(res.cityDef);
       resetView(res.cityDef);
       setStatusMsg(`Imported "${res.cityDef.name}" from ${file.name}.`);
     } catch {
       setStatusMsg(`Could not parse JSON in ${file.name}.`);
     }
-  };
-
-  const undoLastForTool = () => {
-    if (pendingPts.length > 0) {
-      setPendingPts((prev) => prev.slice(0, -1));
-      return;
-    }
-    setMapDef((prev) => {
-      if (tool === 'road' && prev.roads.length > 1) return { ...prev, roads: prev.roads.slice(0, -1) };
-      if (tool === 'bridge' && prev.bridges.length > 0) return { ...prev, bridges: prev.bridges.slice(0, -1) };
-      if (tool === 'lake' && (prev.lakes?.length ?? 0) > 0) return { ...prev, lakes: (prev.lakes ?? []).slice(0, -1) };
-      if (tool === 'land' && prev.landPolygons.length > 1) return { ...prev, landPolygons: prev.landPolygons.slice(0, -1) };
-      if (tool === 'river' && (prev.rivers?.length ?? 0) > 0) return { ...prev, rivers: (prev.rivers ?? []).slice(0, -1) };
-      if (tool === 'district' && prev.districts.length > 1) return { ...prev, districts: prev.districts.slice(0, -1) };
-      if (tool === 'landmark' && prev.landmarks.length > 0) return { ...prev, landmarks: prev.landmarks.slice(0, -1) };
-      return prev;
-    });
   };
 
   const svgW = 1100;
@@ -441,13 +489,31 @@ export function MapStudioApp() {
               </button>
             ))}
 
-            {(tool === 'road' || tool === 'lake' || tool === 'land') && pendingPts.length >= (tool === 'road' ? 2 : 3) && (
-              <Button id="studio-finish-shape" variant="accent" size="sm" icon={<IconCheck size={13} />} onClick={commitPending}>
-                Finish ({pendingPts.length})
-              </Button>
-            )}
-            <Button variant="surface" size="sm" onClick={undoLastForTool}>
-              Undo
+            {(tool === 'road' || tool === 'river' || tool === 'lake' || tool === 'land') &&
+              pendingPts.length >= (tool === 'road' || tool === 'river' ? 2 : 3) && (
+                <Button id="studio-finish-shape" variant="accent" size="sm" icon={<IconCheck size={13} />} onClick={commitPending}>
+                  Finish ({pendingPts.length})
+                </Button>
+              )}
+            <Button
+              id="studio-undo-btn"
+              variant="surface"
+              size="sm"
+              disabled={past.length === 0 && pendingPts.length === 0}
+              onClick={handleUndo}
+              title="Undo (Ctrl/Cmd+Z)"
+            >
+              Undo{past.length > 0 ? ` (${past.length})` : ''}
+            </Button>
+            <Button
+              id="studio-redo-btn"
+              variant="surface"
+              size="sm"
+              disabled={future.length === 0}
+              onClick={handleRedo}
+              title="Redo (Ctrl/Cmd+Shift+Z)"
+            >
+              Redo
             </Button>
           </div>
 
@@ -741,6 +807,47 @@ export function MapStudioApp() {
             )}
           </div>
 
+          <Card className="panel-block" id="studio-style-health">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <div className="section-label">Map Style Health</div>
+              <Badge tone={styleAudit.ok ? 'emerald' : 'coral'}>
+                {styleAudit.ok ? 'PASS' : `${styleAudit.errors.length} issue${styleAudit.errors.length === 1 ? '' : 's'}`}
+              </Badge>
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <Badge tone={styleAudit.stats.areaRatio <= 2.5 ? 'emerald' : styleAudit.stats.areaRatio <= 3.0 ? 'gold' : 'coral'}>
+                Ratio {styleAudit.stats.areaRatio.toFixed(2)}×
+              </Badge>
+              <Badge tone={styleAudit.stats.overlappingPairs === 0 ? 'emerald' : 'coral'}>
+                Overlaps {styleAudit.stats.overlappingPairs}
+              </Badge>
+              <Badge tone={styleAudit.stats.minLandmarkClearance >= 85 ? 'emerald' : 'coral'}>
+                Landmark ≥ {styleAudit.stats.minLandmarkClearance}px
+              </Badge>
+              <Badge tone={styleAudit.stats.carFreeViolations === 0 ? 'emerald' : 'coral'}>
+                Car-free {styleAudit.stats.carFreeViolations}
+              </Badge>
+              <Badge tone={styleAudit.stats.bridgeDisconnects === 0 ? 'emerald' : 'coral'}>
+                Bridges {styleAudit.stats.bridgeDisconnects}
+              </Badge>
+              {mapDef.gateway.kind === 'cruise-port' && (
+                <Badge tone={styleAudit.stats.cruiseLandHits === 0 ? 'emerald' : 'coral'}>
+                  Cruise land {styleAudit.stats.cruiseLandHits}
+                </Badge>
+              )}
+            </div>
+            {styleAudit.errors.slice(0, 3).map((err, i) => (
+              <div key={`err-${i}`} style={{ fontSize: 11.5, color: 'var(--signal-coral)', lineHeight: 1.35 }}>
+                • {err}
+              </div>
+            ))}
+            {styleAudit.warnings.slice(0, 3).map((warn, i) => (
+              <div key={`warn-${i}`} style={{ fontSize: 11.5, color: 'var(--signal-amber)', lineHeight: 1.35 }}>
+                • {warn}
+              </div>
+            ))}
+          </Card>
+
           {statusMsg && (
             <div style={{ fontSize: 11.5, color: 'var(--signal-cyan)' }}>{statusMsg}</div>
           )}
@@ -958,6 +1065,16 @@ export function MapStudioApp() {
                 Import .json
               </Button>
             </div>
+            <a
+              id="studio-pr-guide-link"
+              href="https://github.com/julianbrasse/idle_transit_game/blob/main/docs/MAP_STYLE_GUIDE.md"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-secondary btn-sm"
+              style={{ textDecoration: 'none', textAlign: 'center', width: '100%' }}
+            >
+              Submit Community Map PR Guide
+            </a>
           </Card>
 
           <Card className="panel-block">
@@ -983,7 +1100,7 @@ export function MapStudioApp() {
                       padding: 0,
                     }}
                     onClick={() => {
-                      setMapDef(m);
+                      commitMap(m);
                       resetView(m);
                       setStatusMsg(`Loaded saved map "${m.name}".`);
                     }}

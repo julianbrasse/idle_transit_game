@@ -10,6 +10,7 @@ import {
   requestNotificationPermission,
   scheduleBackgroundNotifications,
 } from '../platform/notifications';
+import { triggerHaptic } from '../platform/haptics';
 import {
   addStationToLine,
   advanceOnboarding,
@@ -83,7 +84,6 @@ import {
 } from '../sim/engine';
 import { snapStationToRoadside, snapToShoreline } from '../sim/placement';
 import { saveGameToStorage } from '../sim/storage';
-import { syncAndroidWidgets } from '../sim/widgets';
 import type {
   BottleneckStage,
   CityId,
@@ -400,6 +400,7 @@ export function GameShell({
       } else if (ev.kind === 'notice' || ev.kind === 'depot-placed' || ev.kind === 'depot-moved' || ev.kind === 'depot-upgraded') {
         if (ev.kind === 'depot-placed' || ev.kind === 'depot-moved') {
           sfx.playPlaceStation();
+          triggerHaptic('medium');
           if (ev.pos) stageRef.current?.spawnSurgeRipple(ev.pos.x, ev.pos.y, 0x22d3ee, 160);
         } else if (ev.kind === 'depot-upgraded') {
           sfx.playLineUpgrade();
@@ -407,20 +408,25 @@ export function GameShell({
         if (ev.message) showToast(ev.message);
       } else if (ev.kind === 'contract-claimed') {
         sfx.playContractClaim();
+        triggerHaptic('success');
         if (ev.message) showToast(ev.message);
       } else if (ev.kind === 'civic-event' || ev.kind === 'prestige') {
         sfx.playDrone(true);
+        triggerHaptic('success');
         if (ev.message) showToast(ev.message);
       } else if (ev.kind === 'surge-start') {
         sfx.playSurgeStart();
+        triggerHaptic('light');
       } else if (ev.kind === 'drone-collected') {
         sfx.playDrone(false);
+        triggerHaptic('light');
         if (ev.pos && ev.amount) {
           stageRef.current?.spawnPopup(ev.pos, `+${formatMoney(ev.amount)}`, '#38BDF8');
         }
         if (ev.message) showToast(`Courier Drone ${ev.message}`);
       } else if (ev.kind === 'golden-drone') {
         sfx.playDrone(true);
+        triggerHaptic('success');
         if (ev.pos && ev.amount) {
           stageRef.current?.spawnPopup(ev.pos, `GOLDEN +${formatMoney(ev.amount)}`, '#FBBF24');
           stageRef.current?.spawnSurgeRipple(ev.pos.x, ev.pos.y, 0xfbbf24, 240);
@@ -695,10 +701,8 @@ export function GameShell({
       saveGameToStorage(stateRef.current);
       if (document.visibilityState === 'hidden') {
         void scheduleBackgroundNotifications(stateRef.current);
-        syncAndroidWidgets(stateRef.current, true);
       } else {
         void cancelPendingNotifications();
-        syncAndroidWidgets(stateRef.current);
       }
     };
     window.addEventListener('pagehide', persistOnHide);
@@ -803,6 +807,7 @@ export function GameShell({
     const res = applyNetworkDraft(stateRef.current, networkDraft, Date.now());
     handleSimEvents(res.events);
     if (res.ok) {
+      triggerHaptic('medium');
       closeEditor();
       saveGameToStorage(stateRef.current);
       forceUiSync();

@@ -923,7 +923,7 @@ export function buildCorridorPath(
 
   const loopActive = isLoop && stops.length >= 3;
   const legCount = loopActive ? stops.length : stops.length - 1;
-  let rawPoints: Vec2[] = [];
+  const rawPoints: Vec2[] = [];
   const edgeKeys: string[] = [];
 
   if (mode === 'ferry') {

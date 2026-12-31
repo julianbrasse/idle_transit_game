@@ -59,8 +59,7 @@ Outer districts expand outward organically from unlocked areas via **adjacency c
 - **Daily Contracts:** 4 deterministic daily objectives (`Easy`, `Standard`, `Hard`, `Major`) + **Daily Sweep Bonus (`$3,500 · +4 BP`)**.
 - **Whole-Company Prestige:** Requires 3+ cities with active Gateways (`Lv >= 1`) plus lifetime rider/cash thresholds; resets all cities for permanent Blueprints and **`+35%` global fares per Prestige**.
 
-## 8. Widgets, PWA Shortcuts & 6-Step Starter Guide
+## 8. PWA Shortcuts, Haptics & 6-Step Starter Guide
 
 - **6-Step Interactive Starter Guide:** Guides new players across the 3-stage pipeline, Hold to Boost/Drones, live Build Editor, Lines/Express/Schedules, Depots/VBZ Fares, and Districts/Research/Gateways. Collapsible to a compact pill, never re-appears after **City Switch** or **Prestige**, and replayable anytime via **Settings & HQ → Starter Guide**.
-- **Android Home Screen Widgets:** Install **Idle Transit · Network Pulse** (city, happiness, cash, `$/s`, live Offline Vault status, daily contracts) and **Idle Transit · Gazette** (latest headline & contract summary), synced locally via `SharedPreferences`.
-- **PWA Shortcuts & Desktop Live Sparkline:** Long-press the installed app icon for quick jumps (`Map Studio`, `Fares`, `Contracts`). On desktop (`>= 900px`), a clickable **5-Min Live Sparkline Mini-Widget** sits directly inside the right rail.
+- **Android Tactile Haptics & PWA Shortcuts:** Native Android builds trigger subtle haptics (`@capacitor/haptics`) on Boost surge, drone collection, station/depot placement, applying build drafts, claims, and prestige. Long-press the installed PWA icon for quick jumps (`Map Studio`, `Fares`, `Contracts`).
