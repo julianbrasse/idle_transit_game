@@ -1,6 +1,6 @@
-# Idle Transit — Game Design Document (`v0.13.0` Pre-release)
+# Idle Transit — Game Design Document (`v0.14.0` Pre-release)
 
-> **Single source of truth.** Previous per-release patch logs (`v1–v10`) have been consolidated into this accurate `v0.13.0` specification, with a concise milestone history table at the bottom.
+> **Single source of truth.** Previous per-release patch logs (`v1–v10`) have been consolidated into this accurate `v0.14.0` specification, with a concise milestone history table at the bottom.
 
 ---
 
@@ -70,6 +70,12 @@ All modes are grounded in real urban transit engineering (`elevated` consolidate
 - Nominal (`0–74%`) → Congested (`75–94%`) → Critical Grace (`95–100%`, `12s` Standard / `7s` Hard) → Active Crisis (fines down to `-$5,000` overdraft floor, local morale erosion, slowdown).
 - `$0` Emergency Relief, `$0` Hold to Boost, `$0` Emergency Tow when `cash <= 0`, and automatic low-funds **Blank-City Recovery Banner** with `Reset City`.
 
+### 3.6 Passenger OD Flows, Multi-Line Transfers & Pedestrian Walkways (`v0.14.0`)
+- **Station Roles & Time-of-Day Demand:** Each station holds a functional `StationRole` (`residential`, `work`, `market`, `historic`, `hub`, or `gateway`) driving per-destination queue buckets weighted by role affinity and current rush phase.
+- **Multi-Line Interchange Transfers:** Commuters compute shortest-path next hops across active lines and alighting transfers mid-trip to switch lines, earning an interchange bonus on trip completion.
+- **Automatic Pedestrian Transfer Walkways (`<= 140px`):** Distinct stations within `140px` automatically form bidirectional walking links (e.g., Ferry pier ↔ Bus/Tram/Metro/Cable/Elevated stop) without merging stations, rendered as dashed teal connectors with clickable **Walk link** chips in the Station Inspector.
+- **OD Telemetry & Flow Arcs:** Selecting a station displays its **Role badge**, **Top Destinations** bar breakdown, `Transfers waiting` badge, and live OD flow arcs on the map. **City Status → Network Telemetry** reports **OD Connected (`%`)**, **Transfers/min**, and **Avg Trip Hops**.
+
 ---
 
 ## 4. Built-In Cities & Community Maps
@@ -106,4 +112,5 @@ Every built-in city has **7 balanced, non-overlapping districts** (`maxArea / mi
 | `v0.10.0` | IBM Plex typography, Light-Mode WCAG contrast, zero undefined CSS vars gate, Express Skip-Stop (`EXP`), 5-min `HistorySparkline`, Okabe-Ito colorblind palette, Valenbrook `2.38×` balance, Gateway road layering, `175m` catchment ring, `docs/MAP_STYLE_GUIDE.md` + `scripts/validate-map.ts`, Node 24 CI actions. |
 | `v0.11.0` | Latin-only IBM Plex (`< 500` APK entries), 6-step Starter Guide (fixed Prestige/City-Switch bug), upgraded airliner & forward taxi physics, `community-maps/` auto-bundling, docs/manual/wiki rewrite, weekly GitHub Maintainer schedule. |
 | `v0.12.0` | Aurelia Cruise Port water-only fix + auto-orient guard, clean borderless icon/mipmaps, legacy home-screen & rail mini-cards retired, 47 dead CSS rules pruned, `@capacitor/haptics`, Biome lint + CI, automated GitHub Pages deploy & Dependabot, Vite `manualChunks` & network-first HTML `sw.js`, modular extractions, Map Studio Undo/Redo + Live Style Health, dedicated `roadGraph` & `maps-and-backups` test suites. |
-| **`v0.13.0`** | **Game Modes (Standard, Hard, Smooth w/ Unlimited Cash toggle), 4 Scenarios w/ Charter Ribbons, 6 Save Slots (`Load/Clone/Delete/+New`), Reset City + blank-city recovery banner, Build View 30-step Undo/Redo, always-visible Depot banner & toasts, tunable Flat/Zone/Distance Tariff Policy, city-wide Surface Priority Lanes (`Lv 0–3`), multi-timeframe (`5m/1h/24h`) & per-line sparklines, updated Starter Guide Step 1, 4-stage multi-agent workflow documented.** |
+| `v0.13.0` | Game Modes (Standard, Hard, Smooth w/ Unlimited Cash toggle), 4 Scenarios w/ Charter Ribbons, 6 Save Slots (`Load/Clone/Delete/+New`), Reset City + blank-city recovery banner, Build View 30-step Undo/Redo, always-visible Depot banner & toasts, tunable Flat/Zone/Distance Tariff Policy, city-wide Surface Priority Lanes (`Lv 0–3`), multi-timeframe (`5m/1h/24h`) & per-line sparklines, updated Starter Guide Step 1, 4-stage multi-agent workflow documented. |
+| **`v0.14.0`** | **Per-Station Passenger OD Flows (6 station roles, time-of-day demand buckets, Top Destinations inspector & live flow arcs), Multi-Line Interchange Transfers (mid-trip line switching with interchange bonus & Transfers Waiting badge), Automatic Pedestrian Transfer Walkways (`<= 140px`, dashed teal connectors & clickable Walk link chips), and City Status OD Telemetry (`OD Connected %`, `Transfers/min`, `Avg Trip Hops`).** |

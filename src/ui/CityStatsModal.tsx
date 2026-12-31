@@ -157,6 +157,39 @@ export function CityStatsModal({
                 <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Walk radius</span>
               </div>
             </div>
+            <div className="stats-kpi-grid stats-kpi-grid--3" style={{ marginTop: 6 }}>
+              <div className="stats-kpi">
+                <span className="stats-kpi-label">OD Connected</span>
+                <span
+                  className="stats-kpi-val"
+                  style={{
+                    color:
+                      (t.odConnectedPct ?? 0) >= 85
+                        ? 'var(--signal-emerald)'
+                        : (t.odConnectedPct ?? 0) >= 50
+                          ? 'var(--signal-cyan)'
+                          : 'var(--signal-amber)',
+                  }}
+                >
+                  {Math.round(t.odConnectedPct ?? 0)}%
+                </span>
+                <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Reachable pairs</span>
+              </div>
+              <div className="stats-kpi">
+                <span className="stats-kpi-label">Transfers/min</span>
+                <span className="stats-kpi-val" style={{ color: 'var(--signal-gold)' }}>
+                  {(t.transferRatePerMin ?? 0).toFixed(1)}/m
+                </span>
+                <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Interchange flow</span>
+              </div>
+              <div className="stats-kpi">
+                <span className="stats-kpi-label">Avg Trip Hops</span>
+                <span className="stats-kpi-val" style={{ color: 'var(--signal-cyan)' }}>
+                  {(t.avgTripHops ?? 1).toFixed(2)}
+                </span>
+                <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Shortest path</span>
+              </div>
+            </div>
           </Card>
 
           {onUpgradePriorityLanes && (

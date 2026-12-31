@@ -29,6 +29,14 @@ import {
   isPointOnRoad,
   snapToRoadNetwork,
 } from './placement';
+import { getRushPhaseInfo } from './economy';
+import {
+  PEDESTRIAN_LINK_MAX_DIST,
+  buildTransitRoutingTable,
+  computePedestrianLinks,
+  computeStationOdWeights,
+  inferStationRole,
+} from './odRouting';
 import type { EmblemId, GameState, TransitMode, Vec2 } from './types';
 
 const VALID_EMBLEMS: EmblemId[] = ['compass', 'tram', 'anchor', 'crown', 'flame', 'navigation'];
@@ -517,11 +525,76 @@ export function migrateParsedGameState(outer: Record<string, unknown>): GameStat
         l.upgrades.lanes = maxSharedLane;
       }
     }
+    for (const s of c.stations) {
+      s.role = inferStationRole(def, s);
+      if (!s.queuesByDest || typeof s.queuesByDest !== 'object') s.queuesByDest = {};
+      if (typeof s.transferWaitCount !== 'number' || !Number.isFinite(s.transferWaitCount)) {
+        s.transferWaitCount = 0;
+      } else {
+        s.transferWaitCount = Math.max(0, s.transferWaitCount);
+      }
+      if (!Array.isArray(s.pedestrianLinkIds)) s.pedestrianLinkIds = [];
+    }
+    computePedestrianLinks(c.stations, PEDESTRIAN_LINK_MAX_DIST);
+    const validIds = new Set(c.stations.map((st) => st.id));
+    const routingTable = buildTransitRoutingTable(c);
+    const rush = getRushPhaseInfo(c.clockHour ?? 7.5);
+    for (const s of c.stations) {
+      if (!s.queuesByDest) s.queuesByDest = {};
+      let bucketSum = 0;
+      for (const [destId, val] of Object.entries(s.queuesByDest)) {
+        if (destId === s.id || !validIds.has(destId) || typeof val !== 'number' || val <= 0.0001) {
+          delete s.queuesByDest[destId];
+        } else {
+          bucketSum += val;
+        }
+      }
+      if (!s.isHub && s.queue > bucketSum + 0.001) {
+        const missing = s.queue - bucketSum;
+        const weights = computeStationOdWeights(def, c, s, rush.phase, routingTable);
+        const totalW = weights.reduce((acc, w) => acc + w.weight, 0);
+        if (totalW > 0) {
+          for (const w of weights) {
+            s.queuesByDest[w.destId] = (s.queuesByDest[w.destId] ?? 0) + (w.weight / totalW) * missing;
+          }
+          s.queue = Object.values(s.queuesByDest).reduce((acc, v) => acc + v, 0);
+        } else {
+          const fallback = c.stations.find((o) => o.id !== s.id);
+          if (fallback) {
+            s.queuesByDest[fallback.id] = (s.queuesByDest[fallback.id] ?? 0) + missing;
+            s.queue = Object.values(s.queuesByDest).reduce((acc, v) => acc + v, 0);
+          }
+        }
+      } else {
+        s.queue = bucketSum;
+      }
+      s.transferWaitCount = Math.max(0, Math.min(s.queue, s.transferWaitCount ?? 0));
+    }
     for (const v of c.vehicles) {
       v.mode = mapLegacyMode(v.mode);
       v.variantId = mapLegacyVariant(v.variantId, v.mode);
       if (!v.serviceState) {
         v.serviceState = v.brokenDown ? 'broken' : 'active';
+      }
+      const existingTripSum = Array.isArray(v.onboardTrips)
+        ? v.onboardTrips.reduce((acc, t) => acc + (t?.count ?? 0), 0)
+        : 0;
+      if (v.passengers > 0 && existingTripSum === 0) {
+        const line = c.lines.find((l) => l.id === v.lineId);
+        const destId = line?.stopIds?.[line.stopIds.length - 1] ?? c.stations[0]?.id ?? '';
+        const destSt = c.stations.find((st) => st.id === destId) ?? c.stations[0];
+        if (destId && destSt) {
+          v.onboardTrips = [
+            {
+              destId,
+              originDistrictId: destSt.districtId,
+              originPos: { ...destSt.pos },
+              count: v.passengers,
+              transferred: false,
+            },
+          ];
+          v.onboardByDest = { [destId]: v.passengers };
+        }
       }
     }
     computeParallelLineOffsets(c.lines);

@@ -280,6 +280,34 @@ export class AmbientAgentSystem {
     }
   }
 
+  private pickActiveStation(city: CityState, nearPos?: Vec2): Vec2 | null {
+    const stations = city.stations;
+    if (stations.length === 0) return null;
+    let totalWeight = 0;
+    for (let i = 0; i < stations.length; i++) {
+      const st = stations[i];
+      let w = 1 + Math.min(4, Math.max(0, st.queue) / 14);
+      if (st.isHub) w += 2.5;
+      if (st.isInternationalGateway) w += 2.2;
+      if ((st.interchangeLevel ?? 0) > 0 || (st.pedestrianLinkIds?.length ?? 0) > 0) w += 1.4;
+      if (nearPos && Math.hypot(st.pos.x - nearPos.x, st.pos.y - nearPos.y) < 520) w += 1.2;
+      totalWeight += w;
+    }
+    let roll = this.rand() * totalWeight;
+    for (let i = 0; i < stations.length; i++) {
+      const st = stations[i];
+      let w = 1 + Math.min(4, Math.max(0, st.queue) / 14);
+      if (st.isHub) w += 2.5;
+      if (st.isInternationalGateway) w += 2.2;
+      if ((st.interchangeLevel ?? 0) > 0 || (st.pedestrianLinkIds?.length ?? 0) > 0) w += 1.4;
+      if (nearPos && Math.hypot(st.pos.x - nearPos.x, st.pos.y - nearPos.y) < 520) w += 1.2;
+      roll -= w;
+      if (roll <= 0) return st.roadSnapPos ?? st.pos;
+    }
+    const last = stations[stations.length - 1];
+    return last.roadSnapPos ?? last.pos;
+  }
+
   private chooseDestination(
     p: AmbientPersonAgent,
     def: CityDef,
@@ -290,17 +318,16 @@ export class AmbientAgentSystem {
     const isAtHome = p.curBuildingIdx === p.homeIdx;
 
     if (p.kind === 'tourist') {
-      // Tourists circulate between Airport/Gateway, Landmarks, and Stations
+      // Tourists circulate between Airport/Gateway, Landmarks, and active Stations
       const roll = this.rand();
       let dest: Vec2 = def.gateway.pos;
       let bIdx: number | null = null;
-      if (roll < 0.3) {
+      if (roll < 0.28) {
         dest = def.gateway.pos;
-      } else if (roll < 0.68 && def.landmarks.length > 0) {
+      } else if (roll < 0.64 && def.landmarks.length > 0) {
         dest = def.landmarks[Math.floor(this.rand() * def.landmarks.length)].pos;
-      } else if (city.stations.length > 0 && roll < 0.88) {
-        const st = city.stations[Math.floor(this.rand() * city.stations.length)];
-        dest = st.roadSnapPos ?? st.pos;
+      } else if (city.stations.length > 0 && roll < 0.9) {
+        dest = this.pickActiveStation(city, p.pos) ?? def.gateway.pos;
       } else if (this.workIndices.length > 0) {
         bIdx = this.workIndices[Math.floor(this.rand() * this.workIndices.length)];
         dest = this.buildings[bIdx].curbPos;
@@ -311,22 +338,25 @@ export class AmbientAgentSystem {
       return { targetPos: dest, targetBuildingIdx: bIdx, useCar };
     }
 
-    // Resident schedule: morning rush -> work/station; evening rush -> home; else mix
+    // Resident schedule: morning rush -> work/station; evening rush -> home (modest station transfer bias); else mix
     let bIdx: number | null = null;
     let dest: Vec2 = def.hubPos;
     if (rush.phase === 'morning-rush' || (rush.phase === 'midday' && isAtHome)) {
-      if (city.stations.length > 0 && this.rand() < 0.38) {
-        const st = city.stations[Math.floor(this.rand() * city.stations.length)];
-        dest = st.roadSnapPos ?? st.pos;
+      if (city.stations.length > 0 && this.rand() < 0.44) {
+        dest = this.pickActiveStation(city, p.pos) ?? def.hubPos;
       } else if (this.workIndices.length > 0) {
         bIdx = this.workIndices[Math.floor(this.rand() * this.workIndices.length)];
         dest = this.buildings[bIdx].curbPos;
       }
     } else if (rush.phase === 'evening-rush' || rush.phase === 'night') {
-      if (p.homeIdx >= 0 && this.buildings[p.homeIdx]) {
+      if (city.stations.length > 0 && this.rand() < 0.16) {
+        dest = this.pickActiveStation(city, p.pos) ?? def.hubPos;
+      } else if (p.homeIdx >= 0 && this.buildings[p.homeIdx]) {
         bIdx = p.homeIdx;
         dest = this.buildings[p.homeIdx].curbPos;
       }
+    } else if (city.stations.length > 0 && this.rand() < 0.28) {
+      dest = this.pickActiveStation(city, p.pos) ?? def.hubPos;
     } else if (this.buildings.length > 0) {
       bIdx = Math.floor(this.rand() * this.buildings.length);
       dest = this.buildings[bIdx].curbPos;

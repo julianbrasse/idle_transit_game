@@ -2631,7 +2631,263 @@ export class WorldStage {
         g.stroke({ width: 1.5, color: 0xfff0cc, alpha: 0.6 * alphaScale });
       }
     }
+
+    this.drawPedestrianWalkways(g, city);
   }
+
+  private drawPedestrianWalkways(g: Graphics, city: CityState): void {
+    const isDark = this.theme === 'dark';
+    const walkColor = isDark ? 0x5eead4 : 0x0f766e;
+    const contrastColor = isDark ? 0x060d17 : 0xffffff;
+    const seen = new Set<string>();
+    const pairs: Array<{ a: StationState; b: StationState }> = [];
+
+    for (const a of city.stations) {
+      const links = a.pedestrianLinkIds;
+      if (!links || links.length === 0) continue;
+      for (const otherId of links) {
+        if (otherId === a.id) continue;
+        const b = this.frameStationById.get(otherId);
+        if (!b) continue;
+        const key = a.id < b.id ? `${a.id}|${b.id}` : `${b.id}|${a.id}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        if (dist(a.pos, b.pos) < 2) continue;
+        pairs.push({ a, b });
+      }
+    }
+
+    if (pairs.length === 0) return;
+
+    const dashLen = 6;
+    const gapLen = 7;
+    const step = dashLen + gapLen;
+
+    const traceDashes = () => {
+      g.beginPath();
+      for (const { a, b } of pairs) {
+        const len = dist(a.pos, b.pos);
+        const startOffset = Math.min(len * 0.2, 16);
+        const endOffset = len - startOffset;
+        if (endOffset <= startOffset) {
+          g.moveTo(a.pos.x, a.pos.y).lineTo(b.pos.x, b.pos.y);
+          continue;
+        }
+        const ux = (b.pos.x - a.pos.x) / len;
+        const uy = (b.pos.y - a.pos.y) / len;
+        for (let s = startOffset; s < endOffset; s += step) {
+          const e = Math.min(endOffset, s + dashLen);
+          g.moveTo(a.pos.x + ux * s, a.pos.y + uy * s);
+          g.lineTo(a.pos.x + ux * e, a.pos.y + uy * e);
+        }
+      }
+    };
+
+    // Faint outer contrast stroke for readability across roads/water/corridor casings
+    traceDashes();
+    g.stroke({
+      width: 5.0,
+      color: contrastColor,
+      alpha: isDark ? 0.42 : 0.52,
+      cap: 'round',
+    });
+
+    // Crisp dotted teal pedestrian walkway line
+    traceDashes();
+    g.stroke({
+      width: 2.6,
+      color: walkColor,
+      alpha: 0.55,
+      cap: 'round',
+    });
+
+    // Tiny midpoint walk diamond/tick marker on each linked pair
+    for (const { a, b } of pairs) {
+      const mx = (a.pos.x + b.pos.x) * 0.5;
+      const my = (a.pos.y + b.pos.y) * 0.5;
+      const rOut = 6.0;
+      const rIn = 4.2;
+      g.beginPath();
+      g.poly([mx, my - rOut, mx + rOut, my, mx, my + rOut, mx - rOut, my], true);
+      g.fill({ color: contrastColor, alpha: isDark ? 0.58 : 0.72 });
+      g.beginPath();
+      g.poly([mx, my - rIn, mx + rIn, my, mx, my + rIn, mx - rIn, my], true);
+      g.fill({ color: walkColor, alpha: 0.78 });
+    }
+  }
+
+  private drawSelectedStationOdArcs(g: Graphics, selectedSt: StationState): void {
+    const qMap = selectedSt.queuesByDest;
+    if (!qMap) return;
+
+    const valid: Array<{ dst: StationState; qty: number }> = [];
+    let totalValid = 0;
+    for (const [destId, rawQty] of Object.entries(qMap)) {
+      if (destId === selectedSt.id) continue;
+      if (!Number.isFinite(rawQty) || rawQty <= 0) continue;
+      const dst = this.frameStationById.get(destId);
+      if (!dst) continue;
+      valid.push({ dst, qty: rawQty });
+      totalValid += rawQty;
+    }
+
+    if (valid.length === 0 || totalValid <= 0) return;
+
+    valid.sort((a, b) => b.qty - a.qty);
+    const top = valid.slice(0, 4);
+
+    const isDark = this.theme === 'dark';
+    const baseColor = isDark ? 0x38bdf8 : 0x0369a1;
+    const gatewayColor = isDark ? 0xfbbf24 : 0xb45309;
+    const contrastColor = isDark ? 0x020617 : 0xffffff;
+    const srcR = selectedSt.isHub ? 34 : selectedSt.isInternationalGateway ? 32 : 26;
+    const samples = 24;
+
+    for (let idx = 0; idx < top.length; idx++) {
+      const { dst, qty } = top[idx];
+      const share = Math.max(0, Math.min(1, qty / totalValid));
+      const dstR = dst.isHub ? 34 : dst.isInternationalGateway ? 32 : 26;
+      const dx = dst.pos.x - selectedSt.pos.x;
+      const dy = dst.pos.y - selectedSt.pos.y;
+      const d = Math.hypot(dx, dy);
+      if (d <= srcR + dstR + 18) continue;
+
+      const ux = dx / d;
+      const uy = dy / d;
+      const nx = -uy;
+      const ny = ux;
+      // Deterministic curve side so arcs don't flip when rankings swap
+      const side = selectedSt.id < dst.id ? 1 : -1;
+      const bend = Math.min(115, Math.max(28, d * 0.18)) * side;
+      const cx = (selectedSt.pos.x + dst.pos.x) * 0.5 + nx * bend;
+      const cy = (selectedSt.pos.y + dst.pos.y) * 0.5 + ny * bend;
+
+      const evalQuad = (t: number): Vec2 => {
+        const mt = 1 - t;
+        return {
+          x: mt * mt * selectedSt.pos.x + 2 * mt * t * cx + t * t * dst.pos.x,
+          y: mt * mt * selectedSt.pos.y + 2 * mt * t * cy + t * t * dst.pos.y,
+        };
+      };
+
+      const startTrim = srcR + 5;
+      const tipTrim = dstR + 10;
+      const width = 2 + share * 4;
+      const alpha = 0.35 + share * 0.47;
+      const headLen = 11 + width * 1.4;
+      const headHalfW = 5 + width * 0.9;
+      const isGateway = Boolean(dst.isInternationalGateway || dst.role === 'gateway');
+      const arcColor = isGateway ? gatewayColor : baseColor;
+
+      // Sample full quadratic Bezier curve
+      const rawPts: Vec2[] = [];
+      for (let i = 0; i <= samples; i++) {
+        rawPts.push(evalQuad(i / samples));
+      }
+
+      // Trim start outside selected station plate and end at tip outside destination plate
+      let tStartIdx = 0;
+      while (tStartIdx < rawPts.length - 1 && dist(rawPts[tStartIdx], selectedSt.pos) < startTrim) {
+        tStartIdx += 1;
+      }
+      let tipIdx = rawPts.length - 1;
+      while (tipIdx > tStartIdx && dist(rawPts[tipIdx], dst.pos) < tipTrim) {
+        tipIdx -= 1;
+      }
+      if (tipIdx <= tStartIdx) continue;
+
+      const nextPt = rawPts[Math.min(rawPts.length - 1, tipIdx + 1)];
+      const curPt = rawPts[tipIdx];
+      const curD = dist(curPt, dst.pos);
+      const nextD = dist(nextPt, dst.pos);
+      let tip = curPt;
+      if (curD > tipTrim && nextD < tipTrim && curD - nextD > 0.001) {
+        const f = (curD - tipTrim) / (curD - nextD);
+        tip = {
+          x: curPt.x + (nextPt.x - curPt.x) * f,
+          y: curPt.y + (nextPt.y - curPt.y) * f,
+        };
+      }
+
+      // Tangent pointing into destination arrowhead
+      const backRef = rawPts[Math.max(tStartIdx, tipIdx - 1)];
+      let tdx = tip.x - backRef.x;
+      let tdy = tip.y - backRef.y;
+      let tlen = Math.hypot(tdx, tdy);
+      if (tlen < 0.001) {
+        tdx = ux;
+        tdy = uy;
+        tlen = 1;
+      }
+      const tx = tdx / tlen;
+      const ty = tdy / tlen;
+
+      // Stop stroke cleanly inside the arrowhead base so line cap doesn't protrude past tip
+      const baseStop: Vec2 = {
+        x: tip.x - tx * (headLen * 0.65),
+        y: tip.y - ty * (headLen * 0.65),
+      };
+
+      const curvePts: Vec2[] = [];
+      for (let i = tStartIdx; i <= tipIdx; i++) {
+        const p = rawPts[i];
+        if (i < tipIdx && dist(p, dst.pos) > tipTrim + headLen * 0.55) {
+          curvePts.push(p);
+        }
+      }
+      curvePts.push(baseStop);
+      if (curvePts.length < 2) continue;
+
+      // Subtle outer contrast casing
+      g.beginPath();
+      g.moveTo(curvePts[0].x, curvePts[0].y);
+      for (let i = 1; i < curvePts.length; i++) g.lineTo(curvePts[i].x, curvePts[i].y);
+      g.stroke({
+        width: width + 2.8,
+        color: contrastColor,
+        alpha: (isDark ? 0.52 : 0.64) * alpha,
+        cap: 'round',
+        join: 'round',
+      });
+
+      // Share-weighted quadratic Bezier flow arc
+      g.beginPath();
+      g.moveTo(curvePts[0].x, curvePts[0].y);
+      for (let i = 1; i < curvePts.length; i++) g.lineTo(curvePts[i].x, curvePts[i].y);
+      g.stroke({
+        width,
+        color: arcColor,
+        alpha,
+        cap: 'round',
+        join: 'round',
+      });
+
+      // Crisp directional arrowhead triangle near destination
+      const bx = tip.x - tx * headLen;
+      const by = tip.y - ty * headLen;
+      const lx = bx - ty * headHalfW;
+      const ly = by + tx * headHalfW;
+      const rx = bx + ty * headHalfW;
+      const ry = by - tx * headHalfW;
+      g.beginPath();
+      g.poly([tip.x, tip.y, lx, ly, rx, ry], true);
+      g.fill({ color: arcColor, alpha: Math.min(0.95, alpha + 0.12) });
+      g.stroke({ width: 1.4, color: contrastColor, alpha: (isDark ? 0.55 : 0.72) * alpha, join: 'round' });
+
+      // Animated subtle flow pulse travelling along the curve toward destination
+      const tSpanStart = tStartIdx / samples;
+      const tSpanEnd = tipIdx / samples;
+      if (tSpanEnd > tSpanStart + 0.08) {
+        const phase = (this.animTime * 0.52 + idx * 0.27) % 1;
+        const bead = evalQuad(tSpanStart + (tSpanEnd - tSpanStart) * phase);
+        g.beginPath();
+        g.circle(bead.x, bead.y, 2.2 + share * 1.8);
+        g.fill({ color: isDark ? 0xf8fafc : 0xffffff, alpha: Math.min(0.9, alpha + 0.08) });
+        g.stroke({ width: 1.4, color: arcColor, alpha: Math.min(0.95, alpha + 0.1) });
+      }
+    }
+  }
+
 
   private renderPlacementOverlay(city: CityState): void {
     const g = this.placementLayer;
@@ -2647,6 +2903,9 @@ export class WorldStage {
         g.circle(selSt.pos.x, selSt.pos.y, cr);
         g.fill({ color: 0x22d3ee, alpha: this.theme === 'dark' ? 0.08 : 0.09 });
         g.stroke({ width: 2.0, color: this.theme === 'dark' ? 0x22d3ee : 0x0284c7, alpha: 0.48 });
+        if (!this.networkDraft && !this.depotPlaceMode) {
+          this.drawSelectedStationOdArcs(g, selSt);
+        }
       }
     }
 

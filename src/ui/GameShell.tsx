@@ -1614,6 +1614,10 @@ export function GameShell({
                 persistState(stateRef.current);
                 forceUiSync();
               }}
+              onSelectStation={(stId) => {
+                sfx.playClick();
+                setSelectedStationId(stId);
+              }}
             />
           )}
 
@@ -1992,6 +1996,14 @@ export function GameShell({
           onClose={() => {
             setActiveModal(null);
             setExpandedLineId(null);
+          }}
+          onFocusStation={(stId) => {
+            const st = city.stations.find((s) => s.id === stId);
+            if (!st) return;
+            setActiveModal(null);
+            setExpandedLineId(null);
+            setSelectedStationId(stId);
+            stageRef.current?.panTo(st.pos);
           }}
           onBuyVehicle={(lineId) => {
             const res = buyVehicle(stateRef.current, lineId);

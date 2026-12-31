@@ -47,6 +47,7 @@ import type {
   TransitLineState,
   TransitMode,
   VariantDef,
+  Vec2,
 } from './types';
 
 export function formatMoney(value: number): string {
@@ -753,6 +754,70 @@ export function getLineTicketFare(
   const nightMult = isNight ? 1 + (line.nightFareSurchargePct ?? 0) / 100 : 1;
   const expressMult = line.expressMode ? 1.2 : 1.0;
   return basePrice * zone.zoneMult * totalMult * lineMgr.fareMult * rapidMult * nightMult * expressMult;
+}
+
+/**
+ * Computes the exact Origin → Destination fare for an alighting OD trip under the
+ * city's active tariff policy (`flat`, `zone`, or `distance`).
+ */
+export function computeOdTripFare(
+  city: CityState,
+  company: CompanyState | null,
+  line: TransitLineState,
+  originDistrictId: string,
+  originPos: Vec2,
+  destDistrictId: string,
+  destPos: Vec2,
+  options?: {
+    hasGateway?: boolean;
+    transferred?: boolean;
+    interchangeBoost?: number;
+  }
+): number {
+  const fares = city.modeFarePrices ?? createDefaultModeFarePrices();
+  const basePrice = fares[line.mode] ?? MODE_FARE_PRESETS[line.mode].defaultPrice;
+  const policy = city.tariffPolicy ?? DEFAULT_TARIFF_POLICY;
+
+  let zoneMult = 1.0;
+  if (policy.model === 'zone') {
+    const crossedZone = Boolean(
+      originDistrictId && destDistrictId && originDistrictId !== destDistrictId
+    );
+    const extraZone = crossedZone ? policy.extraZoneStep : 0;
+    const gwBonus = options?.hasGateway ? GATEWAY_ZONE_BONUS : 0;
+    zoneMult = Math.round((1 + extraZone + gwBonus) * 100) / 100;
+  } else if (policy.model === 'distance') {
+    const distKm = Math.max(
+      0.2,
+      Math.hypot(destPos.x - originPos.x, destPos.y - originPos.y) / 1000
+    );
+    zoneMult =
+      Math.round(
+        Math.max(0.75, 1 + (distKm * policy.distanceRatePerKm) / Math.max(1, basePrice)) * 100
+      ) / 100;
+  }
+
+  const { totalMult } = getGlobalFareBreakdown(city, company);
+  const lineMgr = getLineManagerPassive(city, line.id);
+  const expressMpMult = getMasterplanBonus(company, 'express-routing', 0.15);
+  const rapidMult = isRapidMode(line.mode) ? expressMpMult : 1;
+  const isNight = getDayPeriodForHour(city.clockHour ?? 7.5) === 'night';
+  const nightMult = isNight ? 1 + (line.nightFareSurchargePct ?? 0) / 100 : 1;
+  const expressMult = line.expressMode ? 1.2 : 1.0;
+  const transferBonus = options?.transferred
+    ? Math.max(1.2, options?.interchangeBoost ?? 1.2)
+    : 1.0;
+
+  return (
+    basePrice *
+    zoneMult *
+    totalMult *
+    lineMgr.fareMult *
+    rapidMult *
+    nightMult *
+    expressMult *
+    transferBonus
+  );
 }
 
 export function getLineFareReceipt(

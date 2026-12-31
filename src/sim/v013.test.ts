@@ -523,7 +523,7 @@ describe('Idle Transit v0.13.0 core systems', () => {
       appVersion: string;
       state: typeof state;
     };
-    expect(lean.appVersion).toBe('0.13.0');
+    expect(lean.appVersion).toBe('0.14.0');
     expect(lean.state.cities['vespera-bay'].historyBuckets).toEqual([]);
     expect(lean.state.cities['vespera-bay'].history1h).toEqual([]);
     expect(lean.state.cities['vespera-bay'].history24h).toEqual([]);

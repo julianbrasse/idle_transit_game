@@ -116,7 +116,7 @@ describe('Lean Backups & Save Migrations', () => {
     const lean = serializeLeanBackup(state);
     const parsedEnvelope = JSON.parse(lean) as { format: string; appVersion: string; state: typeof state };
     expect(parsedEnvelope.format).toBe('idle-transit-backup');
-    expect(parsedEnvelope.appVersion).toBe('0.13.0');
+    expect(parsedEnvelope.appVersion).toBe('0.14.0');
     expect(parsedEnvelope.state.cities['vespera-bay'].historyBuckets).toEqual([]);
     expect(parsedEnvelope.state.cities['vespera-bay'].history1h).toEqual([]);
     expect(parsedEnvelope.state.cities['vespera-bay'].history24h).toEqual([]);

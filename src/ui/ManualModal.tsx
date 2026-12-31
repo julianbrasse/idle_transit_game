@@ -64,9 +64,13 @@ export function ManualModal({ onClose }: ManualModalProps) {
                 <strong>Hub (Hub Clearing)</strong>
                 <span>+30% Central Hub clearing throughput and +5% transfer bonus per level on 2+ line stops.</span>
               </div>
+              <div className="manual-card">
+                <strong>OD Flows &amp; Transfers</strong>
+                <span>Riders target stations by role &amp; time of day, switching lines at interchanges or walking automatic walkways (&le; 140px) between nearby stops &amp; Ferry piers for transfer bonuses.</span>
+              </div>
             </div>
             <p className="manual-tip">
-              Overfilled stops (95%+ for 12s) trigger a Transit Crisis that slows earnings and adds fines. Upgrade Platforms, raise the unified Station Level (Lv 0–8), deploy a vehicle, or call a Staff boost to clear the jam.
+              Tap any station to inspect its <strong>Role badge</strong>, clickable <strong>Walk link</strong> chips, <strong>Top Destinations</strong> demand bars, and live map OD flow arcs. Overfilled stops (95%+ for 12s) trigger a Transit Crisis — upgrade Platforms, raise Station Level (Lv 0–8), deploy a vehicle, or call a Staff boost to clear the jam.
             </p>
           </div>
         )}

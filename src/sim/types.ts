@@ -397,6 +397,16 @@ export interface CityDef {
   seed: number;
 }
 
+export type StationRole = 'residential' | 'work' | 'market' | 'historic' | 'hub' | 'gateway';
+
+export interface OnboardTrip {
+  destId: string;
+  originDistrictId: string;
+  originPos: Vec2;
+  count: number;
+  transferred?: boolean;
+}
+
 export interface StationState {
   id: string;
   name: string;
@@ -406,8 +416,12 @@ export interface StationState {
   roadSnapPos?: Vec2;
   isHub: boolean;
   isInternationalGateway?: boolean;
+  role?: StationRole;
   lineId: string | null;
   queue: number;
+  queuesByDest?: Record<string, number>;
+  transferWaitCount?: number;
+  pedestrianLinkIds?: string[];
   capacity: number;
   baseDemandPerMin: number;
   effectiveDemandPerMin: number;
@@ -433,6 +447,8 @@ export interface VehicleState {
   segmentProgress: number;
   direction: 1 | -1;
   passengers: number;
+  onboardByDest?: Record<string, number>;
+  onboardTrips?: OnboardTrip[];
   dwellTimer: number;
   pendingBoard?: boolean;
   reliability: number;
@@ -558,6 +574,9 @@ export interface CityTelemetry {
   interchangeBonusPct: number;
   rushPhase: RushPhase;
   rushDemandMult: number;
+  transferRatePerMin?: number;
+  avgTripHops?: number;
+  odConnectedPct?: number;
 }
 
 export interface CityState {

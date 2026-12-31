@@ -57,7 +57,7 @@ export function serializeLeanBackup(state: GameState): string {
   return JSON.stringify({
     format: 'idle-transit-backup',
     backupVersion: 2,
-    appVersion: '0.13.0',
+    appVersion: '0.14.0',
     exportedAtUtcMs: Date.now(),
     state: clone,
   });

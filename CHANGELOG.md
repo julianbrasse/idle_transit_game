@@ -3,6 +3,18 @@
 All notable changes to **Idle Transit** are documented in this file.
 This project follows a pre-1.0 semantic versioning cadence while core systems are refined.
 
+## [0.14.0] — 2026-12-31 (Pre-release)
+
+### Added
+- **Per-Station Passenger OD Flows:** Added functional station roles (`Residential`, `Work`, `Market`, `Historic`, `Central Hub`, `Gateway`), role- and time-of-day-weighted destination queue buckets, live OD flow arcs on the map when inspecting a station, and a compact **Top Destinations** bar panel in `StationInspector`.
+- **Multi-Line Interchange Transfers:** Commuters now route across multiple lines via a cached all-pairs next-hop Dijkstra table, alighting mid-trip to switch corridors and earning an interchange bonus on trip completion. Shows a live `Transfers waiting` badge inside `StationInspector`.
+- **Automatic Pedestrian Transfer Walkways (`<= 140px`):** Distinct stations within `140px` (such as Ferry piers ↔ Bus/Tram/Metro/Cable/Elevated stops) automatically connect via bidirectional walking links rendered as dashed teal connectors, with clickable **Walk link** chips in `StationInspector` to jump directly across the link.
+- **OD Network Telemetry:** Added **OD Connected (`%`)**, **Transfers/min**, and **Avg Trip Hops** KPI cards inside `CityStatsModal` **Network Telemetry**.
+
+### Changed
+- Bumped `package.json` version to `0.14.0` and `public/sw.js` cache to `idle-transit-v0-14-0`.
+- Synchronized `ManualModal`, `README.md`, `DESIGN.md`, `STYLEGUIDE.md`, and `docs/wiki/` for `v0.14.0`.
+
 ## [0.13.0] — 2026-12-31 (Pre-release)
 
 ### Added

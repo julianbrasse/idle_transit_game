@@ -17,9 +17,11 @@ import {
   getLinesServingStation,
   getStationInterchangeMult,
   getStationLevelUpgradeCost,
+  getTopStationDestinations,
   getVehicleDeployCost,
+  inferStationRole,
 } from '../sim/engine';
-import type { CityState, CompanyState, StationState } from '../sim/types';
+import type { CityState, CompanyState, StationRole, StationState } from '../sim/types';
 import {
   IconCheck,
   IconClose,
@@ -29,10 +31,23 @@ import {
   IconPlane,
   IconPlus,
   IconRename,
+  IconTransfer,
   IconTrash,
   IconWarning,
 } from './Icons';
-import { Badge, Button, IconButton, UpgradeRow } from './kit';
+import { Badge, Button, IconButton, StatBar, UpgradeRow } from './kit';
+
+const STATION_ROLE_META: Record<
+  StationRole,
+  { label: string; tone: 'cyan' | 'emerald' | 'gold' | 'coral' | 'muted' }
+> = {
+  residential: { label: 'Residential', tone: 'emerald' },
+  work: { label: 'Work', tone: 'cyan' },
+  market: { label: 'Market', tone: 'gold' },
+  historic: { label: 'Historic', tone: 'coral' },
+  hub: { label: 'Central Hub', tone: 'cyan' },
+  gateway: { label: 'Gateway', tone: 'gold' },
+};
 
 interface StationInspectorProps {
   company: CompanyState;
@@ -48,6 +63,7 @@ interface StationInspectorProps {
   onDeployVehicleOnLine: (lineId: string, stationId: string) => void;
   onConnectNearest: (stationId: string) => void;
   onUpgradeGateway: () => void;
+  onSelectStation?: (stationId: string) => void;
 }
 
 export function StationInspector({
@@ -64,6 +80,7 @@ export function StationInspector({
   onDeployVehicleOnLine,
   onConnectNearest,
   onUpgradeGateway,
+  onSelectStation,
 }: StationInspectorProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [editingName, setEditingName] = useState(false);
@@ -115,6 +132,15 @@ export function StationInspector({
 
   const hiddenStats = getCityHiddenStats(city, company);
   const catchmentM = Math.round(station.catchmentRadius || hiddenStats.baseCatchmentPx);
+  const stationRole: StationRole = station.role ?? inferStationRole(cityDef, station);
+  const roleMeta = STATION_ROLE_META[stationRole];
+  const walkLinks = (station.pedestrianLinkIds ?? [])
+    .map((id) => city.stations.find((s) => s.id === id))
+    .filter((s): s is StationState => Boolean(s && s.id !== station.id));
+  const topDestinations = getTopStationDestinations(city, station, 4);
+  const rawTransferWait = station.transferWaitCount ?? 0;
+  const showTransferWait = rawTransferWait >= 0.5;
+  const transferWaitLabel = String(Math.max(1, Math.round(rawTransferWait)));
 
   return (
     <div className="inspector-card" id="station-inspector" role="dialog" aria-label={station.name}>
@@ -159,11 +185,14 @@ export function StationInspector({
             </div>
           )}
           <div className="inspector-sub">
-            {isGw
-              ? `${gwKindLabel} · ${gwLvl === 0 ? 'Locked' : `Active Lv ${gwLvl}/${GATEWAY_MAX_LEVEL}`}`
-              : station.isHub
-                ? `Central Interchange Hub · Lines ${servingLabel}`
-                : `${station.districtName} · ${isInterchange ? 'Interchange ' : 'Line '}${servingLabel}`}
+            <Badge tone={roleMeta.tone}>{roleMeta.label}</Badge>
+            <span>
+              {isGw
+                ? `${gwKindLabel} · ${gwLvl === 0 ? 'Locked' : `Active Lv ${gwLvl}/${GATEWAY_MAX_LEVEL}`}`
+                : station.isHub
+                  ? `Lines ${servingLabel}`
+                  : `${station.districtName} · ${isInterchange ? 'Interchange ' : 'Line '}${servingLabel}`}
+            </span>
           </div>
         </div>
         <IconButton size="sm" onClick={onClose} aria-label="Close inspector">
@@ -258,6 +287,61 @@ export function StationInspector({
           </span>
         )}
       </div>
+
+      {walkLinks.length > 0 && (
+        <div className="inspector-walk-links" aria-label="Pedestrian transfer walkways">
+          {walkLinks.map((linked) => (
+            <button
+              key={linked.id}
+              id={`station-walk-link-${linked.id}`}
+              type="button"
+              className="walk-link-chip"
+              disabled={!onSelectStation}
+              onClick={() => onSelectStation?.(linked.id)}
+              title={`Jump to ${linked.name} via automatic pedestrian walkway`}
+            >
+              <IconTransfer size={11} />
+              <span>Walk link: {linked.name}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {(topDestinations.length > 0 || showTransferWait) && (
+        <div className="inspector-od-section" id="station-od-section">
+          <div className="inspector-od-head">
+            <span className="section-label" style={{ fontSize: 11 }}>
+              Top Destinations
+            </span>
+            {showTransferWait && (
+              <Badge tone="gold">Transfers waiting: {transferWaitLabel}</Badge>
+            )}
+          </div>
+          {topDestinations.length > 0 && (
+            <div className="od-dest-list">
+              {topDestinations.map((dest) => (
+                <div key={dest.destId} className="od-dest-row">
+                  <div className="od-dest-meta">
+                    <button
+                      type="button"
+                      className="od-dest-name"
+                      disabled={!onSelectStation}
+                      onClick={() => onSelectStation?.(dest.destId)}
+                      title={`Inspect ${dest.destName}`}
+                    >
+                      {dest.destName}
+                    </button>
+                    <span className="od-dest-stats mono">
+                      {dest.sharePct}% · {Math.max(1, Math.round(dest.count))}
+                    </span>
+                  </div>
+                  <StatBar pct={dest.sharePct} color="var(--signal-cyan)" height={4} />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {!station.isHub && !isGw && servingLines.length === 0 && (
         <div className="orphan-warning-box" id="orphan-station-warning">

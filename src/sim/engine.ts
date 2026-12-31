@@ -68,6 +68,7 @@ import {
 import { CITY_LIST, getAllCities, getCityDef } from './cities';
 import {
   computeMoraleBreakdown,
+  computeOdTripFare,
   computeTrafficIndex,
   formatMoney,
   getAverageFarePerRider,
@@ -168,7 +169,9 @@ import type {
   NetworkDraft,
   NetworkDraftEvaluation,
   OfflineReport,
+  OnboardTrip,
   RuleModifiers,
+  RushPhase,
   ScheduleFrequency,
   SchedulePresetId,
   StationState,
@@ -176,9 +179,20 @@ import type {
   TransitLineState,
   TransitMode,
   Vec2,
+  VehicleState,
 } from './types';
+import {
+  PEDESTRIAN_LINK_MAX_DIST,
+  buildTransitRoutingTable,
+  computeOdConnectivityStats,
+  computePedestrianLinks,
+  computeStationOdWeights,
+  inferStationRole,
+  type OdHop,
+} from './odRouting';
 
 export * from './economy';
+export * from './odRouting';
 
 export interface SimEvent {
   kind:
@@ -259,8 +273,243 @@ function makeLineId(city: CityState, mode: TransitMode, index: number): string {
   return `${city.cityId}-line-${mode}-${index}-${city.nextEntitySeq}`;
 }
 
+const TRANSFER_WINDOW_SEC = 15;
+const recentTransfersByCity = new WeakMap<CityState, Array<{ tSec: number; count: number }>>();
+
+function recordTransferEvent(city: CityState, simTimeSec: number, count: number): void {
+  if (count <= 0) return;
+  let arr = recentTransfersByCity.get(city);
+  if (!arr) {
+    arr = [];
+    recentTransfersByCity.set(city, arr);
+  }
+  arr.push({ tSec: simTimeSec, count });
+  const cutoff = simTimeSec - TRANSFER_WINDOW_SEC;
+  while (arr.length > 0 && arr[0].tSec < cutoff) {
+    arr.shift();
+  }
+}
+
+function getRollingTransferRatePerMin(city: CityState, simTimeSec?: number): number {
+  const arr = recentTransfersByCity.get(city);
+  if (!arr || arr.length === 0) return 0;
+  if (simTimeSec !== undefined) {
+    const cutoff = simTimeSec - TRANSFER_WINDOW_SEC;
+    while (arr.length > 0 && arr[0].tSec < cutoff) {
+      arr.shift();
+    }
+  }
+  const sum = arr.reduce((acc, e) => acc + e.count, 0);
+  return Math.round((sum / TRANSFER_WINDOW_SEC) * 60 * 10) / 10;
+}
+
+function sumBuckets(buckets: Record<string, number> | undefined): number {
+  if (!buckets) return 0;
+  let sum = 0;
+  for (const val of Object.values(buckets)) {
+    if (val > 0) sum += val;
+  }
+  return sum;
+}
+
+function scaleStationQueueTo(st: StationState, newTotal: number): void {
+  const clamped = Math.max(0, newTotal);
+  const oldQueue = st.queue;
+  if (clamped <= 0.0001) {
+    st.queue = 0;
+    st.queuesByDest = {};
+    st.transferWaitCount = 0;
+    return;
+  }
+  if (st.queuesByDest && oldQueue > 0.0001) {
+    const factor = Math.min(1, clamped / oldQueue);
+    const next: Record<string, number> = {};
+    let nextSum = 0;
+    for (const [k, v] of Object.entries(st.queuesByDest)) {
+      if (v <= 0.0001) continue;
+      const scaled = v * factor;
+      if (scaled > 0.0001) {
+        next[k] = scaled;
+        nextSum += scaled;
+      }
+    }
+    st.queuesByDest = next;
+    st.queue = nextSum;
+    st.transferWaitCount = Math.max(
+      0,
+      Math.min(st.queue, (st.transferWaitCount ?? 0) * factor)
+    );
+  } else {
+    st.queue = clamped;
+    st.transferWaitCount = Math.max(0, Math.min(st.queue, st.transferWaitCount ?? 0));
+  }
+}
+
+function addWeightedArrivals(
+  cityDef: CityDef,
+  city: CityState,
+  st: StationState,
+  amount: number,
+  rushPhase: RushPhase,
+  routingTable: Map<string, Map<string, OdHop>>
+): void {
+  if (amount <= 0) return;
+  if (!st.queuesByDest) st.queuesByDest = {};
+  const weights = computeStationOdWeights(cityDef, city, st, rushPhase, routingTable);
+  let totalW = 0;
+  for (const w of weights) totalW += w.weight;
+  if (totalW <= 0) {
+    const fallback = city.stations.find((o) => o.id !== st.id);
+    if (fallback) {
+      st.queuesByDest[fallback.id] = (st.queuesByDest[fallback.id] ?? 0) + amount;
+      st.queue = sumBuckets(st.queuesByDest);
+    }
+    return;
+  }
+  for (const w of weights) {
+    const share = (w.weight / totalW) * amount;
+    if (share > 0) {
+      st.queuesByDest[w.destId] = (st.queuesByDest[w.destId] ?? 0) + share;
+    }
+  }
+  st.queue = sumBuckets(st.queuesByDest);
+}
+
+function reconcileStationOdBuckets(
+  cityDef: CityDef,
+  city: CityState,
+  st: StationState,
+  routingTable: Map<string, Map<string, OdHop>>,
+  validIds: Set<string>
+): void {
+  if (!st.queuesByDest) st.queuesByDest = {};
+  let bucketSum = 0;
+  for (const [destId, val] of Object.entries(st.queuesByDest)) {
+    if (destId === st.id || !validIds.has(destId) || val <= 0.0001 || !Number.isFinite(val)) {
+      delete st.queuesByDest[destId];
+    } else {
+      bucketSum += val;
+    }
+  }
+  if (st.isHub) {
+    st.queue = bucketSum;
+    st.transferWaitCount = Math.max(0, Math.min(st.queue, st.transferWaitCount ?? 0));
+    return;
+  }
+  if (st.queue > bucketSum + 0.001) {
+    const rush = getRushPhaseInfo(city.clockHour ?? 7.5);
+    const missing = st.queue - bucketSum;
+    addWeightedArrivals(cityDef, city, st, missing, rush.phase, routingTable);
+  } else if (bucketSum > st.queue + 0.001 && st.queue >= 0) {
+    const factor = st.queue / bucketSum;
+    let newSum = 0;
+    for (const [destId, val] of Object.entries(st.queuesByDest)) {
+      const scaled = val * factor;
+      if (scaled <= 0.0001) {
+        delete st.queuesByDest[destId];
+      } else {
+        st.queuesByDest[destId] = scaled;
+        newSum += scaled;
+      }
+    }
+    st.queue = newSum;
+  } else {
+    st.queue = bucketSum;
+  }
+  st.transferWaitCount = Math.max(0, Math.min(st.queue, st.transferWaitCount ?? 0));
+}
+
+function syncVehicleOnboard(v: VehicleState): void {
+  const clean: OnboardTrip[] = [];
+  const byDest: Record<string, number> = {};
+  let total = 0;
+  for (const trip of v.onboardTrips ?? []) {
+    if (trip.count <= 0) continue;
+    clean.push(trip);
+    byDest[trip.destId] = (byDest[trip.destId] ?? 0) + trip.count;
+    total += trip.count;
+  }
+  v.onboardTrips = clean;
+  v.onboardByDest = byDest;
+  v.passengers = total;
+}
+
+function ensureVehicleTrips(
+  city: CityState,
+  v: VehicleState,
+  fallbackDestId: string
+): void {
+  const existingSum = (v.onboardTrips ?? []).reduce((s, t) => s + t.count, 0);
+  if (v.passengers > 0 && existingSum === 0) {
+    const fallbackSt = city.stations.find((s) => s.id === fallbackDestId) ?? city.stations[0];
+    v.onboardTrips = [
+      {
+        destId: fallbackDestId,
+        originDistrictId: fallbackSt?.districtId ?? '',
+        originPos: fallbackSt ? { ...fallbackSt.pos } : { ...v.pos },
+        count: v.passengers,
+        transferred: false,
+      },
+    ];
+    syncVehicleOnboard(v);
+  } else if (v.passengers <= 0 && existingSum > 0) {
+    v.onboardTrips = [];
+    v.onboardByDest = {};
+  }
+}
+
+function addOnboardTrip(v: VehicleState, trip: OnboardTrip): void {
+  if (trip.count <= 0) return;
+  if (!v.onboardTrips) v.onboardTrips = [];
+  const isTransferred = Boolean(trip.transferred);
+  for (const existing of v.onboardTrips) {
+    if (
+      existing.destId === trip.destId &&
+      existing.originDistrictId === trip.originDistrictId &&
+      Boolean(existing.transferred) === isTransferred &&
+      Math.abs(existing.originPos.x - trip.originPos.x) < 1 &&
+      Math.abs(existing.originPos.y - trip.originPos.y) < 1
+    ) {
+      existing.count += trip.count;
+      return;
+    }
+  }
+  v.onboardTrips.push({
+    destId: trip.destId,
+    originDistrictId: trip.originDistrictId,
+    originPos: { ...trip.originPos },
+    count: trip.count,
+    transferred: isTransferred,
+  });
+}
+
+function trimVehicleTripsToCap(v: VehicleState, maxCap: number): void {
+  const cap = Math.max(0, Math.floor(maxCap));
+  if (!v.onboardTrips || v.onboardTrips.length === 0) {
+    v.passengers = Math.min(v.passengers, cap);
+    return;
+  }
+  let remaining = cap;
+  const kept: OnboardTrip[] = [];
+  for (const trip of v.onboardTrips) {
+    if (remaining <= 0) break;
+    const take = Math.min(trip.count, remaining);
+    if (take > 0) {
+      kept.push({ ...trip, count: take });
+      remaining -= take;
+    }
+  }
+  v.onboardTrips = kept;
+  syncVehicleOnboard(v);
+}
+
 // Rebuilds ALL line polylines along real roads/bridges AND computes parallel side-by-side lane offsets!
 export function rebuildAllLines(cityDef: CityDef, city: CityState): void {
+  for (const st of city.stations) {
+    st.role = inferStationRole(cityDef, st);
+  }
+  computePedestrianLinks(city.stations, PEDESTRIAN_LINK_MAX_DIST);
+
   for (const line of city.lines) {
     // Preserve explicit stopIds ordering; drop any deleted station IDs
     line.stopIds = line.stopIds.filter((id) => city.stations.some((s) => s.id === id));
@@ -287,6 +536,14 @@ export function rebuildAllLines(cityDef: CityDef, city: CityState): void {
   }
 
   computeParallelLineOffsets(city.lines);
+
+  const validIds = new Set(city.stations.map((s) => s.id));
+  const routingTable = buildTransitRoutingTable(city);
+  for (const st of city.stations) {
+    if (!st.queuesByDest) st.queuesByDest = {};
+    if (typeof st.transferWaitCount !== 'number') st.transferWaitCount = 0;
+    reconcileStationOdBuckets(cityDef, city, st, routingTable, validIds);
+  }
 
   for (const line of city.lines) {
     const poly = line.offsetPolyline.length >= 2 ? line.offsetPolyline : line.polyline;
@@ -575,8 +832,12 @@ export function createInitialCityState(
     districtName: hubDistrict?.name ?? 'Central Core',
     pos: { ...cityDef.hubPos },
     isHub: true,
+    role: 'hub',
     lineId: null,
     queue: 0,
+    queuesByDest: {},
+    transferWaitCount: 0,
+    pedestrianLinkIds: [],
     capacity: 115,
     baseDemandPerMin: 0,
     effectiveDemandPerMin: 0,
@@ -602,8 +863,12 @@ export function createInitialCityState(
     pos: { ...gwDef.pos },
     isHub: false,
     isInternationalGateway: true,
+    role: 'gateway',
     lineId: null,
     queue: 0,
+    queuesByDest: {},
+    transferWaitCount: 0,
+    pedestrianLinkIds: [],
     capacity: allUnlocked ? 120 : 92,
     baseDemandPerMin: Math.round((gwDistrict?.demandDensity ?? 1.4) * 14 * 10) / 10,
     effectiveDemandPerMin: 16,
@@ -617,6 +882,7 @@ export function createInitialCityState(
     customNamed: true,
   };
   city.stations.push(gwStation);
+  computePedestrianLinks(city.stations, PEDESTRIAN_LINK_MAX_DIST);
 
   recomputeStationDemands(city, cityDef);
   ensureContracts(city);
@@ -847,6 +1113,9 @@ export function recomputeCityTelemetry(city: CityState, company: CompanyState | 
   }
 
   const rush = getRushPhaseInfo(city.clockHour ?? 7.5);
+  const routingTable = buildTransitRoutingTable(city);
+  const odStats = computeOdConnectivityStats(city, routingTable);
+  const transferRatePerMin = getRollingTransferRatePerMin(city);
   city.lastSafeBackgroundCashPerSec = Math.max(3, Math.min(grossCashPerSec, Math.max(3, projectedCashPerSec)));
   city.telemetry = {
     concourseRate: Math.round(concourseRate * 10) / 10,
@@ -875,6 +1144,9 @@ export function recomputeCityTelemetry(city: CityState, company: CompanyState | 
     interchangeBonusPct: getCityInterchangeBonusPct(city),
     rushPhase: rush.phase,
     rushDemandMult: rush.demandMult,
+    transferRatePerMin,
+    avgTripHops: odStats.avgTripHops,
+    odConnectedPct: odStats.odConnectedPct,
   };
   updateContractProgress(city);
 }
@@ -1121,6 +1393,16 @@ function tickCityActive(
 
   const nonHubCount = Math.max(1, city.stations.length - 1);
   let activeCrisisCount = 0;
+  const routingTable = buildTransitRoutingTable(city);
+  const validStationIds = new Set(city.stations.map((s) => s.id));
+  const stationById = new Map<string, StationState>();
+  for (const s of city.stations) {
+    stationById.set(s.id, s);
+    if (!s.role) s.role = inferStationRole(cityDef, s);
+    if (!s.queuesByDest) s.queuesByDest = {};
+    if (typeof s.transferWaitCount !== 'number') s.transferWaitCount = 0;
+    reconcileStationOdBuckets(cityDef, city, s, routingTable, validStationIds);
+  }
 
   for (const st of city.stations) {
     if (st.isHub) continue;
@@ -1154,7 +1436,17 @@ function tickCityActive(
       (isLockedGateway ? 0.1 : isOrphan ? 0.25 : 1.0) *
       (kenjiActive ? 0.35 : 1.0);
     const queueCap = isLockedGateway ? Math.floor(st.capacity * 0.94) : st.capacity;
-    st.queue = Math.min(queueCap, st.queue + arrivals);
+    if (st.queue > queueCap) {
+      scaleStationQueueTo(st, queueCap);
+    } else {
+      const room = Math.max(0, queueCap - st.queue);
+      const added = Math.min(room, arrivals);
+      if (added > 0) {
+        addWeightedArrivals(cityDef, city, st, added, rush.phase, routingTable);
+      } else {
+        st.queue = sumBuckets(st.queuesByDest);
+      }
+    }
 
     const fill = st.queue / Math.max(1, st.capacity);
     const wasCrisis = st.crisisActive;
@@ -1202,6 +1494,64 @@ function tickCityActive(
       st.finePerSec = 0;
       st.alertLevel = 'nominal';
       st.crisisTimer = Math.max(0, st.crisisTimer - dt * 3.5);
+    }
+  }
+
+  // Automatic Pedestrian Transfer Walkways (<= 140px between distinct stations)
+  for (const st of city.stations) {
+    if (!st.pedestrianLinkIds || st.pedestrianLinkIds.length === 0 || st.queue <= 0.0001) {
+      continue;
+    }
+    const originRoutes = routingTable.get(st.id);
+    if (!originRoutes || !st.queuesByDest) continue;
+    let walkBudget = 18 * dt;
+    const destIds = Object.keys(st.queuesByDest).sort();
+    for (const destId of destIds) {
+      if (walkBudget <= 0.0001) break;
+      const count = st.queuesByDest[destId] ?? 0;
+      if (count <= 0.0001) continue;
+      const hop = originRoutes.get(destId);
+      if (!hop || hop.firstLineId !== 'walk') continue;
+      const target = stationById.get(hop.nextStopId);
+      if (!target || target.id === st.id) continue;
+
+      const prevQueue = st.queue;
+      const transferShare = prevQueue > 0 ? Math.min(1, (st.transferWaitCount ?? 0) / prevQueue) : 0;
+
+      if (hop.nextStopId === destId) {
+        // Rider reached final destination on foot via pedestrian walkway
+        const walked = Math.min(count, walkBudget);
+        const rem = count - walked;
+        if (rem <= 0.0001) delete st.queuesByDest[destId];
+        else st.queuesByDest[destId] = rem;
+        const fromTransfer = Math.min(st.transferWaitCount ?? 0, walked * transferShare);
+        st.transferWaitCount = Math.max(0, (st.transferWaitCount ?? 0) - fromTransfer);
+        st.queue = sumBuckets(st.queuesByDest);
+        city.lifetimeRiders += walked;
+        tickRidersCompleted += walked;
+        recordTransferEvent(city, state.simTimeSec, walked);
+        walkBudget -= walked;
+        continue;
+      }
+
+      const targetCap = target.isHub ? Math.max(target.capacity, city.hubCapacity) : target.capacity;
+      const targetRoom = Math.max(0, targetCap - target.queue);
+      const moved = Math.min(count, walkBudget, targetRoom);
+      if (moved <= 0.0001) continue;
+
+      const rem = count - moved;
+      if (rem <= 0.0001) delete st.queuesByDest[destId];
+      else st.queuesByDest[destId] = rem;
+      const fromTransfer = Math.min(st.transferWaitCount ?? 0, moved * transferShare);
+      st.transferWaitCount = Math.max(0, (st.transferWaitCount ?? 0) - fromTransfer);
+      st.queue = sumBuckets(st.queuesByDest);
+
+      if (!target.queuesByDest) target.queuesByDest = {};
+      target.queuesByDest[destId] = (target.queuesByDest[destId] ?? 0) + moved;
+      target.queue = sumBuckets(target.queuesByDest);
+      target.transferWaitCount = (target.transferWaitCount ?? 0) + moved;
+      recordTransferEvent(city, state.simTimeSec, moved);
+      walkBudget -= moved;
     }
   }
 
@@ -1378,28 +1728,199 @@ function tickCityActive(
         v.dwellTimer = Math.max(0, v.dwellTimer - dt);
         if (v.dwellTimer <= 0 && v.pendingBoard && v.atStationId) {
           v.pendingBoard = false;
-          const st = city.stations.find((s) => s.id === v.atStationId);
+          const st = stationById.get(v.atStationId);
           if (st) {
+            ensureVehicleTrips(city, v, st.id);
+            const freeSeatsBase = Math.max(0, effCap - v.passengers);
+            let freeSeats = freeSeatsBase;
+            let boardedTotal = 0;
+            const originRoutes = routingTable.get(st.id);
+            const boardFromBuckets = (allowTransferFlag: boolean) => {
+              if (!st.queuesByDest || freeSeats <= 0) return;
+              const tier1: string[] = [];
+              const tier2: string[] = [];
+              for (const [destId, cnt] of Object.entries(st.queuesByDest)) {
+                if (destId === st.id || cnt <= 0.0001) continue;
+                const hop = originRoutes?.get(destId);
+                if (hop && hop.firstLineId === line.id) {
+                  tier1.push(destId);
+                } else if (
+                  line.stopIds.includes(destId) &&
+                  (!line.expressMode || isExpressStop(city, line, destId))
+                ) {
+                  tier2.push(destId);
+                }
+              }
+              const sortByCount = (a: string, b: string) => {
+                const diff = (st.queuesByDest?.[b] ?? 0) - (st.queuesByDest?.[a] ?? 0);
+                return Math.abs(diff) > 0.0001 ? diff : a.localeCompare(b);
+              };
+              tier1.sort(sortByCount);
+              tier2.sort(sortByCount);
+              const eligible = [...tier1, ...tier2];
+              if (eligible.length === 0) return;
+
+              const pullWhole = () => {
+                for (const destId of eligible) {
+                  if (freeSeats <= 0) break;
+                  const avail = st.queuesByDest?.[destId] ?? 0;
+                  const whole = Math.min(freeSeats, Math.floor(avail));
+                  if (whole <= 0) continue;
+                  const prevQ = Math.max(0.0001, st.queue);
+                  const transferShare = Math.min(1, (st.transferWaitCount ?? 0) / prevQ);
+                  const fromTransfer = allowTransferFlag
+                    ? whole
+                    : Math.min(whole, Math.round(whole * transferShare), Math.ceil(st.transferWaitCount ?? 0));
+                  const fromDirect = whole - fromTransfer;
+
+                  const rem = avail - whole;
+                  if (rem <= 0.0001) delete st.queuesByDest![destId];
+                  else st.queuesByDest![destId] = rem;
+                  if (!allowTransferFlag) {
+                    st.transferWaitCount = Math.max(0, (st.transferWaitCount ?? 0) - fromTransfer);
+                  } else {
+                    st.transferWaitCount = Math.max(0, (st.transferWaitCount ?? 0) - whole);
+                  }
+                  st.queue = sumBuckets(st.queuesByDest);
+
+                  if (fromDirect > 0) {
+                    addOnboardTrip(v, {
+                      destId,
+                      originDistrictId: st.districtId,
+                      originPos: { ...st.pos },
+                      count: fromDirect,
+                      transferred: false,
+                    });
+                  }
+                  if (fromTransfer > 0) {
+                    addOnboardTrip(v, {
+                      destId,
+                      originDistrictId: st.districtId,
+                      originPos: { ...st.pos },
+                      count: fromTransfer,
+                      transferred: true,
+                    });
+                  }
+                  freeSeats -= whole;
+                  boardedTotal += whole;
+                }
+              };
+
+              pullWhole();
+
+              // Sweep fractional bucket dust when total eligible waiting riders >= 1
+              if (freeSeats > 0) {
+                let eligSum = 0;
+                for (const destId of eligible) eligSum += st.queuesByDest?.[destId] ?? 0;
+                const extraWhole = Math.min(freeSeats, Math.floor(eligSum + 1e-6));
+                if (extraWhole > 0) {
+                  let remainingToPull = extraWhole;
+                  const prevQ = Math.max(0.0001, st.queue);
+                  const transferShare = Math.min(1, (st.transferWaitCount ?? 0) / prevQ);
+                  let primaryDestId = eligible[0];
+                  for (const destId of eligible) {
+                    if (remainingToPull <= 0.0001) break;
+                    const avail = st.queuesByDest?.[destId] ?? 0;
+                    const take = Math.min(avail, remainingToPull);
+                    if (take <= 0.0001) continue;
+                    primaryDestId = destId;
+                    const rem = avail - take;
+                    if (rem <= 0.0001) delete st.queuesByDest![destId];
+                    else st.queuesByDest![destId] = rem;
+                    remainingToPull -= take;
+                  }
+                  const taken = extraWhole - Math.max(0, remainingToPull);
+                  if (taken >= 0.99) {
+                    const wholeTaken = Math.round(taken);
+                    const fromTransfer = allowTransferFlag
+                      ? wholeTaken
+                      : Math.min(
+                          wholeTaken,
+                          Math.round(wholeTaken * transferShare),
+                          Math.ceil(st.transferWaitCount ?? 0)
+                        );
+                    st.transferWaitCount = Math.max(0, (st.transferWaitCount ?? 0) - fromTransfer);
+                    st.queue = sumBuckets(st.queuesByDest);
+                    addOnboardTrip(v, {
+                      destId: primaryDestId,
+                      originDistrictId: st.districtId,
+                      originPos: { ...st.pos },
+                      count: wholeTaken,
+                      transferred: fromTransfer > 0,
+                    });
+                    freeSeats -= wholeTaken;
+                    boardedTotal += wholeTaken;
+                  }
+                }
+              }
+            };
+
             if (st.isHub) {
+              // First board any riders waiting to transfer through Central Hub
+              if (st.queue > 0) {
+                boardFromBuckets(true);
+              }
               // Outbound boarding from Central Hub queue (up to 35% of vehicle capacity)
               const maxOutbound = Math.max(1, Math.floor(effCap * 0.35));
-              const freeSeats = Math.max(0, effCap - v.passengers);
-              const boarded = Math.min(maxOutbound, freeSeats, Math.floor(city.hubQueue));
-              if (boarded > 0) {
-                city.hubQueue = Math.max(0, city.hubQueue - boarded);
-                v.passengers += boarded;
-                v.lastBoardedCount = boarded;
-                v.lastBoardedTick = state.simTimeSec;
+              const outboundBoarded = Math.min(maxOutbound, freeSeats, Math.floor(city.hubQueue));
+              if (outboundBoarded > 0) {
+                city.hubQueue = Math.max(0, city.hubQueue - outboundBoarded);
+                const lineDests = line.stopIds.filter(
+                  (sid) => sid !== st.id && (!line.expressMode || isExpressStop(city, line, sid))
+                );
+                if (lineDests.length > 0) {
+                  const weights = computeStationOdWeights(cityDef, city, st, rush.phase, routingTable)
+                    .filter((w) => lineDests.includes(w.destId));
+                  const totalW = weights.reduce((s, w) => s + w.weight, 0);
+                  let assigned = 0;
+                  if (weights.length > 0 && totalW > 0) {
+                    for (let wi = 0; wi < weights.length && assigned < outboundBoarded; wi++) {
+                      const isLast = wi === weights.length - 1;
+                      const share = isLast
+                        ? outboundBoarded - assigned
+                        : Math.floor((weights[wi].weight / totalW) * outboundBoarded);
+                      if (share > 0) {
+                        addOnboardTrip(v, {
+                          destId: weights[wi].destId,
+                          originDistrictId: st.districtId,
+                          originPos: { ...st.pos },
+                          count: share,
+                          transferred: false,
+                        });
+                        assigned += share;
+                      }
+                    }
+                  }
+                  if (assigned < outboundBoarded) {
+                    addOnboardTrip(v, {
+                      destId: lineDests[0],
+                      originDistrictId: st.districtId,
+                      originPos: { ...st.pos },
+                      count: outboundBoarded - assigned,
+                      transferred: false,
+                    });
+                  }
+                } else {
+                  addOnboardTrip(v, {
+                    destId: st.id,
+                    originDistrictId: st.districtId,
+                    originPos: { ...st.pos },
+                    count: outboundBoarded,
+                    transferred: false,
+                  });
+                }
+                freeSeats -= outboundBoarded;
+                boardedTotal += outboundBoarded;
               }
             } else {
-              const freeSeats = Math.max(0, effCap - v.passengers);
-              const boarded = Math.min(freeSeats, Math.floor(st.queue));
-              if (boarded > 0) {
-                st.queue = Math.max(0, st.queue - boarded);
-                v.passengers += boarded;
-                v.lastBoardedCount = boarded;
-                v.lastBoardedTick = state.simTimeSec;
-              }
+              reconcileStationOdBuckets(cityDef, city, st, routingTable, validStationIds);
+              boardFromBuckets(false);
+            }
+
+            if (boardedTotal > 0) {
+              syncVehicleOnboard(v);
+              v.lastBoardedCount = boardedTotal;
+              v.lastBoardedTick = state.simTimeSec;
             }
           }
         }
@@ -1527,7 +2048,7 @@ function tickCityActive(
       }
 
       if (hitStop) {
-        const st = city.stations.find((s) => s.id === hitStop.stationId);
+        const st = stationById.get(hitStop.stationId);
         if (st) {
           v.atStationId = st.id;
           v.pendingBoard = true;
@@ -1545,65 +2066,94 @@ function tickCityActive(
               transferMpMult *
               lineMgr.transferBonusMult *
               hubMgr.cityTransferMult;
-          const lineFare = getLineTicketFare(city, company, line);
           const stopIdx = line.stopIds.indexOf(hitStop.stationId);
           const isTerminus =
             !isLoopActive && (stopIdx === 0 || stopIdx === line.stopIds.length - 1);
 
-          // Exact per-rider fare accounting (no invisible ambient trickle, no cross-mode inflation!)
-          if (st.isHub) {
-            const unloaded = v.passengers;
-            if (unloaded > 0) {
-              v.passengers = 0;
-              const maxHubQ = city.hubCapacity * 2.5;
-              const nextQ = city.hubQueue + unloaded;
-              const pendingAdd = unloaded * lineFare * icBoost;
-              city.hubQueue = Math.min(maxHubQ, nextQ);
-              city.hubPendingCash = (city.hubPendingCash ?? 0) + pendingAdd;
-              if (nextQ > maxHubQ) {
-                city.hubPendingCash *= maxHubQ / nextQ;
-              }
-              city.analytics.lineEarnings[line.id] =
-                (city.analytics.lineEarnings[line.id] ?? 0) + pendingAdd;
-              if (!Array.isArray(line.recentEarnings)) line.recentEarnings = [];
-              line.recentEarnings.push({ tSec: state.simTimeSec, amount: pendingAdd });
-              events.push({ kind: 'fare-cleared', amount: Math.round(pendingAdd), pos: st.pos });
-            }
-          } else if (v.passengers > 0) {
-            let unloadFrac = 0.4;
-            let stopMult = 1.0;
+          ensureVehicleTrips(city, v, st.id);
+          if (v.passengers > 0 && v.onboardTrips && v.onboardTrips.length > 0) {
+            const originRoutes = routingTable.get(st.id);
+            const nextTrips: OnboardTrip[] = [];
+            let alightedCashSum = 0;
+            let alightedRidersSum = 0;
 
-            if (isTerminus) {
-              unloadFrac = 1.0;
-              stopMult = icMult > 1.0 ? icBoost : 1.0;
-            } else if (st.isInternationalGateway && gwLvl >= 1) {
-              unloadFrac = 0.72;
-              stopMult = (1 + gwLvl * 0.25) * (icMult > 1.0 ? icBoost : 1.0);
-            } else if (icMult > 1.0) {
-              unloadFrac = 0.55;
-              stopMult = icBoost;
-            }
+            for (const trip of v.onboardTrips) {
+              if (trip.count <= 0) continue;
+              const isFinal = trip.destId === st.id;
+              const nextHop = isFinal ? undefined : originRoutes?.get(trip.destId);
 
-            const alighted =
-              unloadFrac >= 0.99 ? v.passengers : Math.min(v.passengers, Math.ceil(v.passengers * unloadFrac));
-            if (alighted > 0) {
-              v.passengers = Math.max(0, v.passengers - alighted);
-              const fareEarn = alighted * lineFare * stopMult;
-              if (fareEarn > 0) {
-                city.cash += fareEarn;
-                city.lifetimeCashEarned += fareEarn;
-                city.lifetimeRiders += alighted;
-                tickCashEarned += fareEarn;
-                tickRidersCompleted += alighted;
-                city.analytics.lineEarnings[line.id] =
-                  (city.analytics.lineEarnings[line.id] ?? 0) + fareEarn;
-                if (!Array.isArray(line.recentEarnings)) line.recentEarnings = [];
-                line.recentEarnings.push({ tSec: state.simTimeSec, amount: fareEarn });
-                if (isTerminus || st.isInternationalGateway) {
-                  events.push({ kind: 'fare-cleared', amount: Math.round(fareEarn), pos: st.pos });
+              if (isFinal || !nextHop) {
+                const odFare = computeOdTripFare(
+                  city,
+                  company,
+                  line,
+                  trip.originDistrictId,
+                  trip.originPos,
+                  st.districtId,
+                  st.pos,
+                  {
+                    hasGateway: Boolean(st.isInternationalGateway),
+                    transferred: Boolean(trip.transferred),
+                    interchangeBoost: icBoost,
+                  }
+                );
+                const gwMult = st.isInternationalGateway && gwLvl >= 1 ? 1 + gwLvl * 0.25 : 1.0;
+                const icFinalMult = !trip.transferred && icMult > 1.0 ? icBoost : 1.0;
+                const fareEarn = trip.count * odFare * gwMult * icFinalMult;
+
+                if (st.isHub) {
+                  const maxHubQ = city.hubCapacity * 2.5;
+                  const nextQ = city.hubQueue + trip.count;
+                  city.hubQueue = Math.min(maxHubQ, nextQ);
+                  city.hubPendingCash = (city.hubPendingCash ?? 0) + fareEarn;
+                  if (nextQ > maxHubQ) {
+                    city.hubPendingCash *= maxHubQ / nextQ;
+                  }
+                  city.analytics.lineEarnings[line.id] =
+                    (city.analytics.lineEarnings[line.id] ?? 0) + fareEarn;
+                  if (!Array.isArray(line.recentEarnings)) line.recentEarnings = [];
+                  line.recentEarnings.push({ tSec: state.simTimeSec, amount: fareEarn });
+                  alightedCashSum += fareEarn;
+                } else {
+                  city.cash += fareEarn;
+                  city.lifetimeCashEarned += fareEarn;
+                  city.lifetimeRiders += trip.count;
+                  tickCashEarned += fareEarn;
+                  tickRidersCompleted += trip.count;
+                  city.analytics.lineEarnings[line.id] =
+                    (city.analytics.lineEarnings[line.id] ?? 0) + fareEarn;
+                  if (!Array.isArray(line.recentEarnings)) line.recentEarnings = [];
+                  line.recentEarnings.push({ tSec: state.simTimeSec, amount: fareEarn });
+                  alightedCashSum += fareEarn;
+                  alightedRidersSum += trip.count;
                 }
+              } else if (nextHop.firstLineId !== line.id) {
+                // Interchange transfer onto another line or pedestrian transfer walkway
+                const stCap = st.isHub ? Math.max(st.capacity, city.hubCapacity) : st.capacity;
+                const stRoom = Math.max(0, stCap - st.queue);
+                const transferCount = Math.min(trip.count, stRoom);
+                if (transferCount > 0) {
+                  if (!st.queuesByDest) st.queuesByDest = {};
+                  st.queuesByDest[trip.destId] = (st.queuesByDest[trip.destId] ?? 0) + transferCount;
+                  st.queue = sumBuckets(st.queuesByDest);
+                  st.transferWaitCount = (st.transferWaitCount ?? 0) + transferCount;
+                  recordTransferEvent(city, state.simTimeSec, transferCount);
+                }
+                if (transferCount < trip.count) {
+                  nextTrips.push({ ...trip, count: trip.count - transferCount });
+                }
+              } else {
+                // Stay onboard for next leg on this same line
+                nextTrips.push(trip);
               }
             }
+
+            v.onboardTrips = nextTrips;
+            syncVehicleOnboard(v);
+            if (alightedCashSum > 0 && (st.isHub || isTerminus || st.isInternationalGateway)) {
+              events.push({ kind: 'fare-cleared', amount: Math.round(alightedCashSum), pos: st.pos });
+            }
+            void alightedRidersSum;
           }
         }
       }
@@ -1678,6 +2228,7 @@ function tickCityActive(
     if (dr.progress >= 1) city.drones.splice(i, 1);
   }
 
+  getRollingTransferRatePerMin(city, state.simTimeSec);
   recomputeCityTelemetry(city, company);
 
   // Sample rolling sparkline history every 3s
@@ -1753,7 +2304,7 @@ function tickCitySafeBackground(city: CityState, company: CompanyState | null, d
   city.lifetimeRiders += earned / Math.max(8, getAverageFarePerRider(city, company));
   for (const st of city.stations) {
     if (st.isHub) continue;
-    st.queue = Math.min(st.capacity * 0.55, st.queue);
+    scaleStationQueueTo(st, Math.min(st.capacity * 0.55, st.queue));
     st.crisisTimer = 0;
     st.crisisActive = false;
     st.finePerSec = 0;
@@ -1934,7 +2485,7 @@ export function changeLineMode(
     if (v.lineId !== line.id) continue;
     v.mode = targetMode;
     v.variantId = newVariant.id;
-    v.passengers = Math.min(v.passengers, newVariant.capacity);
+    trimVehicleTripsToCap(v, newVariant.capacity);
     v.segmentProgress = Math.max(0, Math.min(0.95, v.segmentProgress));
     v.dwellTimer = 0;
   }
@@ -1990,7 +2541,7 @@ export function simulateOffline(
       st.crisisActive = false;
       st.finePerSec = 0;
       if (!st.isHub) {
-        st.queue = Math.min(st.capacity * 0.5, st.queue);
+        scaleStationQueueTo(st, Math.min(st.capacity * 0.5, st.queue));
         st.alertLevel = 'nominal';
       }
     }
@@ -2568,7 +3119,7 @@ export function setLineVariant(
     if (v.lineId === line.id) {
       v.variantId = variant.id;
       v.reliability = vStats.reliability;
-      v.passengers = Math.min(v.passengers, getLineEffectiveCapacity(line, variant.capacity, state.company));
+      trimVehicleTripsToCap(v, getLineEffectiveCapacity(line, variant.capacity, state.company));
     }
   }
   recomputeCityTelemetry(city, state.company);
@@ -3318,7 +3869,7 @@ export function emergencyRelief(state: GameState, stationId: string): SimEvent[]
   const city = state.cities[state.activeCityId];
   const st = city.stations.find((s) => s.id === stationId);
   if (!st || st.isHub) return [];
-  st.queue = Math.max(0, st.queue - Math.round(st.capacity * 0.45));
+  scaleStationQueueTo(st, Math.max(0, st.queue - Math.round(st.capacity * 0.45)));
   st.crisisTimer = 0;
   st.crisisActive = false;
   st.finePerSec = 0;
@@ -3352,7 +3903,7 @@ export function boostStationPlatform(
       (1 + (city.concourseLevel - 1) * 0.25) *
       getMasterplanBonus(state.company, 'platform-cap', 0.2)
   );
-  st.queue = Math.max(0, st.queue - 6);
+  scaleStationQueueTo(st, Math.max(0, st.queue - 6));
   recomputeCityTelemetry(city, state.company);
   const servingCount = getLinesServingStation(city, st.id).length;
   const msg =

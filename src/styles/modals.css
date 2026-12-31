@@ -1228,6 +1228,16 @@
   }
 }
 
+.stats-kpi-grid--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 420px) {
+  .stats-kpi-grid--3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .stats-kpi {
   display: flex;
   flex-direction: column;
@@ -1248,6 +1258,7 @@
 
 .stats-kpi-val {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 15px;
   font-weight: 900;
   color: var(--text-primary);
