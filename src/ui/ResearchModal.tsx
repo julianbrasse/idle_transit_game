@@ -379,7 +379,7 @@ export function ResearchModal({
                 <li>Cash, lines, stations &amp; fleets in all cities</li>
                 <li>City upgrade levels (Platforms, Speed, Hub)</li>
                 <li>District unlocks &amp; Gateway levels</li>
-                <li>Hired Staff levels &amp; assignments</li>
+                <li>Surface Priority Lane levels</li>
               </ul>
             </Card>
             <Card tone="emerald">

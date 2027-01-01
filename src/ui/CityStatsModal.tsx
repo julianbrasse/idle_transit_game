@@ -2,7 +2,6 @@ import { useState } from 'react';
 import {
   DEFAULT_TARIFF_POLICY,
   GATEWAY_ZONE_BONUS,
-  LANE_TIER_META,
   MODE_FARE_PRESETS,
   MODE_META,
   MODE_ORDER,
@@ -16,16 +15,16 @@ import {
   formatMoney,
   formatRate,
   getCityHiddenStats,
-  getCityPriorityLaneCost,
   getLineFareReceipt,
   getLineTrafficSpeedMult,
   getModeEstimatedCashPerMin,
   getModeFareElasticity,
+  getTariffPolicyEffects,
 } from '../sim/engine';
 import type { CityState, CompanyState, TariffModel, TariffPolicy, TransitMode } from '../sim/types';
 import { IconAnalytics, IconChevronDown, IconChevronUp, IconLock, IconMinus, IconPlus, ModeIcon } from './Icons';
 import { HistorySparkline } from './HistorySparkline';
-import { Badge, Button, Card, IconButton, Modal, SegmentedTabs, UpgradeRow } from './kit';
+import { Badge, Button, Card, IconButton, Modal, SegmentedTabs } from './kit';
 
 interface CityStatsModalProps {
   company: CompanyState;
@@ -34,7 +33,7 @@ interface CityStatsModalProps {
   onClose: () => void;
   onSetModeFare: (mode: TransitMode, price: number) => void;
   onSetTariffPolicy?: (patch: Partial<TariffPolicy>) => void;
-  onUpgradePriorityLanes?: () => void;
+  onOpenCityHub?: (tab?: 'infra' | 'districts' | 'assets') => void;
   onUnlockDistrict: (districtId: string) => void;
 }
 
@@ -45,7 +44,7 @@ export function CityStatsModal({
   onClose,
   onSetModeFare,
   onSetTariffPolicy,
-  onUpgradePriorityLanes,
+  onOpenCityHub,
   onUnlockDistrict,
 }: CityStatsModalProps) {
   const [tab, setTab] = useState<'morale' | 'finance'>(initialTab);
@@ -61,13 +60,8 @@ export function CityStatsModal({
   );
   const hiddenStats = getCityHiddenStats(city, company);
   const tariffPolicy: TariffPolicy = city.tariffPolicy ?? DEFAULT_TARIFF_POLICY;
-  const laneLevel = city.sharedLaneLevel ?? 0;
-  const hasTier3Research = (company.masterplanRanks?.['dedicated-lanes'] ?? 0) >= 1;
-  const nextLaneTier = LANE_TIER_META[Math.min(3, laneLevel + 1)];
-  const curLaneTier = LANE_TIER_META[Math.min(3, laneLevel)];
-  const laneCost = getCityPriorityLaneCost(city, company);
-  const laneLockedText =
-    laneLevel === 2 && !hasTier3Research ? 'Research Required' : undefined;
+  const tariffEffects = getTariffPolicyEffects(tariffPolicy);
+  const demandDeltaPct = Math.round((tariffEffects.demandMult - 1) * 100);
   const activeBuckets =
     historyRange === '1h'
       ? city.history1h
@@ -192,36 +186,17 @@ export function CityStatsModal({
             </div>
           </Card>
 
-          {onUpgradePriorityLanes && (
-            <Card>
-              <div className="panel-row">
-                <span className="section-label">City-Wide Infrastructure</span>
-                <Badge tone={laneLevel >= 3 ? 'emerald' : 'cyan'}>Bus &amp; Tram</Badge>
-              </div>
-              <UpgradeRow
-                id="upgrade-priority-lanes-row"
-                title="Surface Priority Lanes"
-                level={laneLevel}
-                maxLevel={3}
-                deltaText={
-                  laneLevel >= 3
-                    ? `${curLaneTier.shortName} (100% traffic-immune)`
-                    : `${curLaneTier.shortName} → ${nextLaneTier.shortName} (-${Math.round(nextLaneTier.delayReduction * 100)}% delay)`
-                }
-                subtitle={
-                  laneLevel >= 3
-                    ? curLaneTier.description
-                    : nextLaneTier.requiresResearch && !hasTier3Research
-                      ? 'Unlock Dedicated Transitways in Research for Tier 3 Transitways.'
-                      : nextLaneTier.description
-                }
-                costText={laneLevel < 3 ? formatMoney(laneCost) : undefined}
-                canAfford={laneLevel < 3 && city.cash >= laneCost}
-                maxed={laneLevel >= 3}
-                lockedText={laneLockedText}
-                onUpgrade={onUpgradePriorityLanes}
-              />
-            </Card>
+          {onOpenCityHub && (
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <Button
+                id="stats-manage-infra-btn"
+                variant="surface"
+                size="sm"
+                onClick={() => onOpenCityHub('infra')}
+              >
+                Manage Infrastructure →
+              </Button>
+            </div>
           )}
 
           <Card>
@@ -455,6 +430,46 @@ export function CityStatsModal({
                 Single flat fare per mode across all districts and route lengths. Grants a <strong style={{ color: 'var(--signal-emerald)' }}>+5 Happiness</strong> simplicity bonus.
               </div>
             )}
+            <div className="tariff-tradeoff-strip" id="tariff-tradeoff-strip">
+              <div className="tariff-tradeoff-pill">
+                <span className="tariff-tradeoff-label">Yield</span>
+                <span className="tariff-tradeoff-val mono" style={{ color: 'var(--signal-cyan)' }}>
+                  {tariffEffects.yieldHint}
+                </span>
+              </div>
+              <div className="tariff-tradeoff-pill">
+                <span className="tariff-tradeoff-label">Demand</span>
+                <span
+                  className="tariff-tradeoff-val mono"
+                  style={{
+                    color:
+                      demandDeltaPct > 0
+                        ? 'var(--signal-emerald)'
+                        : demandDeltaPct < 0
+                          ? 'var(--signal-coral)'
+                          : 'var(--text-secondary)',
+                  }}
+                >
+                  {demandDeltaPct === 0 ? 'Baseline' : `${demandDeltaPct > 0 ? '+' : ''}${demandDeltaPct}%`}
+                </span>
+              </div>
+              <div className="tariff-tradeoff-pill">
+                <span className="tariff-tradeoff-label">Happiness</span>
+                <span
+                  className="tariff-tradeoff-val mono"
+                  style={{
+                    color:
+                      tariffEffects.moraleDelta > 0
+                        ? 'var(--signal-emerald)'
+                        : tariffEffects.moraleDelta < 0
+                          ? 'var(--signal-coral)'
+                          : 'var(--text-muted)',
+                  }}
+                >
+                  {tariffEffects.moraleDelta > 0 ? `+${tariffEffects.moraleDelta}` : `${tariffEffects.moraleDelta}`}
+                </span>
+              </div>
+            </div>
           </Card>
 
           <Card>
@@ -577,12 +592,6 @@ export function CityStatsModal({
                           <span>City &amp; global multipliers</span>
                           <span className="mono">{receipt.globalMult.toFixed(2)}×</span>
                         </div>
-                        {receipt.lineMgrMult > 1.001 && (
-                          <div className="receipt-line">
-                            <span>Assigned line manager</span>
-                            <span className="mono">{receipt.lineMgrMult.toFixed(2)}×</span>
-                          </div>
-                        )}
                         {receipt.rapidMult > 1.001 && (
                           <div className="receipt-line">
                             <span>Express Routing R&amp;D</span>

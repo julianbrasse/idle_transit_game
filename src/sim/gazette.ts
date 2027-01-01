@@ -120,7 +120,7 @@ export function buildDroneArticle(
     edition,
     'drone',
     `Aerial Audit Drop Adds $${rewardCash.toLocaleString()}`,
-    `Dispatchers logged an unscheduled express voucher drop above the main avenue, giving operating reserves a welcome bump.`,
+    `Operations logged an unscheduled express voucher drop above the main avenue, giving operating reserves a welcome bump.`,
     timestampMs
   );
 }
@@ -217,7 +217,7 @@ const CITY_FLAVOR_DISPATCHES: Record<CityId, Array<{ headline: string; body: str
     },
     {
       headline: 'Lost Cyan Umbrella Crosses Three Districts Twice',
-      body: 'Dispatchers reunited the well-traveled umbrella with its owner after logging 14 km on the lost-and-found ledger.',
+      body: 'Station agents reunited the well-traveled umbrella with its owner after logging 14 km on the lost-and-found ledger.',
     },
   ],
   'aurelia-crossing': [
@@ -245,7 +245,7 @@ const CITY_FLAVOR_DISPATCHES: Record<CityId, Array<{ headline: string; body: str
   'montclair-basin': [
     {
       headline: 'Alpine Marmot Gives Cable Pylon Passing Grade',
-      body: 'Maintenance crews gave the furry safety auditor full marks before escorting it back toward the pines with a carrot.',
+      body: 'Track inspectors gave the furry safety auditor full marks before escorting it back toward the pines with a carrot.',
     },
     {
       headline: 'Watchmaker Guild Boasts 0.2s Timetable Accuracy',
@@ -271,7 +271,7 @@ const CITY_FLAVOR_DISPATCHES: Record<CityId, Array<{ headline: string; body: str
     },
     {
       headline: 'Volcanic Observatory Spots Record Sunset Ferry Wake',
-      body: 'Staff briefly paused star calibration to photograph glowing turquoise ripples sweeping across Marina Cove.',
+      body: 'Astronomers briefly paused star calibration to photograph glowing turquoise ripples sweeping across Marina Cove.',
     },
     {
       headline: 'Suncrest Mesa Residents Celebrate Clear Horizon Lines',
@@ -426,11 +426,11 @@ const RD_HINT_DISPATCHES: Array<{
   {
     check: (_modes, mp) => (mp['dedicated-lanes'] ?? 0) < 1,
     headline: 'Op-Ed: Paint Buses Their Own Lane Already',
-    body: 'Urbanists argue researching Dedicated Lanes in R&D will shrink traffic delays and unlock Lv 3–4 priority lanes on lines.',
+    body: 'Urbanists argue researching Traffic Signals & Calming in R&D will shrink traffic delays and unlock Tier 3 Separated Transitway.',
   },
   {
     check: (_modes, mp) => (mp['dispatch-overdrive'] ?? 0) < 1,
-    headline: 'Dispatchers Wonder How High the Boost Dial Can Go',
+    headline: 'Controllers Wonder How High the Boost Dial Can Go',
     body: 'Rumors around headquarters suggest Dispatch Overdrive in R&D pushes hold-to-boost well past +100%.',
   },
   {

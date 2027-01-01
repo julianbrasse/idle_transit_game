@@ -45,7 +45,7 @@ export function OfflineModal({ report, onClose }: OfflineModalProps) {
             </div>
           )}
           <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-            Automated night-shift crews kept every corridor running smoothly — zero fines, zero debt, and zero breakdowns while offline.
+            Automated night-shift operations kept every corridor running smoothly — zero fines, zero debt, and zero breakdowns while offline.
           </div>
           <div className="panel-block">
             {report.cityEarnings.map((entry) => (
@@ -61,7 +61,7 @@ export function OfflineModal({ report, onClose }: OfflineModalProps) {
                 </div>
               </div>
             ))}
-            <div className="panel-row" style={{ paddingTop: 6, borderTop: '1px solid var(--line-subtle)', fontSize: 12 }}>
+            <div className="panel-row" style={{ paddingTop: 6, borderTop: '1px solid var(--border-steel)', fontSize: 12 }}>
               <span style={{ color: 'var(--text-secondary)' }}>Total Ridership</span>
               <strong className="mono">{totalRiders.toLocaleString()} riders</strong>
             </div>

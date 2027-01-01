@@ -109,7 +109,7 @@ describe('Idle Transit v0.13.0 core systems', () => {
     expect(startCity.stations.length).toBe(2);
     expect(startCity.stations.some((s) => s.isHub)).toBe(true);
     expect(startCity.stations.some((s) => s.isInternationalGateway)).toBe(true);
-    expect(startCity.cash).toBe(2600);
+    expect(startCity.cash).toBe(6000);
     expect(startCity.tariffPolicy).toEqual(DEFAULT_TARIFF_POLICY);
     expect(startCity.sharedLaneLevel).toBe(0);
 
@@ -117,7 +117,7 @@ describe('Idle Transit v0.13.0 core systems', () => {
     expect(otherCity.lines.length).toBe(0);
     expect(otherCity.vehicles.length).toBe(0);
     expect(otherCity.depots.length).toBe(0);
-    expect(otherCity.cash).toBe(2200);
+    expect(otherCity.cash).toBe(6000);
   });
 
   it('resetCity rebuilds only that city to blank while keeping company progress and other cities', () => {
@@ -254,7 +254,7 @@ describe('Idle Transit v0.13.0 core systems', () => {
       scenarioId: 'aurelia-no-bus',
     });
     expect(scenNoBus.activeCityId).toBe('aurelia-crossing');
-    expect(scenNoBus.cities['aurelia-crossing'].cash).toBe(4200);
+    expect(scenNoBus.cities['aurelia-crossing'].cash).toBe(6000);
     expect(scenNoBus.company?.unlockedTechModes).not.toContain('bus');
     const acDef = getCityDef('aurelia-crossing');
     const acHub = scenNoBus.cities['aurelia-crossing'].stations.find((s) => s.isHub)!;
@@ -280,6 +280,9 @@ describe('Idle Transit v0.13.0 core systems', () => {
     });
     expect(scenCash.cities['montclair-basin'].overdraftFloor).toBe(0);
     scenCash.cities['montclair-basin'].cash = 30000;
+    tickSimulation(scenCash, 0.25, 1900);
+    expect(getScenarioProgress(scenCash)?.completed).toBe(false);
+    scenCash.cities['montclair-basin'].lifetimeRiders = 5000;
     tickSimulation(scenCash, 0.25, 2000);
     const prog = getScenarioProgress(scenCash);
     expect(prog?.completed).toBe(true);
@@ -375,6 +378,7 @@ describe('Idle Transit v0.13.0 core systems', () => {
     });
     expect(res.ok).toBe(true);
     const line = city.lines[0];
+    expect(buyVehicle(state, line.id).ok).toBe(true);
 
     // Flat tariff
     setCityTariffPolicy(state, { model: 'flat' });
@@ -479,7 +483,7 @@ describe('Idle Transit v0.13.0 core systems', () => {
       districtPrefixes.set(prefix, (districtPrefixes.get(prefix) ?? 0) + 1);
       existing.add(name);
     }
-    expect(districtPrefixes.get('Financial') ?? 0).toBeLessThanOrEqual(2);
+    expect(districtPrefixes.get('Financial') ?? 0).toBeLessThanOrEqual(1);
   });
 
   it('records 5m, 1h, 24h sim-time, and per-line history buffers and strips them in lean backups', () => {

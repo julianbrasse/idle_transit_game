@@ -265,12 +265,6 @@ export function LineDetailsPanel({
                     <span>Global Mults</span>
                     <span className="mono">{receipt.globalMult.toFixed(2)}×</span>
                   </div>
-                  {receipt.lineMgrMult > 1.001 && (
-                    <div className="receipt-line">
-                      <span>Line Manager</span>
-                      <span className="mono">{receipt.lineMgrMult.toFixed(2)}×</span>
-                    </div>
-                  )}
                   {receipt.rapidMult > 1.001 && (
                     <div className="receipt-line">
                       <span>Rapid R&amp;D</span>

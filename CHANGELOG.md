@@ -3,6 +3,24 @@
 All notable changes to **Idle Transit** are documented in this file.
 This project follows a pre-1.0 semantic versioning cadence while core systems are refined.
 
+## [0.15.0] — 2027-01-01 (Pre-release)
+
+### Added
+- **Unified City Hub (`CityHubModal`, shortcut `U`):** Consolidated city infrastructure (**Surface Priority Lanes**, **International Gateway** with `Locate`, **Core City Operations**), sorted **District Charters** (`Unlocked → Ready-to-Charter → Locked`), and **Stations & Depots** into one tabbed modal with an affordable-upgrade badge on the **City** dock button.
+- **Tariff Policy 3-Pill Trade-Off Preview:** Added a live **Yield / Demand / Happiness** summary strip inside **Fares & Finance** powered by `getTariffPolicyEffects`.
+- **Multi-Objective Scenario Checklists:** Updated the Console goal bar, Founding screen scenario cards, and Settings & HQ inline progress block to display all scenario objectives with checkmarks and `current / target` counters.
+- **Save Slot Overwrite Confirmation Modal:** Added `#overwrite-confirm-modal` comparing the current active slot against the incoming save before applying **File Import**, **Paste JSON**, **Auto-Backup Restore**, or **GitHub Gist Pull**.
+- **Staged Depot Placement UX:** Tapping a map site during Depot build/move mode now previews validity, district name, and cost before requiring explicit **Build Depot** / **Move Depot** confirmation (or **Cancel**).
+
+### Changed
+- **Dock Updated (`Build | Lines | City | Research | Contracts | Worlds`):** Replaced the Staff button with **City** (`IconCity`) and renamed **Cities** to **Worlds** (`IconGlobe`).
+- **Research vs. City Priority Lanes Decoupled:** Renamed `dedicated-lanes` to **Traffic Signals & Calming** (`-12%` ambient traffic/rank; Rank 1 unlocks Tier 3 *Separated Transitway* in City Hub without granting free city lane levels).
+- **Starting Cash Rebalanced:** Set `STARTING_CASH_STANDARD = $6,000` and `STARTING_CASH_HARD = $4,000`.
+- Bumped `package.json` version to `0.15.0` and `public/sw.js` cache to `idle-transit-v0-15-0`.
+
+### Removed
+- Completely removed the legacy Staff system (`DispatchersModal`, `DISPATCHERS`, passive/active crew UI, `lineMgrMult` receipt lines, crew overlay chips, and dead crew CSS).
+
 ## [0.14.0] — 2026-12-31 (Pre-release)
 
 ### Added

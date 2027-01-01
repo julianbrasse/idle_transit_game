@@ -8,7 +8,7 @@ import {
 } from '../sim/engine';
 import type { CityId, GameState } from '../sim/types';
 import { CityMapPreview } from './CityMapPreview';
-import { IconCity, IconGlobe, IconLock, IconPlane, IconTransfer, IconUpload } from './Icons';
+import { IconGlobe, IconLock, IconPlane, IconTransfer, IconUpload } from './Icons';
 import { Modal } from './kit';
 
 interface CitiesModalProps {
@@ -42,10 +42,10 @@ export function CitiesModal({
   return (
     <Modal
       id="cities-modal"
-      title="Multi-City Network"
-      icon={<IconCity size={18} />}
+      title="Worlds & Multi-City Network"
+      icon={<IconGlobe size={18} />}
       onClose={onClose}
-      closeLabel="Close Cities"
+      closeLabel="Close Worlds"
     >
           {!switchingUnlocked && (
             <div className="gateway-banner" id="cities-gateway-lock-banner">
@@ -119,7 +119,6 @@ export function CitiesModal({
             const c = state.cities[def.id];
             if (!c) return null;
             const isActive = def.id === state.activeCityId;
-            const activeCrew = c.dispatchers.filter((d) => Boolean(d.assignedTargetId)).length;
             const gwLvl = c.gatewayLevel ?? 0;
             const transferCap = Math.max(
               getCityTransferLimit(activeCity, company),
@@ -183,7 +182,7 @@ export function CitiesModal({
                     Pop <strong>{Math.round(c.population ?? 120000).toLocaleString()}</strong> · Tourism <strong>{Math.round(c.tourismIndex ?? 25)}%</strong>
                   </span>
                   <span className="mono" style={{ color: 'var(--text-muted)' }}>
-                    {c.stations.length} stops · {c.vehicles.length} units{activeCrew > 0 ? ` · ${activeCrew} staff` : ''} · Happiness <strong style={{ color: c.morale < 50 ? 'var(--signal-crimson)' : 'var(--signal-emerald)' }}>{Math.round(c.morale)}%</strong>
+                    {c.stations.length} stops · {c.vehicles.length} units · Happiness <strong style={{ color: c.morale < 50 ? 'var(--signal-crimson)' : 'var(--signal-emerald)' }}>{Math.round(c.morale)}%</strong>
                   </span>
                 </div>
 

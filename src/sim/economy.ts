@@ -36,7 +36,6 @@ import type {
   CityState,
   CompanyState,
   DayPeriod,
-  DispatcherDef,
   GameState,
   MasterplanUpgradeId,
   MoraleFactor,
@@ -44,6 +43,8 @@ import type {
   ScheduleFrequency,
   StationState,
   TariffModel,
+  TariffPolicy,
+  TariffPolicyEffects,
   TransitLineState,
   TransitMode,
   VariantDef,
@@ -140,10 +141,6 @@ export function getUpgradeCost(stage: BottleneckStage, level: number): number {
     return roundNiceCost(UPGRADE_COSTS.fleetBase * Math.pow(UPGRADE_COSTS.fleetScale, n));
   }
   return roundNiceCost(UPGRADE_COSTS.hubBase * Math.pow(UPGRADE_COSTS.hubScale, n));
-}
-
-export function getDispatcherUpgradeCost(def: DispatcherDef, level: number): number {
-  return roundNiceCost(def.upgradeBaseCost * Math.pow(1.75, Math.max(0, level - 1)));
 }
 
 /** Flat unit pricing per vehicle (no exponential curve!) */
@@ -417,96 +414,17 @@ export function getModeFareElasticity(mode: TransitMode, price: number): number 
 export function getLineTrafficSpeedMult(
   city: CityState,
   line: TransitLineState,
-  company?: CompanyState | null
+  _company?: CompanyState | null
 ): number {
   if (!MODE_META[line.mode].isSurfaceRoad) return 1.0;
   const traffic = Math.max(0, Math.min(100, city.trafficIndex ?? 35));
   const sharedLvl = city.sharedLaneLevel ?? 0;
-  const researchLvl = company?.masterplanRanks?.['dedicated-lanes'] ?? 0;
   const laneLvl = Math.max(
     0,
-    Math.min(MAX_LINE_LANE_LEVEL, Math.max(line.upgrades?.lanes ?? 0, sharedLvl, researchLvl))
+    Math.min(MAX_LINE_LANE_LEVEL, Math.max(line.upgrades?.lanes ?? 0, sharedLvl))
   );
   const protection = LANE_TIER_META[laneLvl]?.delayReduction ?? 0;
   return Math.max(0.55, 1 - (traffic / 100) * 0.4 * (1 - protection));
-}
-
-export function getLineManagerPassive(
-  city: CityState,
-  lineId: string,
-): {
-  speedMult: number;
-  dwellMult: number;
-  fareMult: number;
-  transferBonusMult: number;
-  wearMult: number;
-  autoRepairRate: number;
-} {
-  let speedMult = 1;
-  let dwellMult = 1;
-  let fareMult = 1;
-  let transferBonusMult = 1;
-  let wearMult = 1;
-  let autoRepairRate = 0;
-  for (const dr of city.dispatchers) {
-    if (!dr.hired || dr.assignedTargetId !== lineId) continue;
-    const scale = 1 + (Math.max(1, dr.level ?? 1) - 1) * 0.15;
-    if (dr.id === 'marta-vance') {
-      speedMult *= 1 + 0.2 * scale;
-      dwellMult *= Math.max(0.5, 1 - 0.15 * scale);
-    } else if (dr.id === 'kenji-sato') {
-      transferBonusMult *= 1 + 0.25 * scale;
-    } else if (dr.id === 'elena-rostova') {
-      wearMult *= Math.max(0.15, 1 - 0.5 * Math.min(1.4, scale));
-      autoRepairRate += 1.6 * scale;
-    } else if (dr.id === 'devon-brooks') {
-      fareMult *= 1 + 0.25 * scale;
-    } else if (dr.id === 'henrik-lind') {
-      wearMult *= Math.max(0.4, 1 - 0.25 * Math.min(1.4, scale));
-      autoRepairRate += 1.2 * scale;
-    }
-  }
-  return { speedMult, dwellMult, fareMult, transferBonusMult, wearMult, autoRepairRate };
-}
-
-export function getHubManagerPassive(city: CityState): {
-  clearMult: number;
-  capMult: number;
-  cityTransferMult: number;
-} {
-  let clearMult = 1;
-  let capMult = 1;
-  let cityTransferMult = 1;
-  for (const dr of city.dispatchers) {
-    if (!dr.hired || dr.assignedTargetId !== 'hub') continue;
-    const scale = 1 + (Math.max(1, dr.level ?? 1) - 1) * 0.15;
-    if (dr.id === 'kenji-sato') {
-      clearMult *= 1 + 0.3 * scale;
-      capMult *= 1 + 0.25 * scale;
-    } else if (dr.id === 'devon-brooks') {
-      cityTransferMult *= 1 + 0.2 * scale;
-    }
-  }
-  return { clearMult, capMult, cityTransferMult };
-}
-
-export function getDepotChiefPassive(city: CityState): {
-  repairSpeedMult: number;
-  wearMult: number;
-} {
-  let repairSpeedMult = 1;
-  let wearMult = 1;
-  for (const dr of city.dispatchers) {
-    if (!dr.hired || dr.id !== 'henrik-lind') continue;
-    const assigned =
-      dr.assignedTargetId === 'hub' ||
-      (dr.assignedTargetId && city.depots?.some((d) => d.id === dr.assignedTargetId));
-    if (!assigned) continue;
-    const scale = 1 + (Math.max(1, dr.level ?? 1) - 1) * 0.15;
-    repairSpeedMult *= 1 + 0.35 * scale;
-    wearMult *= Math.max(0.45, 1 - 0.2 * Math.min(1.5, scale));
-  }
-  return { repairSpeedMult, wearMult };
 }
 
 export function isRapidMode(mode: TransitMode): boolean {
@@ -667,11 +585,6 @@ export function getGlobalFareBreakdown(
   const goldenMult = city.goldenBoostRemainingSec > 0 ? 2.0 : 1.0;
   if (goldenMult > 1.001) factors.push({ label: 'Golden Drone', mult: goldenMult });
 
-  const auditActive = city.dispatchers.some(
-    (d) => d.hired && d.id === 'devon-brooks' && d.activeRemainingSec > 0,
-  );
-  if (auditActive) factors.push({ label: 'Fare Audit', mult: 1.6 });
-
   const eventMult =
     city.activeCivicEvent?.status === 'active' ? city.activeCivicEvent.fareMult : 1.0;
   if (eventMult > 1.001 && city.activeCivicEvent) {
@@ -680,6 +593,66 @@ export function getGlobalFareBreakdown(
 
   const totalMult = factors.reduce((acc, f) => acc * f.mult, 1);
   return { totalMult: Math.round(totalMult * 100) / 100, factors };
+}
+
+export function getTariffPolicyEffects(policy?: TariffPolicy): TariffPolicyEffects {
+  const p = policy ?? DEFAULT_TARIFF_POLICY;
+  if (p.model === 'zone') {
+    const step = p.extraZoneStep ?? 0.2;
+    if (step <= 0.21) {
+      return {
+        yieldHint: '+20%/zone',
+        demandMult: 0.98,
+        moraleDelta: 0,
+        moraleLabel: 'Zone fare balance',
+      };
+    }
+    if (step <= 0.36) {
+      return {
+        yieldHint: '+35%/zone',
+        demandMult: 0.94,
+        moraleDelta: -3,
+        moraleLabel: 'Zone fare surcharge',
+      };
+    }
+    return {
+      yieldHint: '+50%/zone',
+      demandMult: 0.89,
+      moraleDelta: -7,
+      moraleLabel: 'Steep zone surcharge',
+    };
+  }
+  if (p.model === 'distance') {
+    const rate = p.distanceRatePerKm ?? 0.5;
+    if (rate <= 0.55) {
+      return {
+        yieldHint: '$0.50/km',
+        demandMult: 0.99,
+        moraleDelta: 1,
+        moraleLabel: 'Fair distance pricing',
+      };
+    }
+    if (rate <= 1.05) {
+      return {
+        yieldHint: '$1.00/km',
+        demandMult: 0.94,
+        moraleDelta: -2,
+        moraleLabel: 'Distance fare cost',
+      };
+    }
+    return {
+      yieldHint: '$1.50/km',
+      demandMult: 0.88,
+      moraleDelta: -6,
+      moraleLabel: 'High distance rate',
+    };
+  }
+  return {
+    yieldHint: '1.00× base',
+    demandMult: 1.0,
+    moraleDelta: 5,
+    moraleLabel: 'Flat fare simplicity',
+  };
 }
 
 export function getLineZoneInfo(
@@ -747,13 +720,12 @@ export function getLineTicketFare(
   const basePrice = fares[line.mode] ?? MODE_FARE_PRESETS[line.mode].defaultPrice;
   const zone = getLineZoneInfo(city, line);
   const { totalMult } = getGlobalFareBreakdown(city, company);
-  const lineMgr = getLineManagerPassive(city, line.id);
   const expressMpMult = getMasterplanBonus(company, 'express-routing', 0.15);
   const rapidMult = isRapidMode(line.mode) ? expressMpMult : 1;
   const isNight = getDayPeriodForHour(city.clockHour ?? 7.5) === 'night';
   const nightMult = isNight ? 1 + (line.nightFareSurchargePct ?? 0) / 100 : 1;
   const expressMult = line.expressMode ? 1.2 : 1.0;
-  return basePrice * zone.zoneMult * totalMult * lineMgr.fareMult * rapidMult * nightMult * expressMult;
+  return basePrice * zone.zoneMult * totalMult * rapidMult * nightMult * expressMult;
 }
 
 /**
@@ -798,7 +770,6 @@ export function computeOdTripFare(
   }
 
   const { totalMult } = getGlobalFareBreakdown(city, company);
-  const lineMgr = getLineManagerPassive(city, line.id);
   const expressMpMult = getMasterplanBonus(company, 'express-routing', 0.15);
   const rapidMult = isRapidMode(line.mode) ? expressMpMult : 1;
   const isNight = getDayPeriodForHour(city.clockHour ?? 7.5) === 'night';
@@ -812,7 +783,6 @@ export function computeOdTripFare(
     basePrice *
     zoneMult *
     totalMult *
-    lineMgr.fareMult *
     rapidMult *
     nightMult *
     expressMult *
@@ -830,7 +800,6 @@ export function getLineFareReceipt(
   zoneMult: number;
   globalFactors: Array<{ label: string; mult: number }>;
   globalMult: number;
-  lineMgrMult: number;
   rapidMult: number;
   nightMult: number;
   expressMult: number;
@@ -841,21 +810,19 @@ export function getLineFareReceipt(
   const basePrice = fares[line.mode] ?? MODE_FARE_PRESETS[line.mode].defaultPrice;
   const zone = getLineZoneInfo(city, line);
   const global = getGlobalFareBreakdown(city, company);
-  const lineMgr = getLineManagerPassive(city, line.id);
   const expressMpMult = getMasterplanBonus(company, 'express-routing', 0.15);
   const rapidMult = isRapidMode(line.mode) ? expressMpMult : 1;
   const isNight = getDayPeriodForHour(city.clockHour ?? 7.5) === 'night';
   const nightMult = isNight ? 1 + (line.nightFareSurchargePct ?? 0) / 100 : 1;
   const expressMult = line.expressMode ? 1.2 : 1.0;
   const rawNetFare =
-    basePrice * zone.zoneMult * global.totalMult * lineMgr.fareMult * rapidMult * nightMult * expressMult;
+    basePrice * zone.zoneMult * global.totalMult * rapidMult * nightMult * expressMult;
   return {
     basePrice,
     zoneLabel: zone.label,
     zoneMult: zone.zoneMult,
     globalFactors: global.factors,
     globalMult: global.totalMult,
-    lineMgrMult: Math.round(lineMgr.fareMult * 100) / 100,
     rapidMult: Math.round(rapidMult * 100) / 100,
     nightMult: Math.round(nightMult * 100) / 100,
     expressMult,
@@ -879,7 +846,7 @@ export function getCityHiddenStats(
   const boardingRatePerSec = Math.round((12 + (fleetLv - 1) * 2) * 10) / 10;
   const rawRelief = Math.min(35, city.stations.length * 1.8 + city.vehicles.length * 1.4);
   const laneRank = company?.masterplanRanks?.['dedicated-lanes'] ?? 0;
-  const laneMult = Math.max(0.4, 1 - laneRank * 0.15);
+  const laneMult = Math.max(0.45, 1 - laneRank * 0.12);
   const trafficReliefPct = Math.round(
     Math.min(75, rawRelief + (1 - laneMult) * 100 * 0.45),
   );
@@ -914,7 +881,7 @@ export function computeTrafficIndex(city: CityState, company: CompanyState | nul
   const popAdd = Math.min(15, Math.max(0, ((city.population ?? 120000) - 120000) / 80000));
   const relief = Math.min(35, city.stations.length * 1.8 + city.vehicles.length * 1.4);
   const laneRank = company?.masterplanRanks?.['dedicated-lanes'] ?? 0;
-  const laneMult = Math.max(0.4, 1 - laneRank * 0.15);
+  const laneMult = Math.max(0.45, 1 - laneRank * 0.12);
   return Math.max(15, Math.min(95, Math.round((rushBase + popAdd - relief) * laneMult)));
 }
 
@@ -933,10 +900,14 @@ export function computeMoraleBreakdown(
       ? nonHub.reduce((s, st) => s + st.queue / Math.max(1, st.capacity), 0) / nonHub.length
       : 0;
 
+  const hasActiveService = city.lines.length > 0 && city.vehicles.length > 0;
+
   if (crisisCount > 0) {
     factors.push({ label: `Crisis stops (${crisisCount})`, delta: -15 * crisisCount });
   } else if (congestedCount > 0) {
     factors.push({ label: `Busy platforms (${congestedCount})`, delta: -Math.min(16, congestedCount * 4) });
+  } else if (!hasActiveService) {
+    factors.push({ label: 'No active service yet', delta: 0 });
   } else if (avgFill < 0.5) {
     factors.push({ label: 'Short wait times', delta: 10 });
   } else {
@@ -950,24 +921,27 @@ export function computeMoraleBreakdown(
     factors.push({ label: `Interchanges (${interchanges})`, delta: Math.min(12, interchanges * 4) });
   }
 
-  const fares = city.modeFarePrices ?? createDefaultModeFarePrices();
-  const activeModes = city.unlockedModes.length > 0 ? city.unlockedModes : (['bus'] as TransitMode[]);
-  const avgPriceRatio =
-    activeModes.reduce(
-      (s, m) => s + (fares[m] ?? MODE_FARE_PRESETS[m].defaultPrice) / Math.max(1, MODE_FARE_PRESETS[m].defaultPrice),
-      0,
-    ) / activeModes.length;
-  if (avgPriceRatio <= 0.05) factors.push({ label: 'Free fares', delta: 10 });
-  else if (avgPriceRatio < 0.9) factors.push({ label: 'Affordable fares', delta: 5 });
-  else if (avgPriceRatio > 1.3) factors.push({ label: 'Premium fares', delta: -12 });
-  else if (avgPriceRatio > 1.05) factors.push({ label: 'Higher fares', delta: -6 });
+  if (hasActiveService) {
+    const fares = city.modeFarePrices ?? createDefaultModeFarePrices();
+    const activeModes = city.unlockedModes.length > 0 ? city.unlockedModes : (['bus'] as TransitMode[]);
+    const avgPriceRatio =
+      activeModes.reduce(
+        (s, m) => s + (fares[m] ?? MODE_FARE_PRESETS[m].defaultPrice) / Math.max(1, MODE_FARE_PRESETS[m].defaultPrice),
+        0,
+      ) / activeModes.length;
+    if (avgPriceRatio <= 0.05) factors.push({ label: 'Free fares', delta: 10 });
+    else if (avgPriceRatio < 0.9) factors.push({ label: 'Affordable fares', delta: 5 });
+    else if (avgPriceRatio > 1.3) factors.push({ label: 'Premium fares', delta: -12 });
+    else if (avgPriceRatio > 1.05) factors.push({ label: 'Higher fares', delta: -6 });
 
-  if (city.tariffPolicy?.model === 'flat') {
-    factors.push({ label: 'Flat fare simplicity', delta: 5 });
+    const tariffEffects = getTariffPolicyEffects(city.tariffPolicy);
+    if (tariffEffects.moraleDelta !== 0) {
+      factors.push({ label: tariffEffects.moraleLabel, delta: tariffEffects.moraleDelta });
+    }
   }
 
   const traffic = city.trafficIndex ?? 40;
-  if (traffic >= 55) {
+  if (hasActiveService && traffic >= 55) {
     const tPenalty = -Math.min(10, Math.round((traffic - 50) / 4.5));
     factors.push({ label: `Street traffic (${traffic}%)`, delta: tPenalty });
   }
@@ -1036,20 +1010,18 @@ export function getLineWearRateInfo(
   const modeVehCount = city.vehicles.filter((v) => v.mode === line.mode).length;
   const overBays = modeHas && modeVehCount > modeBays;
   const vStats = getVariantEffectiveStats(getVariantById(line.variantId), company);
-  const lineMgr = getLineManagerPassive(city, line.id);
   const schedEff = getLineActiveScheduleEffect(line, city.clockHour ?? 7.5, city);
   const heavyLoad = line.congested && line.loadFactor >= 0.9;
   const baseWear = heavyLoad
     ? (100 - vStats.reliability) * 0.12 + 0.55
     : (100 - vStats.reliability) * 0.015 + 0.08;
   const overBayMult = overBays ? 1.5 : 1.0;
-  const rawPerSec = baseWear * overBayMult * lineMgr.wearMult * schedEff.wearMult;
+  const rawPerSec = baseWear * overBayMult * schedEff.wearMult;
   const reasons: string[] = [];
   if (!modeHas) reasons.push('No depot');
   else if (overBays) reasons.push('1.5× over bays');
   if (heavyLoad) reasons.push('Heavy load');
   if (schedEff.wearMult > 1.1) reasons.push(`${schedEff.freqLabel} sched`);
-  if (lineMgr.wearMult < 0.95) reasons.push(`Mgr -${Math.round((1 - lineMgr.wearMult) * 100)}%`);
   if (reasons.length === 0) reasons.push(modeHas ? 'Normal wear' : 'No depot');
   return {
     wearPctPerMin: Math.round(rawPerSec * 60 * 10) / 10,

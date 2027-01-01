@@ -1,20 +1,26 @@
 import { useState } from 'react';
 import {
   DEPOT_BAY_CAPACITY,
+  GATEWAY_MAX_LEVEL,
+  GATEWAY_UPGRADE_COSTS,
   MAX_DEPOT_LEVEL,
   MODE_DEPOT_META,
   MODE_META,
   getVariantsForMode,
 } from '../sim/catalog';
+import { getCityDef } from '../sim/cities';
+import { getScaledCost } from '../sim/economy';
 import {
   formatMoney,
   getCityDepotCapacity,
+  getCityPriorityLaneCost,
   getGlobalFareBreakdown,
   getMaxSurgeEnergy,
   getRepairCost,
   getStationLevelUpgradeCost,
   getUpgradeCost,
 } from '../sim/engine';
+import { isDistrictUnlockable } from '../sim/placement';
 import type {
   BottleneckStage,
   CityState,
@@ -22,6 +28,7 @@ import type {
   DayPeriod,
   NetworkDraft,
   NetworkDraftEvaluation,
+  ScenarioProgress,
   ScheduleFrequency,
   SchedulePresetId,
   TransitMode,
@@ -35,13 +42,13 @@ import {
   IconContracts,
   IconTrash,
   IconEditRoute,
+  IconGlobe,
   IconLines,
   IconMove,
   IconPlus,
   IconRecenter,
   IconRename,
   IconResearch,
-  IconUsers,
   IconWarning,
   IconWrench,
   ModeIcon,
@@ -115,13 +122,13 @@ interface CommandConsoleProps {
   onOpenLines: () => void;
   onOpenResearch: () => void;
   onOpenContracts: () => void;
-  onOpenDispatchers: () => void;
+  onOpenCityHub: () => void;
   onOpenCities: () => void;
   canUndo?: boolean;
   canRedo?: boolean;
   onUndo?: () => void;
   onRedo?: () => void;
-  scenarioProgress?: { current: number; target: number; label: string; completed: boolean } | null;
+  scenarioProgress?: ScenarioProgress | null;
   onResetCity?: () => void;
 }
 
@@ -194,7 +201,7 @@ export function CommandConsole({
   onOpenLines,
   onOpenResearch,
   onOpenContracts,
-  onOpenDispatchers,
+  onOpenCityHub,
   onOpenCities,
   canUndo = false,
   canRedo = false,
@@ -211,9 +218,27 @@ export function CommandConsole({
     city.telemetry;
   const maxRate = Math.max(1, concourseRate, fleetRate, hubRate);
 
-  const readyDispatcherCount = city.dispatchers.filter(
-    (d) => d.hired && d.cooldownRemainingSec <= 0 && d.activeRemainingSec <= 0
-  ).length;
+  const unlimitedCash = Boolean(company.ruleModifiers?.unlimitedCash);
+  const canAffordCity = (cost: number) => unlimitedCash || city.cash >= cost;
+  const cityDef = getCityDef(city.cityId);
+  const laneLevel = city.sharedLaneLevel ?? 0;
+  const hasTier3Research = (company.masterplanRanks?.['dedicated-lanes'] ?? 0) >= 1;
+  const canBuyLane =
+    laneLevel < 3 &&
+    !(laneLevel === 2 && !hasTier3Research) &&
+    canAffordCity(getCityPriorityLaneCost(city, company));
+  const gwLvl = Math.min(GATEWAY_MAX_LEVEL, Math.max(0, city.gatewayLevel ?? 0));
+  const canBuyGateway =
+    gwLvl < GATEWAY_MAX_LEVEL &&
+    canAffordCity(getScaledCost(GATEWAY_UPGRADE_COSTS[gwLvl] ?? 150000, company));
+  const unlockedSet = new Set(city.unlockedDistrictIds ?? []);
+  const affordableDistrictCount = cityDef.districts.filter((d) => {
+    if (unlockedSet.has(d.id)) return false;
+    if (!isDistrictUnlockable(cityDef, city, d.id).ok) return false;
+    return canAffordCity(getScaledCost(d.unlockCost, company));
+  }).length;
+  const affordableCityUpgradesCount =
+    (canBuyLane ? 1 : 0) + (canBuyGateway ? 1 : 0) + affordableDistrictCount;
 
   const brokenCost = city.vehicles
     .filter((v) => v.brokenDown)
@@ -591,13 +616,33 @@ export function CommandConsole({
   return (
     <section className="console-pane" aria-label="Transit Command Console">
       {company.gameMode === 'scenario' && scenarioProgress && (
-        <div className={`scenario-goal-bar ${scenarioProgress.completed ? 'is-complete' : ''}`} id="console-scenario-goal">
-          <span style={{ fontWeight: 800, fontSize: 11.5 }}>{scenarioProgress.label}</span>
-          <span className="mono" style={{ fontWeight: 800, fontSize: 11.5 }}>
-            {scenarioProgress.completed
-              ? 'COMPLETE'
-              : `${scenarioProgress.current.toLocaleString()} / ${scenarioProgress.target.toLocaleString()}`}
-          </span>
+        <div
+          className={`scenario-goal-bar ${scenarioProgress.completed ? 'is-complete' : ''}`}
+          id="console-scenario-goal"
+        >
+          <div className="scenario-goal-head">
+            <span className="scenario-goal-title">
+              {scenarioProgress.completed ? 'Scenario Complete' : 'Scenario Objectives'}
+            </span>
+            <span className="mono scenario-goal-summary">
+              {scenarioProgress.objectives.filter((o) => o.met).length}/{scenarioProgress.objectives.length}
+            </span>
+          </div>
+          <div className="scenario-obj-list">
+            {scenarioProgress.objectives.map((obj, idx) => (
+              <div key={idx} className={`scenario-obj-row ${obj.met ? 'is-met' : ''}`}>
+                <span className="scenario-obj-label">
+                  <IconCheck size={12} />
+                  <span>{obj.label}</span>
+                </span>
+                <span className="mono scenario-obj-val">
+                  {obj.met
+                    ? 'DONE'
+                    : `${obj.current.toLocaleString()} / ${obj.target.toLocaleString()}`}
+                </span>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
@@ -787,6 +832,21 @@ export function CommandConsole({
           <span>Lines</span>
         </button>
         <button
+          id="dock-city-btn"
+          type="button"
+          className="dock-btn"
+          onClick={onOpenCityHub}
+          title="City Hub: Infrastructure, Districts, Stations & Depots (U)"
+        >
+          {affordableCityUpgradesCount > 0 && (
+            <span className="dock-badge" style={{ background: 'var(--signal-cyan)', color: 'var(--surface-console)' }}>
+              {affordableCityUpgradesCount}
+            </span>
+          )}
+          <IconCity size={17} strokeWidth={2.1} />
+          <span>City</span>
+        </button>
+        <button
           id="dock-research-btn"
           type="button"
           className="dock-btn"
@@ -813,27 +873,14 @@ export function CommandConsole({
           <span>Contracts</span>
         </button>
         <button
-          id="dock-dispatch-btn"
-          type="button"
-          className="dock-btn"
-          onClick={onOpenDispatchers}
-        >
-          {readyDispatcherCount > 0 && (
-            <span className="dock-badge" style={{ background: 'var(--signal-emerald)', color: '#FFFFFF' }}>
-              {readyDispatcherCount}
-            </span>
-          )}
-          <IconUsers size={17} strokeWidth={2.1} />
-          <span>Staff</span>
-        </button>
-        <button
           id="dock-cities-btn"
           type="button"
           className="dock-btn"
           onClick={onOpenCities}
+          title="Worlds & Multi-City Network"
         >
-          <IconCity size={17} strokeWidth={2.1} />
-          <span>Cities</span>
+          <IconGlobe size={17} strokeWidth={2.1} />
+          <span>Worlds</span>
         </button>
       </nav>
     </section>

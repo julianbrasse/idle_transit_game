@@ -260,6 +260,18 @@
   transition: transform 80ms var(--ease-ui), box-shadow 80ms var(--ease-ui);
 }
 
+.dock-btn > span:last-child {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 390px) {
+  .dock-btn {
+    font-size: 10px;
+  }
+}
+
 .dock-btn:active {
   transform: translateY(2px);
   box-shadow: 0 1px 0 var(--bevel-card);
@@ -436,12 +448,11 @@
   font-size: 11px;
 }
 
-/* v0.13.0 Scenario Goal Pill & Blank-City Recovery Banner */
+/* v0.15.0 Multi-Objective Scenario Checklist & Blank-City Recovery Banner */
 .scenario-goal-bar {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  flex-direction: column;
+  gap: 4px;
   padding: 6px 10px;
   border-radius: var(--radius-sm);
   background: var(--signal-cyan-soft);
@@ -452,6 +463,76 @@
 .scenario-goal-bar.is-complete {
   background: var(--signal-emerald-soft);
   border-color: var(--signal-emerald);
+}
+
+.scenario-goal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.scenario-goal-title {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.scenario-goal-summary {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--signal-cyan);
+}
+
+.scenario-goal-bar.is-complete .scenario-goal-summary {
+  color: var(--signal-emerald);
+}
+
+.scenario-obj-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.scenario-obj-list--card {
+  width: 100%;
+  margin-top: 2px;
+}
+
+.scenario-obj-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.scenario-obj-row.is-met {
+  color: var(--signal-emerald);
+}
+
+.scenario-obj-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.scenario-obj-label svg {
+  flex-shrink: 0;
+  opacity: 0.4;
+}
+
+.scenario-obj-row.is-met .scenario-obj-label svg {
+  opacity: 1;
+}
+
+.scenario-obj-val {
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
 }
 
 .recovery-banner {

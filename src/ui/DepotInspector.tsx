@@ -138,7 +138,7 @@ export function DepotInspector({
       </div>
 
       <UpgradeRow
-        title="Expand Bays & Repair Crew"
+        title="Expand Bays & Auto-Repair"
         deltaText={
           isMax
             ? `${curBays} bays · ${curRepair}s repair · Auto track`

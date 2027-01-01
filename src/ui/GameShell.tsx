@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { sfx } from '../audio/sfx';
 import { WorldStage } from '../render/WorldStage';
-import { DISPATCHERS, MODE_DEPOT_META, TRANSIT_COLORS, getVariantById } from '../sim/catalog';
+import { MODE_DEPOT_META, TRANSIT_COLORS, getVariantById } from '../sim/catalog';
 import { maybeRunScheduledAutoBackup } from '../sim/backups';
 import { getCityDef, registerCustomCityDefs } from '../sim/cities';
 import { loadCustomCityDefs, saveCustomCityDef, validateCustomCityDef } from '../sim/customMaps';
@@ -15,7 +15,6 @@ import {
   addStationToLine,
   advanceOnboarding,
   applyNetworkDraft,
-  assignDispatcher,
   boostStationPlatform,
   buyMasterplanUpgrade,
   buyVehicle,
@@ -39,12 +38,12 @@ import {
   dismissOnboarding,
   emergencyRelief,
   ensureAllRegisteredCities,
+  evaluateDepotPlacement,
   evaluateNetworkDraft,
   formatMoney,
   getLineVehicleCap,
   getNextDepotBuildCost,
   getVehicleDeployCost,
-  hireDispatcher,
   moveDepot,
   placeDepot,
   recallVehicleToDepot,
@@ -76,13 +75,11 @@ import {
   tickSimulation,
   toggleLineLoop,
   triggerCompanyPrestige,
-  triggerDispatcher,
   unlockDistrict,
   unlockTechMode,
   unlockVariant,
   upgradeCityPriorityLanes,
   upgradeDepot,
-  upgradeDispatcher,
   upgradeInternationalGateway,
   upgradeStage,
   upgradeVariant,
@@ -100,6 +97,7 @@ import { saveGameToStorage } from '../sim/storage';
 import type {
   BottleneckStage,
   CityId,
+  DepotPlacementEvaluation,
   FoundingConfig,
   GameState,
   NetworkDraft,
@@ -112,11 +110,11 @@ import type {
   Vec2,
 } from '../sim/types';
 import { CitiesModal } from './CitiesModal';
+import { CityHubModal, type CityHubTab } from './CityHubModal';
 import { CityStatsModal } from './CityStatsModal';
 import { CommandConsole } from './CommandConsole';
 import { CompanyModal } from './CompanyModal';
 import { ContractsModal } from './ContractsModal';
-import { DispatchersModal } from './DispatchersModal';
 import { FoundingScreen } from './FoundingScreen';
 import { GazetteModal } from './GazetteModal';
 import { OnboardingGuide } from './OnboardingGuide';
@@ -142,9 +140,9 @@ type ActiveModal =
   | null
   | 'gazette'
   | 'lines'
+  | 'city'
   | 'research'
   | 'contracts'
-  | 'dispatchers'
   | 'cities'
   | 'company'
   | 'stats'
@@ -172,6 +170,7 @@ export function GameShell({
 
   const [, setUiTick] = useState(0);
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
+  const [cityHubTab, setCityHubTab] = useState<CityHubTab>('infra');
   const [showNewSlotFounding, setShowNewSlotFounding] = useState(false);
   const [statsTab, setStatsTab] = useState<'morale' | 'finance'>('morale');
   const [expandedLineId, setExpandedLineId] = useState<string | null>(null);
@@ -294,10 +293,21 @@ export function GameShell({
   const [depotPlaceMode, setDepotPlaceMode] = useState(false);
   const [depotBuildMode, setDepotBuildMode] = useState<TransitMode>('bus');
   const [movingDepotId, setMovingDepotId] = useState<string | null>(null);
+  const [stagedDepotPos, setStagedDepotPos] = useState<Vec2 | null>(null);
+  const [stagedDepotEval, setStagedDepotEval] = useState<DepotPlacementEvaluation | null>(null);
   const depotBuildModeRef = useRef<TransitMode>('bus');
   const movingDepotIdRef = useRef<string | null>(null);
+  const stagedDepotPosRef = useRef<Vec2 | null>(null);
   depotBuildModeRef.current = depotBuildMode;
   movingDepotIdRef.current = movingDepotId;
+  stagedDepotPosRef.current = stagedDepotPos;
+
+  const clearStagedDepot = () => {
+    setStagedDepotPos(null);
+    setStagedDepotEval(null);
+    stagedDepotPosRef.current = null;
+    stageRef.current?.setStagedDepotPos(null);
+  };
 
   const forceUiSync = () => setUiTick((t) => t + 1);
 
@@ -381,6 +391,7 @@ export function GameShell({
         } else if (networkDraftRef.current) {
           closeEditor();
         } else if (depotPlaceMode) {
+          clearStagedDepot();
           setDepotPlaceMode(false);
           setMovingDepotId(null);
           stageRef.current?.setDepotPlaceMode(false);
@@ -421,8 +432,8 @@ export function GameShell({
           stageRef.current?.setHeatmapEnabled(next);
           return next;
         });
-      } else if (k === 'm') {
-        setActiveModal((prev) => (prev === 'dispatchers' ? null : 'dispatchers'));
+      } else if (k === 'u') {
+        setActiveModal((prev) => (prev === 'city' ? null : 'city'));
       } else if (k === 'l') {
         setActiveModal((prev) => (prev === 'lines' ? null : 'lines'));
       } else if (k === 'r') {
@@ -570,9 +581,6 @@ export function GameShell({
       } else if (ev.kind === 'achievement') {
         sfx.playDrone(true);
         if (ev.message) showToast(`Achievement: ${ev.message}`);
-      } else if (ev.kind === 'dispatcher') {
-        sfx.playUpgrade();
-        if (ev.message) showToast(ev.message);
       } else if (ev.kind === 'city-switched') {
         sfx.playCitySwitch();
         if (ev.message) showToast(`Switched to ${ev.message}`);
@@ -607,37 +615,18 @@ export function GameShell({
         });
       },
       onDepotPlaceTap: (worldPos) => {
+        sfx.playClick();
         const relocateId = movingDepotIdRef.current;
-        if (relocateId) {
-          const res = moveDepot(stateRef.current, relocateId, worldPos);
-          handleSimEvents(res.events);
-          if (res.ok) {
-            setDepotPlaceMode(false);
-            setMovingDepotId(null);
-            stageRef.current?.setDepotPlaceMode(false);
-            setSelectedDepotId(relocateId);
-            stageRef.current?.setSelectedDepotId(relocateId);
-            persistState(stateRef.current);
-          } else if (res.reason) {
-            showToast(res.reason);
-          }
-          forceUiSync();
-          return;
-        }
-        const res = placeDepot(stateRef.current, worldPos, depotBuildModeRef.current);
-        handleSimEvents(res.events);
-        if (res.ok) {
-          setDepotPlaceMode(false);
-          stageRef.current?.setDepotPlaceMode(false);
-          if (res.depotId) {
-            setSelectedDepotId(res.depotId);
-            stageRef.current?.setSelectedDepotId(res.depotId);
-          }
-          persistState(stateRef.current);
-        } else if (res.reason) {
-          showToast(res.reason);
-        }
-        forceUiSync();
+        const evalRes = evaluateDepotPlacement(
+          stateRef.current,
+          worldPos,
+          depotBuildModeRef.current,
+          relocateId
+        );
+        setStagedDepotPos(evalRes.pos);
+        setStagedDepotEval(evalRes);
+        stagedDepotPosRef.current = evalRes.pos;
+        stageRef.current?.setStagedDepotPos(evalRes.pos, relocateId);
       },
       onDistrictTap: (districtId) => {
         sfx.playClick();
@@ -1091,8 +1080,47 @@ export function GameShell({
     forceUiSync();
   };
 
+  const handleConfirmStagedDepot = () => {
+    const pos = stagedDepotPosRef.current;
+    if (!pos) return;
+    const relocateId = movingDepotIdRef.current;
+    if (relocateId) {
+      const res = moveDepot(stateRef.current, relocateId, pos);
+      handleSimEvents(res.events);
+      if (res.ok) {
+        clearStagedDepot();
+        setDepotPlaceMode(false);
+        setMovingDepotId(null);
+        stageRef.current?.setDepotPlaceMode(false);
+        setSelectedDepotId(relocateId);
+        stageRef.current?.setSelectedDepotId(relocateId);
+        persistState(stateRef.current);
+      } else if (res.reason) {
+        showToast(res.reason);
+      }
+      forceUiSync();
+      return;
+    }
+    const res = placeDepot(stateRef.current, pos, depotBuildModeRef.current);
+    handleSimEvents(res.events);
+    if (res.ok) {
+      clearStagedDepot();
+      setDepotPlaceMode(false);
+      stageRef.current?.setDepotPlaceMode(false);
+      if (res.depotId) {
+        setSelectedDepotId(res.depotId);
+        stageRef.current?.setSelectedDepotId(res.depotId);
+      }
+      persistState(stateRef.current);
+    } else if (res.reason) {
+      showToast(res.reason);
+    }
+    forceUiSync();
+  };
+
   const handleStartBuildDepot = (mode?: TransitMode) => {
     const nextMode: TransitMode = mode ?? depotBuildModeRef.current ?? 'bus';
+    clearStagedDepot();
     setActiveModal(null);
     setSelectedStationId(null);
     setSelectedDistrictId(null);
@@ -1107,11 +1135,12 @@ export function GameShell({
     setDepotBuildMode(nextMode);
     setDepotPlaceMode(true);
     stageRef.current?.setDepotPlaceMode(true, nextMode);
-    showToast(`Tap site to build ${MODE_DEPOT_META[nextMode].name}`);
+    showToast(`Tap site to preview ${MODE_DEPOT_META[nextMode].name}`);
   };
 
   const handleToggleDepotBuild = () => {
     sfx.playClick();
+    clearStagedDepot();
     setMovingDepotId(null);
     setDepotPlaceMode((prev) => {
       const next = !prev;
@@ -1122,6 +1151,7 @@ export function GameShell({
 
   const handleSelectDepotBuildMode = (mode: TransitMode) => {
     sfx.playClick();
+    clearStagedDepot();
     setMovingDepotId(null);
     setDepotBuildMode(mode);
     setDepotPlaceMode(true);
@@ -1133,13 +1163,14 @@ export function GameShell({
     if (!dp) return;
     const mode = dp.mode ?? 'bus';
     sfx.playClick();
+    clearStagedDepot();
     setSelectedDepotId(null);
     stageRef.current?.setSelectedDepotId(null);
     setMovingDepotId(depotId);
     setDepotBuildMode(mode);
     setDepotPlaceMode(true);
     stageRef.current?.setDepotPlaceMode(true, mode);
-    showToast(`Tap a new site to relocate ${dp.name} ($75)`);
+    showToast(`Tap a new site to preview moving ${dp.name} ($75)`);
   };
 
   const handleRecallVehicle = (vehicleId: string) => {
@@ -1395,30 +1426,6 @@ export function GameShell({
                 2x Fares {Math.ceil(city.goldenBoostRemainingSec)}s
               </div>
             )}
-            {city.dispatchers
-              .filter((d) => d.hired && (d.activeRemainingSec > 0 || d.assignedTargetId))
-              .map((dr) => {
-                const def = DISPATCHERS.find((x) => x.id === dr.id);
-                if (!def) return null;
-                const active = dr.activeRemainingSec > 0;
-                const targetLabel =
-                  dr.assignedTargetId === 'hub'
-                    ? 'HUB'
-                    : city.lines.find((l) => l.id === dr.assignedTargetId)?.code ?? '';
-                return (
-                  <button
-                    key={dr.id}
-                    type="button"
-                    className={`crew-hud-chip mono ${active ? 'active' : ''}`}
-                    onClick={() => setActiveModal('dispatchers')}
-                    title={`${def.name} Lv ${dr.level} — tap to manage Crew`}
-                  >
-                    {def.name.split(' ')[0]}
-                    {targetLabel ? ` @${targetLabel}` : ''}
-                    {active ? ` ${Math.ceil(dr.activeRemainingSec)}s` : ''}
-                  </button>
-                );
-              })}
             {city.telemetry.crisisStationCount > 0 && (
               <button
                 type="button"
@@ -1621,26 +1628,60 @@ export function GameShell({
             />
           )}
 
-          {depotPlaceMode && (
-            <div className="depot-place-banner">
-              <span>
-                {movingDepotId
-                  ? `Tap a new ${depotBuildMode === 'ferry' ? 'shoreline' : 'roadside'} site to relocate depot ($75)`
-                  : `Tap an unlocked ${depotBuildMode === 'ferry' ? 'shoreline' : 'roadside'} site to place ${MODE_DEPOT_META[depotBuildMode].name}`}
-              </span>
-              <button
-                type="button"
-                className="btn-secondary btn-sm"
-                onClick={() => {
-                  setDepotPlaceMode(false);
-                  setMovingDepotId(null);
-                  stageRef.current?.setDepotPlaceMode(false);
-                }}
-              >
-                Cancel
-              </button>
-            </div>
-          )}
+          {depotPlaceMode && (() => {
+            const unlimitedCash = Boolean(company.ruleModifiers?.unlimitedCash);
+            const canAffordStaged =
+              !stagedDepotEval || unlimitedCash || city.cash >= stagedDepotEval.cost;
+            return (
+              <div className={`depot-place-banner ${stagedDepotEval && !stagedDepotEval.valid ? 'is-invalid' : ''}`}>
+                <span className="depot-place-msg">
+                  {stagedDepotEval ? (
+                    stagedDepotEval.valid ? (
+                      <>
+                        <strong>{stagedDepotEval.districtName ?? 'Valid site'}</strong>
+                        {' · '}Ready to {movingDepotId ? 'relocate' : 'build'} ({formatMoney(stagedDepotEval.cost)})
+                      </>
+                    ) : (
+                      <span style={{ color: 'var(--signal-coral)' }}>
+                        {stagedDepotEval.reason ?? 'Invalid depot site'}
+                      </span>
+                    )
+                  ) : movingDepotId ? (
+                    `Tap a new ${depotBuildMode === 'ferry' ? 'shoreline' : 'roadside'} site to preview relocation ($75)`
+                  ) : (
+                    `Tap an unlocked ${depotBuildMode === 'ferry' ? 'shoreline' : 'roadside'} site to preview ${MODE_DEPOT_META[depotBuildMode].name}`
+                  )}
+                </span>
+                <div className="depot-place-actions">
+                  {stagedDepotEval && (
+                    <button
+                      id="confirm-depot-place-btn"
+                      type="button"
+                      className="btn-primary btn-sm"
+                      disabled={!stagedDepotEval.valid || !canAffordStaged}
+                      onClick={handleConfirmStagedDepot}
+                    >
+                      {movingDepotId
+                        ? `Move Depot (${formatMoney(stagedDepotEval.cost)})`
+                        : `Build Depot (${formatMoney(stagedDepotEval.cost)})`}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn-secondary btn-sm"
+                    onClick={() => {
+                      clearStagedDepot();
+                      setDepotPlaceMode(false);
+                      setMovingDepotId(null);
+                      stageRef.current?.setDepotPlaceMode(false);
+                    }}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
 
           {selectedDepotId && (() => {
             const dp = city.depots?.find((d) => d.id === selectedDepotId);
@@ -1942,7 +1983,10 @@ export function GameShell({
           }}
           onOpenResearch={() => setActiveModal('research')}
           onOpenContracts={() => setActiveModal('contracts')}
-          onOpenDispatchers={() => setActiveModal('dispatchers')}
+          onOpenCityHub={() => {
+            setCityHubTab('infra');
+            setActiveModal('city');
+          }}
           onOpenCities={() => setActiveModal('cities')}
         />
       </div>
@@ -1965,12 +2009,9 @@ export function GameShell({
             persistState(stateRef.current);
             forceUiSync();
           }}
-          onUpgradePriorityLanes={() => {
-            const res = upgradeCityPriorityLanes(stateRef.current);
-            handleSimEvents(res.events);
-            if (!res.ok && res.reason) showToast(res.reason);
-            persistState(stateRef.current);
-            forceUiSync();
+          onOpenCityHub={(tab) => {
+            setCityHubTab(tab ?? 'infra');
+            setActiveModal('city');
           }}
           onUnlockDistrict={handleUnlockDistrict}
         />
@@ -2171,36 +2212,68 @@ export function GameShell({
           }}
         />
       )}
-      {activeModal === 'dispatchers' && (
-        <DispatchersModal
+      {activeModal === 'city' && (
+        <CityHubModal
+          company={company}
           city={city}
+          initialTab={cityHubTab}
           onClose={() => setActiveModal(null)}
-          onHire={(id) => {
-            const res = hireDispatcher(stateRef.current, id);
+          onUpgradePriorityLanes={() => {
+            const res = upgradeCityPriorityLanes(stateRef.current);
             handleSimEvents(res.events);
             if (!res.ok && res.reason) showToast(res.reason);
             persistState(stateRef.current);
             forceUiSync();
           }}
-          onUpgrade={(id) => {
-            const res = upgradeDispatcher(stateRef.current, id);
+          onUpgradeGateway={() => {
+            const res = upgradeInternationalGateway(stateRef.current);
             handleSimEvents(res.events);
             if (!res.ok && res.reason) showToast(res.reason);
             persistState(stateRef.current);
             forceUiSync();
           }}
-          onTrigger={(id) => {
-            const res = triggerDispatcher(stateRef.current, id);
+          onFocusGateway={handleFocusGateway}
+          onUpgradeStage={(stage) => {
+            const res = upgradeStage(stateRef.current, stage);
             handleSimEvents(res.events);
+            if (!res.ok && res.reason) showToast(res.reason);
             persistState(stateRef.current);
             forceUiSync();
           }}
-          onAssign={(id, targetId) => {
-            const res = assignDispatcher(stateRef.current, id, targetId);
-            sfx.playClick();
+          onUnlockDistrict={handleUnlockDistrict}
+          onFocusDistrict={(pos, districtId) => {
+            setSelectedStationId(null);
+            setSelectedDepotId(null);
+            stageRef.current?.setSelectedDepotId(null);
+            setSelectedDistrictId(districtId);
+            stageRef.current?.panTo(pos, 0.72);
+          }}
+          onUpgradeDepot={handleUpgradeDepot}
+          onFocusDepot={(depotId) => {
+            const dp = city.depots?.find((d) => d.id === depotId);
+            if (!dp) return;
+            setSelectedStationId(null);
+            setSelectedDistrictId(null);
+            setSelectedDepotId(depotId);
+            stageRef.current?.setSelectedDepotId(depotId);
+            stageRef.current?.panTo(dp.pos, 0.9);
+          }}
+          onStartBuildDepot={() => handleStartBuildDepot()}
+          onUpgradeStation={(stationId) => {
+            const res = boostStationPlatform(stateRef.current, stationId);
             handleSimEvents(res.events);
+            if (!res.ok && res.reason) showToast(res.reason);
             persistState(stateRef.current);
             forceUiSync();
+          }}
+          onFocusStation={(stationId) => {
+            const st = city.stations.find((s) => s.id === stationId);
+            if (!st) return;
+            setSelectedDepotId(null);
+            stageRef.current?.setSelectedDepotId(null);
+            setSelectedDistrictId(null);
+            setSelectedStationId(stationId);
+            stageRef.current?.panTo(st.pos, 0.9);
           }}
         />
       )}

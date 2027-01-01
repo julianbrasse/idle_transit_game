@@ -1578,7 +1578,11 @@ export function generateStationName(
       .filter((entry) => entry.d <= 260)
       .sort((a, b) => a.d - b.d);
     for (const { lm } of nearby) {
-      for (const candidate of getLandmarkStationCandidates(lm)) {
+      const cands = getLandmarkStationCandidates(lm);
+      if (cands.some((candidate) => existingNames.has(candidate.trim()))) {
+        continue;
+      }
+      for (const candidate of cands) {
         const clean = candidate.trim();
         if (clean && !existingNames.has(clean)) return clean;
       }
@@ -1610,14 +1614,14 @@ export function generateStationName(
     if (!existingNames.has(candidate)) return candidate;
   }
 
-  // 4) Capped district-prefix names (never repeat the same district prefix more than twice)
+  // 4) Capped district-prefix names (never repeat the same district prefix more than once)
   const base = (districtName.split(' ')[0] || 'Civic').trim();
   let prefixCount = 0;
   for (const name of existingNames) {
     if (name.startsWith(`${base} `)) prefixCount += 1;
   }
   const neutralSuffixes = ['Square', 'Crossing', 'Commons', 'Terrace', 'Gate', 'Corner', 'Walk', 'Row'];
-  if (prefixCount < 2) {
+  if (prefixCount < 1) {
     for (const s of neutralSuffixes) {
       const candidate = `${base} ${s}`;
       if (!existingNames.has(candidate)) return candidate;

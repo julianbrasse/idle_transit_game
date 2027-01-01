@@ -3,7 +3,6 @@ import type {
   ColorOption,
   ContractDef,
   DayPeriod,
-  DispatcherDef,
   EmblemId,
   GameModeId,
   LineScheduleMatrix,
@@ -39,7 +38,8 @@ export const MAX_LINE_DEPOT_LEVEL = 5;
 export const MAX_LINES_PER_MODE = 12;
 export const MAX_LINE_LANE_LEVEL = 3;
 export const MAX_LINE_CAPACITY_LEVEL = 8;
-export const MAX_DISPATCHER_LEVEL = 5;
+export const STARTING_CASH_STANDARD = 6000;
+export const STARTING_CASH_HARD = 4000;
 export const MAX_STATION_LEVEL = 8;
 export const SHARED_CORRIDOR_DISCOUNT = 0.45;
 export const MAX_VARIANT_RANK = 5;
@@ -272,7 +272,7 @@ export const SCENARIO_DEFS: ScenarioDef[] = [
     name: 'Lagoon Without Buses',
     subtitle: 'Build a clean rail, ferry, and aerial network across Aurelia Crossing with buses banned.',
     cityId: 'aurelia-crossing',
-    startingCash: 4200,
+    startingCash: STARTING_CASH_STANDARD,
     startingMode: 'tram',
     modifiers: {
       demandMult: 1,
@@ -286,7 +286,15 @@ export const SCENARIO_DEFS: ScenarioDef[] = [
       allUnlocked: false,
       allowedModes: ['tram', 'ferry', 'cable', 'metro', 'elevated'],
     },
-    goal: { kind: 'riders', target: 15000, label: 'Serve 15,000 riders' },
+    goal: {
+      kind: 'riders',
+      target: 15000,
+      label: 'Serve 15,000 riders',
+      objectives: [
+        { kind: 'riders', target: 15000, label: 'Serve 15,000 riders' },
+        { kind: 'lines', target: 3, label: 'Operate 3 lines' },
+      ],
+    },
     rewardLabel: 'Charter Ribbon',
   },
   {
@@ -294,7 +302,7 @@ export const SCENARIO_DEFS: ScenarioDef[] = [
     name: 'Estuary Rush Sprint',
     subtitle: 'Handle heavy peak surges in Vespera Bay while keeping commuters delighted.',
     cityId: 'vespera-bay',
-    startingCash: 3500,
+    startingCash: STARTING_CASH_STANDARD,
     startingMode: 'bus',
     modifiers: {
       demandMult: 1.4,
@@ -307,7 +315,16 @@ export const SCENARIO_DEFS: ScenarioDef[] = [
       unlimitedCash: false,
       allUnlocked: false,
     },
-    goal: { kind: 'morale', target: 90, label: 'Reach 90% Happiness' },
+    goal: {
+      kind: 'morale',
+      target: 90,
+      label: 'Reach 90% Happiness',
+      objectives: [
+        { kind: 'morale', target: 90, label: 'Reach 90% Happiness' },
+        { kind: 'riders', target: 3000, label: 'Serve 3,000 riders' },
+        { kind: 'netIncome', target: 25, label: 'Earn $25/s net income' },
+      ],
+    },
     rewardLabel: 'Charter Ribbon',
   },
   {
@@ -315,7 +332,7 @@ export const SCENARIO_DEFS: ScenarioDef[] = [
     name: 'Alpine River Charter',
     subtitle: 'Connect Valenbrook Valley with a thriving multi-line corridor network.',
     cityId: 'valenbrook-valley',
-    startingCash: 4000,
+    startingCash: STARTING_CASH_STANDARD,
     startingMode: 'tram',
     modifiers: {
       demandMult: 1.15,
@@ -328,7 +345,15 @@ export const SCENARIO_DEFS: ScenarioDef[] = [
       unlimitedCash: false,
       allUnlocked: false,
     },
-    goal: { kind: 'lines', target: 4, label: 'Operate 4 active lines' },
+    goal: {
+      kind: 'lines',
+      target: 4,
+      label: 'Operate 4 active lines',
+      objectives: [
+        { kind: 'lines', target: 4, label: 'Operate 4 lines' },
+        { kind: 'odConnected', target: 75, label: 'Reach 75% OD connected' },
+      ],
+    },
     rewardLabel: 'Charter Ribbon',
   },
   {
@@ -336,7 +361,7 @@ export const SCENARIO_DEFS: ScenarioDef[] = [
     name: 'Zero-Overdraft Startup',
     subtitle: 'Scale Montclair Basin with zero credit buffer and disciplined capital spending.',
     cityId: 'montclair-basin',
-    startingCash: 2800,
+    startingCash: STARTING_CASH_STANDARD,
     startingMode: 'bus',
     modifiers: {
       demandMult: 1.25,
@@ -350,7 +375,15 @@ export const SCENARIO_DEFS: ScenarioDef[] = [
       allUnlocked: false,
       noOverdraft: true,
     },
-    goal: { kind: 'cash', target: 25000, label: 'Hold $25,000 cash' },
+    goal: {
+      kind: 'cash',
+      target: 25000,
+      label: 'Hold $25,000 cash',
+      objectives: [
+        { kind: 'cash', target: 25000, label: 'Hold $25,000 cash' },
+        { kind: 'riders', target: 5000, label: 'Serve 5,000 riders' },
+      ],
+    },
     rewardLabel: 'Charter Ribbon',
   },
 ];
@@ -986,69 +1019,6 @@ export function getVariantUpgradeCost(v: VariantDef, currentRank: number): numbe
   return roundNiceCost(v.vehicleCost * 1.4 * Math.pow(1.65, currentRank));
 }
 
-export const DISPATCHERS: DispatcherDef[] = [
-  {
-    id: 'marta-vance',
-    name: 'Marta Vance',
-    title: 'Corridor Chief',
-    description: '+80% fleet speed and -50% stop dwell time for 25s.',
-    passiveLabel: 'Line: +20% speed · -15% dwell',
-    durationSec: 25,
-    cooldownSec: 70,
-    hireCost: 600,
-    upgradeBaseCost: 500,
-    effectKind: 'fleet-surge',
-  },
-  {
-    id: 'kenji-sato',
-    name: 'Kenji Sato',
-    title: 'Hub Director',
-    description: '+100% Hub clearing and freezes overcrowding buildup for 20s.',
-    passiveLabel: 'Hub: +30% clear & +25% cap · Line: +25% transfer',
-    durationSec: 20,
-    cooldownSec: 75,
-    hireCost: 1200,
-    upgradeBaseCost: 900,
-    effectKind: 'hub-lockdown',
-  },
-  {
-    id: 'elena-rostova',
-    name: 'Elena Rostova',
-    title: 'Fleet Engineer',
-    description: 'Instantly repairs all stalled units + zero breakdowns for 35s.',
-    passiveLabel: 'Line: -50% wear & auto-repair',
-    durationSec: 35,
-    cooldownSec: 80,
-    hireCost: 1800,
-    upgradeBaseCost: 1200,
-    effectKind: 'fleet-repair-shield',
-  },
-  {
-    id: 'devon-brooks',
-    name: 'Devon Brooks',
-    title: 'Revenue Director',
-    description: '+60% fare yield and 2x Interchange transfer bonus for 25s.',
-    passiveLabel: 'Line: +25% fares · Hub: +20% transfer bonus',
-    durationSec: 25,
-    cooldownSec: 85,
-    hireCost: 2500,
-    upgradeBaseCost: 1600,
-    effectKind: 'fare-audit',
-  },
-  {
-    id: 'henrik-lind',
-    name: 'Henrik Lind',
-    title: 'Depot Chief',
-    description: 'Instant fleet overhaul: repairs all stalled units, 100% reliability & +25% speed with zero wear for 25s.',
-    passiveLabel: 'Depot/Hub: +2 bays & +35% faster auto-repairs/lv',
-    durationSec: 25,
-    cooldownSec: 75,
-    hireCost: 1500,
-    upgradeBaseCost: 2200,
-    effectKind: 'depot-overhaul',
-  },
-];
-
 export const CIVIC_EVENT_TEMPLATES: Array<{
   id: string;
   title: string;
@@ -1132,12 +1102,12 @@ export const MASTERPLAN_UPGRADES: MasterplanUpgradeDef[] = [
     branch: 'operations',
     tier: 1,
     prereqIds: [],
-    name: 'Dedicated Transitways',
-    description: 'Cuts city road traffic worldwide and unlocks the city-wide Surface Priority Lanes (Lv 1–3) tier 3 Separated Transitway upgrade.',
+    name: 'Traffic Signals & Calming',
+    description: 'Cuts ambient road congestion across all cities (-12%/rank) and unlocks Tier 3 Separated Transitway in City Infrastructure at Rank 1.',
     maxRank: 4,
     baseCost: 1,
     costStep: 1,
-    perRankLabel: '-15% Traffic',
+    perRankLabel: '-12% Traffic',
   },
   {
     id: 'hub-clearing',
@@ -1216,7 +1186,7 @@ export const MASTERPLAN_UPGRADES: MasterplanUpgradeDef[] = [
     branch: 'operations',
     tier: 3,
     prereqIds: ['platform-cap'],
-    name: 'Night-Shift Staff',
+    name: 'Night-Shift Operations',
     description: 'Boosts safe offline earnings rate across all cities.',
     maxRank: 6,
     baseCost: 2,
@@ -1259,7 +1229,7 @@ export const MASTERPLAN_UPGRADES: MasterplanUpgradeDef[] = [
     maxRank: 5,
     baseCost: 1,
     costStep: 1,
-    perRankLabel: '+25% Drones',
+    perRankLabel: '+20% Drones',
   },
   {
     id: 'tourism-promo',

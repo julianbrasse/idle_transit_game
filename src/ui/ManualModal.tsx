@@ -70,7 +70,7 @@ export function ManualModal({ onClose }: ManualModalProps) {
               </div>
             </div>
             <p className="manual-tip">
-              Tap any station to inspect its <strong>Role badge</strong>, clickable <strong>Walk link</strong> chips, <strong>Top Destinations</strong> demand bars, and live map OD flow arcs. Overfilled stops (95%+ for 12s) trigger a Transit Crisis — upgrade Platforms, raise Station Level (Lv 0–8), deploy a vehicle, or call a Staff boost to clear the jam.
+              Tap any station to inspect its <strong>Role badge</strong>, clickable <strong>Walk link</strong> chips, <strong>Top Destinations</strong> demand bars, and live map OD flow arcs. Overfilled stops (95%+ for 12s) trigger a Transit Crisis — upgrade Platforms, raise Station Level (Lv 0–8), deploy a vehicle, or trigger Hold to Boost to clear the jam.
             </p>
           </div>
         )}
@@ -91,8 +91,8 @@ export function ManualModal({ onClose }: ManualModalProps) {
                 <span>New/moved corridors scale with route length × mode rate (-45% shared-corridor discount). Vehicle units always deploy at flat prices.</span>
               </div>
               <div className="manual-card">
-                <strong>Per-Mode Depots &amp; Bays</strong>
-                <span>Place &amp; relocate mode Depots (Bus Depot, Tram Yard, Marine Drydock, Cable/Metro/Rail) beside roads or waterfronts to expand bay capacity and unlock scheduling.</span>
+                <strong>Per-Mode Depots &amp; Staged Placement</strong>
+                <span>Tap a roadside or shoreline site to preview district validity and cost before confirming <strong>Build Depot</strong> or <strong>Move Depot</strong>. Expand bays, auto-repair (Lv 2+), and auto track maintenance (Lv 3+).</span>
               </div>
               <div className="manual-card">
                 <strong>Express Skip-Stop (EXP)</strong>
@@ -134,7 +134,7 @@ export function ManualModal({ onClose }: ManualModalProps) {
               <li><strong>Mixed Traffic (0):</strong> Shares lanes with cars; full traffic delays apply.</li>
               <li><strong>Painted Transit Lane (1):</strong> -35% traffic delay across all surface lines.</li>
               <li><strong>Signal Priority (2):</strong> -70% traffic delay via green-wave lights.</li>
-              <li><strong>Separated Transitway (3):</strong> -100% traffic-immune. Unlocks via <em>Dedicated Transitways</em> Research. Upgrade in <strong>City Status → Surface Priority Lanes</strong>.</li>
+              <li><strong>Separated Transitway (3):</strong> -100% traffic-immune. Unlocks via <em>Traffic Signals &amp; Calming</em> (Rank 1) in Research. Upgrade in <strong>City Hub → Infrastructure</strong>.</li>
             </ul>
             <h4>Terrain Mode Restrictions (Outer Districts)</h4>
             <ul className="manual-list">
@@ -154,7 +154,7 @@ export function ManualModal({ onClose }: ManualModalProps) {
             <div className="manual-grid">
               <div className="manual-card">
                 <strong>Flat, Zone &amp; Distance Tariffs</strong>
-                <span>Switch per city in <strong>Fares &amp; Finance</strong>: <strong>Flat</strong> (+5 Happiness bonus), <strong>Zone</strong> Multi-Zone Passes (+20% / +35% / +50% step + 0.35× Gateway), or <strong>Distance</strong> ($0.50 / $1.00 / $1.50 per km).</span>
+                <span>Switch per city in <strong>Fares &amp; Finance</strong> with a live 3-pill <strong>Yield / Demand / Happiness</strong> trade-off preview: <strong>Flat</strong> (+5 Happiness), <strong>Zone</strong> (+20% / +35% / +50% step + 0.35× Gateway), or <strong>Distance</strong> ($0.50 / $1.00 / $1.50 per km).</span>
               </div>
               <div className="manual-card">
                 <strong>Depots, Auto-Recall &amp; Maintenance</strong>
@@ -174,13 +174,13 @@ export function ManualModal({ onClose }: ManualModalProps) {
 
         {section === 'progression' && (
           <div className="manual-section">
-            <h3>5. Cities, Staff, Gateways &amp; Prestige</h3>
+            <h3>5. City Hub, Worlds, Gateways &amp; Prestige</h3>
             <ul className="manual-list">
-              <li><strong>Game Modes, Scenarios &amp; Save Slots:</strong> Play <strong>Standard</strong>, <strong>Hard</strong>, <strong>Smooth</strong> (all unlocked + optional Unlimited Cash), or 4 handcrafted <strong>Scenarios</strong> with Charter Ribbons. Manage up to 6 independent save slots inside Settings &amp; HQ, or use <strong>Reset City</strong> without losing Research or other cities.</li>
-              <li><strong>5 Built-In Cities + Community Maps:</strong> Vespera Bay, Aurelia Crossing, Montclair Basin, Solara Peninsula, and landlocked <strong>Valenbrook Valley</strong> (4400×3200 with 2 rivers feeding a central lake).</li>
+              <li><strong>Game Modes, Multi-Objective Scenarios &amp; Save Safety:</strong> Play <strong>Standard</strong> ($6,000 start), <strong>Hard</strong> ($4,000 start, 1.35× demand, 7s grace), <strong>Smooth</strong> (all unlocked + optional Unlimited Cash), or 4 <strong>Scenarios</strong> with multi-objective checklists and Charter Ribbons. Manage up to 6 save slots with an explicit <strong>Overwrite Confirmation</strong> dialog before restoring files, JSON pastes, auto-backups, or Gist pulls.</li>
+              <li><strong>Unified City Hub (U):</strong> Manage <strong>Surface Priority Lanes</strong>, <strong>International Gateway</strong>, <strong>Core City Operations</strong>, sorted <strong>District Charters</strong>, and all <strong>Stations &amp; Depots</strong> in one streamlined modal.</li>
+              <li><strong>Worlds (5 Built-In Cities + Community Maps):</strong> Vespera Bay, Aurelia Crossing, Montclair Basin, Solara Peninsula, and landlocked <strong>Valenbrook Valley</strong> (4400×3200 with 2 rivers feeding a central lake).</li>
               <li><strong>Daily Contracts (4/day):</strong> Four tiered objectives refresh each calendar day. Claim all 4 for the <strong>Daily Sweep Bonus (+$3,500 · +4 BP)</strong>.</li>
-              <li><strong>5 Staff Specialists:</strong> Hire, assign, and promote <em>Marta Vance</em>, <em>Kenji Sato</em>, <em>Elena Rostova</em>, <em>Devon Brooks</em>, and <em>Henrik Lind</em> (Depot Chief — instant fleet-wide repair).</li>
-              <li><strong>International Gateways:</strong> Upgrade your Airport, Cruise Port, or Euro-Rail hub to Lv 1 to unlock multi-city switching, population/tourism growth, and cash transfers.</li>
+              <li><strong>International Gateways:</strong> Upgrade your Airport, Cruise Port, or Euro-Rail hub to Lv 1 to unlock multi-city switching in <strong>Worlds</strong>, population/tourism growth, and cash transfers.</li>
               <li><strong>Whole-Company Prestige:</strong> Once 3+ cities have active Gateways (Lv 1+) and targets are met, reset cities together for permanent Blueprints and <strong>+35% global fares per Prestige</strong>. Research, modes, vehicle ranks, and Achievements persist forever.</li>
               <li><strong>Accessibility &amp; Feel:</strong> Toggle the <strong>Okabe-Ito colorblind-safe palette</strong> or replay the 6-step Starter Guide inside Settings &amp; HQ. Android includes subtle tactile haptics, and PWA adds long-press app shortcuts.</li>
             </ul>
@@ -194,6 +194,7 @@ export function ManualModal({ onClose }: ManualModalProps) {
               <div className="shortcut-row"><kbd>Space</kbd><span>Hold-to-Boost (ramps speed &amp; income; 25% sustain floor while held)</span></div>
               <div className="shortcut-row"><kbd>P</kbd><span>Pause / Resume simulation</span></div>
               <div className="shortcut-row"><kbd>E</kbd><span>Open / Close Plan &amp; Build Editor</span></div>
+              <div className="shortcut-row"><kbd>U</kbd><span>Open / Close City Hub (Infrastructure, Districts, Stations &amp; Depots)</span></div>
               <div className="shortcut-row"><kbd>Ctrl/Cmd+Z</kbd><span>Undo draft edit inside Build Editor</span></div>
               <div className="shortcut-row"><kbd>Ctrl/Cmd+Shift+Z</kbd><span>Redo draft edit inside Build Editor (or <kbd>Ctrl+Y</kbd>)</span></div>
               <div className="shortcut-row"><kbd>?</kbd><span>Open this Field Manual</span></div>

@@ -765,7 +765,7 @@
 }
 
 /* =========================================================
-   V5 ADDITIONS: LINE UPGRADES, CREW MANAGERS, HEATMAP, BOOST
+   V5 ADDITIONS: LINE UPGRADES, HEATMAP, BOOST
    ========================================================= */
 .surge-bar {
   user-select: none;
@@ -779,23 +779,6 @@
   color: var(--signal-amber);
 }
 
-.crew-hud-chip {
-  flex-shrink: 0;
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  height: 26px;
-  padding: 0 9px;
-  border-radius: 999px;
-  background: var(--surface-console);
-  border: 1.5px solid var(--signal-emerald);
-  color: var(--signal-emerald);
-  font-size: 11px;
-  font-weight: 800;
-  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
-  cursor: pointer;
-}
-
 @media (min-width: 900px) {
   .map-badges-floating {
     right: auto;
@@ -803,19 +786,6 @@
     flex-wrap: wrap;
     overflow-x: visible;
   }
-}
-
-.crew-hud-chip.active {
-  border-color: var(--signal-cyan);
-  background: var(--signal-cyan-soft);
-  color: var(--signal-cyan);
-}
-
-.crew-assign-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px;
 }
 
 .orphan-warning-box {
@@ -1856,10 +1826,9 @@
 
 .scenario-progress-inline {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 7px 10px;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
   border-radius: var(--radius-sm);
   background: var(--surface-well);
   border: 1px solid var(--border-steel);
@@ -1920,3 +1889,156 @@
   cursor: not-allowed;
 }
 
+/* v0.15.0 City Hub, Tariff Trade-Off Pills & Save Overwrite Confirm */
+.city-hub-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.city-hub-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.city-hub-row-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+.city-hub-row-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.city-hub-badges {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 5px;
+}
+
+.city-hub-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.city-hub-asset-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-well);
+  border: 1px solid var(--border-steel);
+}
+
+.city-hub-asset-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tariff-tradeoff-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.tariff-tradeoff-pill {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-well);
+  border: 1px solid var(--border-steel);
+}
+
+.tariff-tradeoff-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.tariff-tradeoff-val {
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.overwrite-backdrop {
+  z-index: 120;
+}
+
+.overwrite-sheet {
+  max-width: 520px;
+}
+
+.overwrite-compare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+
+.overwrite-slot-name {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+.overwrite-slot-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.overwrite-slot-stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.overwrite-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 480px) {
+  .tariff-tradeoff-strip {
+    grid-template-columns: 1fr;
+  }
+  .overwrite-compare-grid {
+    grid-template-columns: 1fr;
+  }
+  .overwrite-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

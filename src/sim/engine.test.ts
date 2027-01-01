@@ -21,7 +21,6 @@ import { CITY_LIST, getCityDef } from './cities';
 import {
   addStationToLine,
   applyNetworkDraft,
-  assignDispatcher,
   boostStationPlatform,
   buyMasterplanUpgrade,
   buyVehicle,
@@ -75,7 +74,6 @@ import {
   getVehicleDeployCost,
   hasModeDepot,
   hasModeTrackAutoMaint,
-  hireDispatcher,
   isCitySwitchingUnlocked,
   moveStation,
   placeStation,
@@ -107,11 +105,9 @@ import {
   tickSimulation,
   toggleLineLoop,
   triggerCompanyPrestige,
-  triggerDispatcher,
   unlockDistrict,
   unlockTechMode,
   unlockVariant,
-  upgradeDispatcher,
   upgradeInterchange,
   upgradeInternationalGateway,
   upgradeLine,
@@ -526,19 +522,6 @@ describe('Idle Transit v12 simulation core', () => {
     const city = state.cities['vespera-bay'];
     city.cash = 50000;
     state.company!.blueprints = 20;
-
-    // Crew start unhired and cannot be triggered or assigned before hireDispatcher
-    expect(city.dispatchers.every((d) => !d.hired)).toBe(true);
-    expect(triggerDispatcher(state, 'elena-rostova').ok).toBe(false);
-    expect(assignDispatcher(state, 'kenji-sato', 'hub').ok).toBe(false);
-    expect(hireDispatcher(state, 'elena-rostova').ok).toBe(true);
-    expect(hireDispatcher(state, 'kenji-sato').ok).toBe(true);
-    expect(upgradeDispatcher(state, 'kenji-sato').ok).toBe(true);
-    expect(city.dispatchers.find((d) => d.id === 'kenji-sato')!.level).toBe(2);
-    expect(assignDispatcher(state, 'kenji-sato', 'hub').ok).toBe(true);
-    city.vehicles[0].brokenDown = true;
-    expect(triggerDispatcher(state, 'elena-rostova').ok).toBe(true);
-    expect(city.vehicles[0].brokenDown).toBe(false);
 
     // Interchange upgrades require 2+ lines
     const b1 = city.lines[0];
@@ -1128,7 +1111,7 @@ describe('Idle Transit v12 simulation core', () => {
     expect(altStop.capacity).toBe(capBefore + 16);
     expect(getStationInterchangeMult(city, altStop.id)).toBeGreaterThan(intBefore);
 
-    // 7. Physical Depots, bay cap, Lv 2+ auto-repair, Henrik Lind & zero upkeep taxes
+    // 7. Physical Depots, bay cap, Lv 2+ auto-repair & zero upkeep taxes
     expect(city.depots.length).toBeGreaterThanOrEqual(1);
     const starterDepot = city.depots[0];
     expect(deleteDepot(state, starterDepot.id).ok).toBe(false); // starter protected
@@ -1152,13 +1135,6 @@ describe('Idle Transit v12 simulation core', () => {
     testVeh.autoRepairProgress = 0;
     testVeh.reliability = 0;
     for (let i = 0; i < 160; i++) tickSimulation(state, 0.1, 1000 + i * 100);
-    expect(testVeh.brokenDown).toBe(false);
-
-    // Henrik Lind Depot Chief instant repair
-    testVeh.brokenDown = true;
-    expect(hireDispatcher(state, 'henrik-lind').ok).toBe(true);
-    expect(assignDispatcher(state, 'henrik-lind', starterDepot.id).ok).toBe(true);
-    expect(triggerDispatcher(state, 'henrik-lind').ok).toBe(true);
     expect(testVeh.brokenDown).toBe(false);
 
     // 8. Time-of-Day Schedule Matrix (5 presets + 4-period custom override)
@@ -1188,7 +1164,7 @@ describe('Idle Transit v12 simulation core', () => {
     expect(migrated!.cities['vespera-bay'].depots[0].level).toBe(3);
     expect(migrated!.cities['vespera-bay'].lines[0].scheduleMatrix).toBeDefined();
     expect(migrated!.cities['valenbrook-valley'].stations.find((s) => s.isHub)!.pos.x).toBe(vv.hubPos.x);
-    expect(migrated!.cities['vespera-bay'].dispatchers.some((d) => d.id === 'henrik-lind')).toBe(true);
+    expect((migrated!.cities['vespera-bay'] as unknown as Record<string, unknown>).dispatchers).toBeUndefined();
 
     city.cash = 1234;
     const offRep = simulateOffline(state, 3600, 4_000_000);

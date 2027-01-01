@@ -2,8 +2,8 @@ import 'pixi.js/unsafe-eval';
 import { Application, Container, Graphics, Text, TextStyle } from 'pixi.js';
 import {
   CATCHMENT_RADIUS,
-  MIN_STATION_SPACING,
   getVariantById,
+  MIN_STATION_SPACING,
   resolveDisplayLineColor,
 } from '../sim/catalog';
 import { getCityDef } from '../sim/cities';
@@ -19,9 +19,6 @@ import {
   pointInPolygon,
   snapDepotBesideRoad,
 } from '../sim/placement';
-import { AmbientAgentSystem, PERSON_DOT_RADIUS, type BuildingLot } from './ambientAgents';
-import { renderGatewayTrafficLayer } from './gatewayRenderer';
-import { drawDepotAsset, drawGatewayAsset, drawLandmarkAsset, drawVehicleAsset } from './mapAssets';
 import type {
   CityDef,
   CityId,
@@ -36,6 +33,9 @@ import type {
   Vec2,
   VehicleState,
 } from '../sim/types';
+import { AmbientAgentSystem, type BuildingLot, PERSON_DOT_RADIUS } from './ambientAgents';
+import { renderGatewayTrafficLayer } from './gatewayRenderer';
+import { drawDepotAsset, drawGatewayAsset, drawLandmarkAsset, drawVehicleAsset } from './mapAssets';
 
 function isPointInLake(def: CityDef, pt: Vec2): boolean {
   return Boolean(def.lakes?.some((lake) => lake.length >= 3 && pointInPolygon(pt, lake)));
@@ -665,6 +665,8 @@ export class WorldStage {
   private depotPlaceMode = false;
   private depotBuildMode: TransitMode = 'bus';
   private depotHoverPos: Vec2 | null = null;
+  private stagedDepotPos: Vec2 | null = null;
+  private stagedDepotMovingId: string | null = null;
   private selectedDepotId: string | null = null;
   private selectedStationId: string | null = null;
   private networkDraft: NetworkDraft | null = null;
@@ -796,7 +798,14 @@ export class WorldStage {
       this.draftConnectCursor = null;
     } else {
       this.depotHoverPos = null;
+      this.stagedDepotPos = null;
+      this.stagedDepotMovingId = null;
     }
+  }
+
+  public setStagedDepotPos(pos: Vec2 | null, movingDepotId?: string | null): void {
+    this.stagedDepotPos = pos ? { x: Math.round(pos.x), y: Math.round(pos.y) } : null;
+    this.stagedDepotMovingId = movingDepotId ?? null;
   }
 
   public setSelectedDepotId(depotId: string | null): void {
@@ -2421,23 +2430,6 @@ export class WorldStage {
       const alphaScale = isDraftTarget ? 0.14 : isFocused ? 1.0 : 0.28;
       const col = hexToNum(resolveDisplayLineColor(line.color, this.latestState?.company?.colorblindPalette));
       const congestedPulse = line.congested ? 0.55 + Math.sin(this.animTime * 8) * 0.25 : 0;
-      const crewRt = city.dispatchers.find((d) => d.assignedTargetId === line.id);
-      const crewBoosted = Boolean(crewRt && crewRt.activeRemainingSec > 0);
-      const crewPulse = crewRt ? 0.5 + Math.sin(this.animTime * 4.5) * 0.5 : 0;
-
-      // Subtle shimmering corridor aura for assigned Crew Managers
-      if (crewRt) {
-        g.beginPath();
-        g.moveTo(poly[0].x, poly[0].y);
-        for (let i = 1; i < poly.length; i++) g.lineTo(poly[i].x, poly[i].y);
-        g.stroke({
-          width: crewBoosted ? 30 : 24,
-          color: 0x10b981,
-          alpha: (crewBoosted ? 0.2 + crewPulse * 0.14 : 0.1 + crewPulse * 0.06) * alphaScale,
-          cap: 'round',
-          join: 'round',
-        });
-      }
 
       // Ambient glow
       g.beginPath();
@@ -2909,20 +2901,24 @@ export class WorldStage {
       }
     }
 
-    if (this.depotPlaceMode && this.depotHoverPos) {
+    if (this.depotPlaceMode && (this.stagedDepotPos || this.depotHoverPos)) {
       const def = getCityDef(city.cityId);
       const mode = this.depotBuildMode;
-      const snapped = snapDepotBesideRoad(def, this.depotHoverPos, mode, 120);
-      const p = snapped.snapped ? snapped.pos : this.depotHoverPos;
+      const isStaged = Boolean(this.stagedDepotPos);
+      const targetPos = this.stagedDepotPos ?? this.depotHoverPos;
+      if (!targetPos) return;
+      const snapped = snapDepotBesideRoad(def, targetPos, mode, 120);
+      const p = snapped.snapped ? snapped.pos : targetPos;
       const distDef = findDistrictAt(def, p);
       const unlocked = Boolean(distDef && city.unlockedDistrictIds.includes(distDef.id));
+      const excludeId = this.stagedDepotMovingId ?? undefined;
       const valid =
         mode === 'ferry'
           ? unlocked &&
             snapped.snapped &&
             !city.stations.some((s) => dist(s.pos, p) < 88) &&
-            !(city.depots ?? []).some((d) => dist(d.pos, p) < 95)
-          : canPlaceDepotAt(def, city, p).ok;
+            !(city.depots ?? []).some((d) => d.id !== excludeId && dist(d.pos, p) < 95)
+          : canPlaceDepotAt(def, city, p, excludeId).ok;
 
       if (snapped.drivewayPos) {
         g.beginPath();
@@ -2930,17 +2926,58 @@ export class WorldStage {
         g.stroke({ width: 10, color: this.theme === 'dark' ? 0x1e293b : 0x94a3b8, alpha: 0.72, cap: 'round' });
       }
       drawDepotAsset(g, p, 1, this.theme, 0.3, valid, mode);
-      g.beginPath();
-      g.circle(p.x, p.y, 44);
-      g.stroke({ width: 2.5, color: valid ? 0x22d3ee : 0xef4444, alpha: 0.9 });
-      g.beginPath();
-      g.circle(p.x, p.y, 88);
-      g.stroke({ width: 2, color: valid ? 0x38bdf8 : 0xef4444, alpha: valid ? 0.42 : 0.55 });
+
+      if (isStaged) {
+        const pulseWave = 0.5 + 0.5 * Math.sin(this.animTime * 5.2);
+        const accent = valid ? 0x10b981 : 0xef4444;
+        const backing = this.theme === 'dark' ? 0x0f172a : 0xffffff;
+        g.beginPath();
+        g.circle(p.x, p.y, 44);
+        g.stroke({ width: 5.0, color: backing, alpha: this.theme === 'dark' ? 0.52 : 0.7 });
+        g.beginPath();
+        g.circle(p.x, p.y, 44);
+        g.stroke({ width: 2.8, color: accent, alpha: 0.96 });
+        g.beginPath();
+        g.circle(p.x, p.y, 50 + pulseWave * 16);
+        g.stroke({ width: 2.8 - pulseWave * 0.8, color: accent, alpha: 0.9 - pulseWave * 0.45 });
+        g.beginPath();
+        g.circle(p.x, p.y, 88);
+        g.stroke({ width: 2, color: accent, alpha: valid ? 0.46 : 0.55 });
+      } else {
+        g.beginPath();
+        g.circle(p.x, p.y, 44);
+        g.stroke({ width: 2.5, color: valid ? 0x22d3ee : 0xef4444, alpha: 0.9 });
+        g.beginPath();
+        g.circle(p.x, p.y, 88);
+        g.stroke({ width: 2, color: valid ? 0x38bdf8 : 0xef4444, alpha: valid ? 0.42 : 0.55 });
+      }
+
       if (!valid) {
         g.beginPath();
         g.moveTo(p.x - 16, p.y - 16).lineTo(p.x + 16, p.y + 16);
         g.moveTo(p.x + 16, p.y - 16).lineTo(p.x - 16, p.y + 16);
         g.stroke({ width: 3.5, color: 0xef4444, alpha: 0.92, cap: 'round' });
+      }
+
+      if (isStaged && this.depotHoverPos && dist(this.depotHoverPos, p) > 20) {
+        const hp = this.depotHoverPos;
+        const cursorColor = this.theme === 'dark' ? 0x94a3b8 : 0x475569;
+        const r = 16;
+        const segCount = 8;
+        const segSpan = (Math.PI * 2) / segCount;
+        g.beginPath();
+        for (let i = 0; i < segCount; i++) {
+          const a0 = i * segSpan;
+          const a1 = a0 + segSpan * 0.52;
+          const am = (a0 + a1) * 0.5;
+          g.moveTo(hp.x + Math.cos(a0) * r, hp.y + Math.sin(a0) * r);
+          g.lineTo(hp.x + Math.cos(am) * r, hp.y + Math.sin(am) * r);
+          g.lineTo(hp.x + Math.cos(a1) * r, hp.y + Math.sin(a1) * r);
+        }
+        g.stroke({ width: 1.8, color: cursorColor, alpha: 0.65, cap: 'round' });
+        g.beginPath();
+        g.circle(hp.x, hp.y, 3.5);
+        g.fill({ color: cursorColor, alpha: 0.55 });
       }
       return;
     }

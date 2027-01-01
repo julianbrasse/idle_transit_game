@@ -1,4 +1,4 @@
-# Idle Transit — Style Guide (`v0.14.0`)
+# Idle Transit — Style Guide (`v0.15.0`)
 
 **Idle Transit** pairs two crisp cartographic control themes — **Midnight Metro Control** (default dark) and **Swiss Transit Atlas** (light) — deliberately rejecting default Material You / M3 app chrome, emojis, pastel bento boxes, decorative thick left borders, and CDN fonts.
 
@@ -51,7 +51,7 @@
 
 ## 4. Layout & Cartographic Standards
 
-- **Mobile Portrait (`390×844`):** Compact single-row TopBar (`32px` uniform controls), tappable Gazette ticker, live PixiJS map (`~58%`), slim 3-stage upgrade row, Hold to Boost bar, and 6-button dock (`Build | Lines | Research | Contracts | Staff | Cities`).
+- **Mobile Portrait (`390×844`):** Compact single-row TopBar (`32px` uniform controls), tappable Gazette ticker, live PixiJS map (`~58%`), slim 3-stage upgrade row, Hold to Boost bar, and 6-button dock (`Build | Lines | City | Research | Contracts | Worlds`).
 - **Desktop (`>= 900px`):** Interactive world fills left `~68–72%`; `360px` right rail shows **City Pulse**, `Space` keycap badge on Boost, and City Depots overview when `+ Depot` is active.
 - **PixiJS v8 Rules:** **Zero `Graphics.arc()` calls** in `src/render/` (use `circle()`, `roundRect()`, `poly()`). Gateways & landmarks always render on top of roads/bridges (extracted in `src/render/gatewayRenderer.ts`). Automatic pedestrian transfer walkways (`<= 140px`) render as dashed teal connectors (`#5EEAD4` dark / `#0F766E` light), and selected stations display live OD flow arcs matching their **Top Destinations** bar breakdown (`StatBar` + theme tokens, zero thick `border-left` stripes).
 - **Map Style Rules:** Standardized in **[`docs/MAP_STYLE_GUIDE.md`](./docs/MAP_STYLE_GUIDE.md)** and checked live in Map Studio and PR CI via `src/sim/mapStyleCheck.ts` / `scripts/validate-map.ts`.

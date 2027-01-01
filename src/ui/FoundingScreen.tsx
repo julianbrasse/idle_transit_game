@@ -11,7 +11,7 @@ import { formatMoney } from '../sim/engine';
 import { getGlobalProfile } from '../sim/slots';
 import type { CityId, EmblemId, FoundingConfig, GameModeId } from '../sim/types';
 import { CityMapPreview } from './CityMapPreview';
-import { IconBus, IconEmblem, IconLock, IconMedal, IconTram } from './Icons';
+import { IconBus, IconCheck, IconEmblem, IconLock, IconMedal, IconTram } from './Icons';
 import { Badge, Button, ColorSwatchPicker, SegmentedTabs } from './kit';
 
 interface FoundingScreenProps {
@@ -181,7 +181,22 @@ export function FoundingScreen({
                     <div className="scenario-meta-row mono">
                       <span>{scCity?.name ?? sc.cityId}</span>
                       <span>{formatMoney(sc.startingCash)} start</span>
-                      <span style={{ color: 'var(--signal-emerald)' }}>{sc.goal.label}</span>
+                      <span style={{ color: 'var(--signal-emerald)' }}>
+                        {(sc.goal.objectives?.length ?? 1)} goal{(sc.goal.objectives?.length ?? 1) > 1 ? 's' : ''}
+                      </span>
+                    </div>
+                    <div className="scenario-obj-list scenario-obj-list--card">
+                      {(sc.goal.objectives && sc.goal.objectives.length > 0
+                        ? sc.goal.objectives
+                        : [sc.goal]
+                      ).map((obj, idx) => (
+                        <div key={idx} className="scenario-obj-row">
+                          <span className="scenario-obj-label">
+                            <IconCheck size={12} />
+                            <span>{obj.label}</span>
+                          </span>
+                        </div>
+                      ))}
                     </div>
                     <div className="scenario-mod-chips">
                       {sc.modifiers.demandMult !== 1 && (

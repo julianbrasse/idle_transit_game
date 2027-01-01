@@ -31,6 +31,7 @@ import type { AutoBackupCadence, CityId, GameModeId, GameState, SaveSlotMeta } f
 import {
   IconAnalytics,
   IconBook,
+  IconCheck,
   IconCopy,
   IconDownload,
   IconEmblem,
@@ -46,7 +47,7 @@ import {
   IconTrophy,
   IconUpload,
 } from './Icons';
-import { Button, ColorSwatchPicker, StatBar, Modal, Badge } from './kit';
+import { Button, Card, ColorSwatchPicker, StatBar, Modal, Badge } from './kit';
 
 interface CompanyModalProps {
   state: GameState;
@@ -118,7 +119,23 @@ export function CompanyModal({
   const [autoSnaps, setAutoSnaps] = useState<AutoBackupSnapshot[]>(() => loadAutoBackups());
   const [gistCfg, setGistCfg] = useState(() => loadGistSyncConfig());
   const [gistBusy, setGistBusy] = useState(false);
+  const [pendingOverwrite, setPendingOverwrite] = useState<{
+    incoming: GameState;
+    sourceLabel: string;
+    feedbackOnDone: string;
+    gistSyncDone?: boolean;
+  } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const confirmOverwriteApply = () => {
+    if (!pendingOverwrite) return;
+    onImportSave(pendingOverwrite.incoming);
+    if (pendingOverwrite.gistSyncDone) {
+      setGistCfg((prev) => ({ ...prev, lastSyncUtcMs: Date.now() }));
+    }
+    setFeedback(pendingOverwrite.feedbackOnDone);
+    setPendingOverwrite(null);
+  };
 
   const handleCloneSlot = (slotId: string) => {
     const cloned = cloneSaveSlot(slotId);
@@ -192,8 +209,11 @@ export function CompanyModal({
       setFeedback('Could not parse selected snapshot.');
       return;
     }
-    onImportSave(parsed);
-    setFeedback(`Restored snapshot from ${new Date(snap.createdAtUtcMs).toLocaleString()}.`);
+    setPendingOverwrite({
+      incoming: parsed,
+      sourceLabel: 'Auto-Backup Snapshot',
+      feedbackOnDone: `Restored snapshot from ${new Date(snap.createdAtUtcMs).toLocaleString()}.`,
+    });
   };
 
   const handleGistPush = async () => {
@@ -212,9 +232,14 @@ export function CompanyModal({
     saveGistSyncConfig(gistCfg);
     const res = await pullSaveFromGist(gistCfg);
     setGistBusy(false);
-    if (res.ok && res.state) {
-      onImportSave(res.state);
-      setGistCfg((prev) => ({ ...prev, lastSyncUtcMs: Date.now() }));
+    if (res.ok && res.state && res.state.company) {
+      setPendingOverwrite({
+        incoming: res.state,
+        sourceLabel: 'GitHub Gist',
+        feedbackOnDone: res.message,
+        gistSyncDone: true,
+      });
+      return;
     }
     setFeedback(res.message);
   };
@@ -230,8 +255,11 @@ export function CompanyModal({
         setFeedback(`Invalid Idle Transit save file (${file.name}).`);
         return;
       }
-      onImportSave(parsed);
-      setFeedback(`Restored ${parsed.company.name} from ${file.name}.`);
+      setPendingOverwrite({
+        incoming: parsed,
+        sourceLabel: 'Imported File',
+        feedbackOnDone: `Restored ${parsed.company.name} from ${file.name}.`,
+      });
     } catch {
       setFeedback(`Failed to read ${file.name}.`);
     }
@@ -254,11 +282,26 @@ export function CompanyModal({
       setFeedback('Invalid Idle Transit save JSON.');
       return;
     }
-    onImportSave(parsed);
-    setFeedback('Save restored.');
+    setPendingOverwrite({
+      incoming: parsed,
+      sourceLabel: 'Pasted JSON',
+      feedbackOnDone: `Restored ${parsed.company.name} from pasted JSON.`,
+    });
   };
 
+  const incomingCompany = pendingOverwrite?.incoming.company ?? null;
+  const incomingCity = pendingOverwrite
+    ? pendingOverwrite.incoming.cities[pendingOverwrite.incoming.activeCityId]
+    : null;
+  const incomingCityName = pendingOverwrite
+    ? allCities.find((c) => c.id === pendingOverwrite.incoming.activeCityId)?.name ??
+      pendingOverwrite.incoming.activeCityId
+    : '';
+  const currentModeTone = (m?: GameModeId) =>
+    m === 'hard' ? 'coral' : m === 'smooth' ? 'emerald' : m === 'scenario' ? 'gold' : 'cyan';
+
   return (
+    <>
     <Modal
       id="company-modal"
       title="Settings & HQ"
@@ -314,12 +357,29 @@ export function CompanyModal({
               </div>
               {scenarioProgress && (
                 <div className="scenario-progress-inline" id="settings-scenario-progress">
-                  <span style={{ fontWeight: 700, fontSize: 12 }}>
-                    {scenarioProgress.label}
-                  </span>
-                  <span className="mono" style={{ fontSize: 12, fontWeight: 800, color: scenarioProgress.completed ? 'var(--signal-gold)' : 'var(--signal-cyan)' }}>
-                    {scenarioProgress.completed ? 'COMPLETED' : `${scenarioProgress.current.toLocaleString()} / ${scenarioProgress.target.toLocaleString()}`}
-                  </span>
+                  <div className="scenario-goal-head">
+                    <span style={{ fontWeight: 800, fontSize: 12 }}>
+                      {scenarioProgress.completed ? 'Scenario Completed' : 'Scenario Objectives'}
+                    </span>
+                    <span className="mono" style={{ fontSize: 11.5, fontWeight: 800, color: scenarioProgress.completed ? 'var(--signal-gold)' : 'var(--signal-cyan)' }}>
+                      {scenarioProgress.objectives.filter((o) => o.met).length}/{scenarioProgress.objectives.length}
+                    </span>
+                  </div>
+                  <div className="scenario-obj-list">
+                    {scenarioProgress.objectives.map((obj, idx) => (
+                      <div key={idx} className={`scenario-obj-row ${obj.met ? 'is-met' : ''}`}>
+                        <span className="scenario-obj-label">
+                          <IconCheck size={12} />
+                          <span>{obj.label}</span>
+                        </span>
+                        <span className="mono scenario-obj-val">
+                          {obj.met
+                            ? 'DONE'
+                            : `${obj.current.toLocaleString()} / ${obj.target.toLocaleString()}`}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
@@ -943,5 +1003,80 @@ export function CompanyModal({
             </div>
           </div>
     </Modal>
+
+    {pendingOverwrite && incomingCompany && (
+      <div
+        className="modal-backdrop overwrite-backdrop"
+        onClick={() => setPendingOverwrite(null)}
+      >
+        <div
+          id="overwrite-confirm-modal"
+          className="modal-sheet overwrite-sheet"
+          role="dialog"
+          aria-label="Confirm Save Overwrite"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="modal-header">
+            <div className="modal-title">Overwrite Active Save Slot?</div>
+          </div>
+          <div className="modal-body">
+            <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+              Restoring from <strong>{pendingOverwrite.sourceLabel}</strong> will replace your active save slot. Review both slots before continuing:
+            </div>
+            <div className="overwrite-compare-grid">
+              <Card tone="danger">
+                <div className="section-label" style={{ color: 'var(--signal-coral)' }}>
+                  Current Active Slot (Will Be Overwritten)
+                </div>
+                <div className="overwrite-slot-name">{company.name}</div>
+                <div className="overwrite-slot-meta">
+                  <Badge tone={currentModeTone(company.gameMode)}>
+                    {MODE_BADGE_LABELS[company.gameMode ?? 'standard']}
+                  </Badge>
+                  <Badge tone="muted">P{company.prestigeCount ?? 0}</Badge>
+                </div>
+                <div className="mono overwrite-slot-stats">
+                  <span>{cityDef.name}</span>
+                  <span>{formatMoney(city.cash)}</span>
+                </div>
+              </Card>
+              <Card tone="highlight">
+                <div className="section-label" style={{ color: 'var(--signal-cyan)' }}>
+                  Incoming Save ({pendingOverwrite.sourceLabel})
+                </div>
+                <div className="overwrite-slot-name">{incomingCompany.name}</div>
+                <div className="overwrite-slot-meta">
+                  <Badge tone={currentModeTone(incomingCompany.gameMode)}>
+                    {MODE_BADGE_LABELS[incomingCompany.gameMode ?? 'standard']}
+                  </Badge>
+                  <Badge tone="muted">P{incomingCompany.prestigeCount ?? 0}</Badge>
+                </div>
+                <div className="mono overwrite-slot-stats">
+                  <span>{incomingCityName}</span>
+                  <span>{formatMoney(incomingCity?.cash ?? 0)}</span>
+                </div>
+              </Card>
+            </div>
+            <div className="overwrite-actions">
+              <Button
+                id="overwrite-cancel-btn"
+                variant="surface"
+                onClick={() => setPendingOverwrite(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                id="overwrite-confirm-btn"
+                variant="danger"
+                onClick={confirmOverwriteApply}
+              >
+                Overwrite Active Slot
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+    )}
+    </>
   );
 }

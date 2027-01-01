@@ -25,7 +25,7 @@ interface GuideStepMeta {
 const GUIDE_STEPS: GuideStepMeta[] = [
   {
     title: 'Build Your First Depot & Line',
-    body: 'Open Build, tap land beside a road to place a Depot, then place 2–3 stops connected to the Central Hub and tap Build to launch your line.',
+    body: 'Open Build, tap land beside a road to preview a Depot and confirm Build Depot, then place 2–3 stops connected to the Central Hub and launch your line.',
     tip: 'Once built, deploy your first vehicle in Lines (or tap + on the route badge) to start carrying commuters!',
     actionLabel: 'Open Build',
     actionId: 'build',
@@ -57,9 +57,9 @@ const GUIDE_STEPS: GuideStepMeta[] = [
     actionId: 'fares',
   },
   {
-    title: 'Districts, Research & Gateways',
-    body: 'Tap dashed adjacent districts to unlock new landmarks & car-free zones. Spend Blueprints in Research for new transit modes, vehicles & Offline Vault cap.',
-    tip: 'Upgrade your International Gateway to Lv 1 to unlock all 5 built-in cities and custom maps.',
+    title: 'City Hub, Research & Worlds',
+    body: 'Open City (U) to upgrade Priority Lanes, your Gateway, District Charters, and Depots. Spend Blueprints in Research for new modes, Traffic Signals & Calming, and Offline Vault cap.',
+    tip: 'Commission your International Gateway to Lv 1 to unlock all 5 built-in cities and custom maps in Worlds.',
     actionLabel: 'Field Manual',
     actionId: 'manual',
   },

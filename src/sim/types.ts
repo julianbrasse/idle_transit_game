@@ -70,6 +70,23 @@ export interface TariffPolicy {
   distanceRatePerKm: 0.5 | 1.0 | 1.5; // Cash per km in 'distance' mode (1000px = 1km)
 }
 
+export interface TariffPolicyEffects {
+  yieldHint: string;
+  demandMult: number;
+  moraleDelta: number;
+  moraleLabel: string;
+}
+
+export interface DepotPlacementEvaluation {
+  valid: boolean;
+  reason?: string;
+  pos: Vec2;
+  drivewayPos?: Vec2;
+  districtId?: string;
+  districtName?: string;
+  cost: number;
+}
+
 export interface HistoryBucket {
   cashPerMin: number;
   ridersPerMin: number;
@@ -89,10 +106,41 @@ export interface RuleModifiers {
   noOverdraft?: boolean; // optional scenario challenge
 }
 
-export interface ScenarioGoal {
-  kind: 'riders' | 'morale' | 'stations' | 'cash' | 'lines';
+export type ScenarioObjectiveKind =
+  | 'riders'
+  | 'morale'
+  | 'stations'
+  | 'cash'
+  | 'lines'
+  | 'odConnected'
+  | 'netIncome';
+
+export interface ScenarioObjective {
+  kind: ScenarioObjectiveKind;
   target: number;
   label: string;
+}
+
+export interface ScenarioGoal {
+  kind: ScenarioObjectiveKind;
+  target: number;
+  label: string;
+  objectives?: ScenarioObjective[];
+}
+
+export interface ScenarioObjectiveStatus {
+  label: string;
+  current: number;
+  target: number;
+  met: boolean;
+}
+
+export interface ScenarioProgress {
+  current: number;
+  target: number;
+  label: string;
+  completed: boolean;
+  objectives: ScenarioObjectiveStatus[];
 }
 
 export interface ScenarioDef {
@@ -248,19 +296,6 @@ export interface CityAnalytics {
   ridersPerMinHistory: number[];
   moraleHistory: number[];
   lineEarnings: Record<string, number>;
-}
-
-export interface DispatcherDef {
-  id: 'marta-vance' | 'kenji-sato' | 'elena-rostova' | 'devon-brooks' | 'henrik-lind';
-  name: string;
-  title: string;
-  description: string;
-  passiveLabel: string;
-  durationSec: number;
-  cooldownSec: number;
-  hireCost: number;
-  upgradeBaseCost: number;
-  effectKind: 'fleet-surge' | 'hub-lockdown' | 'fleet-repair-shield' | 'fare-audit' | 'depot-overhaul';
 }
 
 export interface AchievementTierDef {
@@ -517,15 +552,6 @@ export interface DroneState {
   goldenBoostSec: number;
 }
 
-export interface DispatcherRuntime {
-  id: DispatcherDef['id'];
-  hired: boolean;
-  level: number; // 1..5
-  activeRemainingSec: number;
-  cooldownRemainingSec: number;
-  assignedTargetId?: string | null; // 'hub', a depotId, or a lineId
-}
-
 export interface GazetteArticle {
   id: string;
   cityId: CityId;
@@ -610,7 +636,6 @@ export interface CityState {
   drones: DroneState[];
   contracts: ContractState[];
   contractSeq: number;
-  dispatchers: DispatcherRuntime[];
   droneSpawnTimer: number;
   surgeHolding: boolean;
   surgeHoldElapsedSec: number;

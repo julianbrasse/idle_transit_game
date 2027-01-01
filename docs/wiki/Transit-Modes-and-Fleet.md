@@ -26,7 +26,7 @@ Idle Transit features **6 grounded transit modes** and **24 real-world vehicle m
 
 ## Research Tree Branches
 
-- **Operations & Engineering:** *Deep Platforms*, *Signal Priority*, *Dedicated Transitways* (unlocks Tier 3 Shared Priority Lanes), *Contactless Gates*, *Fleet Dispatch Slots* (`+2` bays/depot/lv), *Dispatch Overdrive*, *Seamless Transfers*, *Express Viaducts*, *Night-Shift Staff*, *High-Density Interiors*, and ***Offline Vault Cap*** (`2h → 6h → 12h → 24h → Unlimited`).
+- **Operations & Engineering:** *Deep Platforms*, *Signal Priority*, *Traffic Signals & Calming* (`-12%` road traffic/rank; Rank 1 unlocks Tier 3 *Separated Transitway* in City Hub), *Contactless Gates*, *Fleet Dispatch Slots* (`+2` bays/depot/lv), *Dispatch Overdrive*, *Seamless Transfers*, *Express Viaducts*, *Night-Shift Operations*, *High-Density Interiors*, and ***Offline Vault Cap*** (`2h → 6h → 12h → 24h → Unlimited`).
 - **Civic & Global Network:** *Civic Charter*, *Airspace Radar*, *Tourism Promotion*, *Inter-City Clearing*, and *Company Prestige Yield*.
 
 Every upgrade across Research, Vehicle `Mk` ranks, Station Level, International Gateways, and physical Depots uses one consistent `<UpgradeRow>` layout displaying single-line level progress, exact `Current → Next` delta, and clear cost.

@@ -1,6 +1,5 @@
 import {
   DEFAULT_TARIFF_POLICY,
-  DISPATCHERS,
   MAX_DEPOT_LEVEL,
   MAX_LINE_LANE_LEVEL,
   MAX_STATION_LEVEL,
@@ -359,36 +358,9 @@ export function migrateParsedGameState(outer: Record<string, unknown>): GameStat
     if (c.activeCivicEvent === undefined) c.activeCivicEvent = null;
     if (typeof c.nextCivicEventTimer !== 'number') c.nextCivicEventTimer = 28;
     if (!c.analytics) c.analytics = createEmptyAnalytics();
-    if (!Array.isArray(c.dispatchers)) c.dispatchers = [];
+    delete (c as unknown as Record<string, unknown>).dispatchers;
     if (Array.isArray(c.unlockedModes)) {
       c.unlockedModes = Array.from(new Set(c.unlockedModes.map((m) => mapLegacyMode(m))));
-    }
-    for (const dd of DISPATCHERS) {
-      const existing = c.dispatchers.find((rt) => rt.id === dd.id);
-      if (!existing) {
-        c.dispatchers.push({
-          id: dd.id,
-          hired: false,
-          level: 1,
-          activeRemainingSec: 0,
-          cooldownRemainingSec: 0,
-          assignedTargetId: null,
-        });
-      } else {
-        if (typeof existing.hired !== 'boolean') {
-          existing.hired = Boolean(
-            existing.assignedTargetId ||
-              existing.activeRemainingSec > 0 ||
-              existing.cooldownRemainingSec > 0
-          );
-        }
-        if (typeof existing.level !== 'number' || existing.level < 1) {
-          existing.level = 1;
-        }
-        if (existing.assignedTargetId === undefined) {
-          existing.assignedTargetId = null;
-        }
-      }
     }
     if (typeof c.hubCapacity === 'number' && c.hubCapacity > 0 && typeof c.hubQueue === 'number') {
       const maxQ = c.hubCapacity * 2.5;
