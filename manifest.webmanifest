@@ -1,0 +1,66 @@
+{
+  "id": "./",
+  "name": "Idle Transit",
+  "short_name": "Idle Transit",
+  "description": "Offline, zero-dark-patterns idle public transit tycoon",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#070E18",
+  "theme_color": "#070E18",
+  "categories": ["games", "simulation"],
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Map Studio",
+      "short_name": "Studio",
+      "description": "Design or remix custom transit maps",
+      "url": "./map-builder.html"
+    },
+    {
+      "name": "Fares & Finance",
+      "short_name": "Fares",
+      "description": "Check earnings sparklines and whole-dollar tariff pricing",
+      "url": "./?open=stats"
+    },
+    {
+      "name": "Daily Contracts",
+      "short_name": "Contracts",
+      "description": "Track today's 4 transit contracts",
+      "url": "./?open=contracts"
+    }
+  ]
+}
