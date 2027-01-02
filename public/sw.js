@@ -1,4 +1,4 @@
-const CACHE_NAME = 'idle-transit-v0-16-0';
+const CACHE_NAME = 'idle-transit-v0-16-0-pwa';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -42,10 +42,11 @@ self.addEventListener('fetch', (event) => {
   const isHtmlNav =
     request.mode === 'navigate' ||
     url.pathname.endsWith('/') ||
-    url.pathname.endsWith('.html');
+    url.pathname.endsWith('.html') ||
+    url.pathname.endsWith('.webmanifest');
 
-  // Network-first for HTML navigations so users get fresh releases on first load,
-  // while falling back cleanly to cached HTML when offline.
+  // Network-first for HTML navigations and manifest so users get fresh releases on first load,
+  // while falling back cleanly to cached copies when offline.
   if (isHtmlNav) {
     event.respondWith(
       fetch(request)
