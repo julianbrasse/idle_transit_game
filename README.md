@@ -5,7 +5,7 @@ An offline-first, **zero-dark-patterns** idle public transit tycoon built with R
 **[Play Live on GitHub Pages](https://julianbrasse.github.io/idle_transit_game/)** | **[Map Studio](https://julianbrasse.github.io/idle_transit_game/map-builder.html)** | **[Download Android APK](https://github.com/julianbrasse/idle_transit_game/releases/latest)** | **[Wiki](https://github.com/julianbrasse/idle_transit_game/wiki)** | **[Discussions](https://github.com/julianbrasse/idle_transit_game/discussions)** | **[Issues](https://github.com/julianbrasse/idle_transit_game/issues)**
 
 ![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)
-![Version](https://img.shields.io/badge/Pre--release-v0.16.0-22D3EE.svg)
+![Version](https://img.shields.io/badge/Pre--release-v0.17.0-22D3EE.svg)
 
 ---
 
@@ -18,12 +18,12 @@ An offline-first, **zero-dark-patterns** idle public transit tycoon built with R
 
 ---
 
-## Highlights (`v0.16.0` Pre-release)
+## Highlights (`v0.17.0` Pre-release)
 
-- **Flat Per-Mode Station Pricing, Terrain & `-50%` Shared Infra:** Stations use flat per-mode prices (Bus `$300` → Elevated `$1,300`), corridors add terrain surcharges with a **`-50%` shared-corridor discount** and gentle line/depot scaling, and fares use **whole dollars** with clean **`5%` steps** (`+25% cap · +10% fare`, `+15% speed · -5% dwell`, `+25% clear · +5% xfer`).
-- **Unified Depot Build Tray & Mobile Build Polish:** Build and Move depots now live directly inside the unified Build Editor tray (floating banner removed). Duplicate tray hints are collapsed into one mode-aware hint, `Snap: Road` hides for non-road modes, the heatmap runs automatically inside Build Mode, and mobile (`<= 768px`) hides the Gazette strip & quick-bar while building.
-- **OD Connectivity Bonus & Multi-City Civic Mastery Perks:** Higher `OD Connected %` grants up to **`+30%` bonus fares**, and reaching **GW Lv 1 + 75% OD Connected** in any built-in city unlocks its permanent network-wide **Civic Mastery Perk** (tracked in **Worlds** and **City Status**).
-- **HUD Telemetry, Sorting & Delete Undo:** Renamed `Projected` → **`Fleet Ceiling`** and `Actual (15s)` → **`Actual (30s)`**, added **Prestige progress bars** (`Active Gateways`, `Lifetime Riders`, `Lifetime Cash`), **mode-aware Gateway icons**, **Quick-Bar pressure dots**, **Lines sorting** (`Code | Pressure | Income`), and a **5-second Undo toast** for station/depot demolition.
+- **Expanded UI Kit & Consistent Chrome:** Added `<SectionHeader>`, `<KpiGrid>`/`<KpiTile>`, `<PillChoiceGroup>`, `<ConfirmButton>`, `<KeyValueRow>`, and `<EmptyState>`, unifying buttons, confirmations, KPI tiles, and receipts across modals and inspectors.
+- **Interactive Dual-Axis Telemetry Charts:** Hover or tap any point on `5m | 1h | 24h` charts to scrub exact Cash/min (emerald, left axis) and Riders/min (cyan, right axis) with `Now · Avg · Peak` legends and sampling explainers.
+- **Streamlined Founding, Stop Cleanup & `+15%` Transfer Scaling:** Removed obsolete Bus/Tram and vehicle variant pickers from Founding, removed redundant `Pan` buttons from station rows, and raised interchange Station Level transfer bonus to a clean **`+15%` Transfer/lv**.
+- **Previous Highlights (`v0.16.0`):** Flat per-mode station pricing, `-50%` shared-corridor discount, whole-dollar fares, unified Depot Build Tray, OD Connectivity Bonus, Civic Mastery Perks, Prestige progress bars, and 5s Delete Undo toast.
 - **Previous Highlights (`v0.15.0`):** Unified **City Hub (`U`)**, **Traffic Signals & Calming** vs. **Surface Priority Lanes**, Tariff Policy 3-pill trade-off preview, multi-objective Scenario checklists, Save Slot Overwrite Confirmation modal.
 - **Previous Highlights (`v0.14.0`):** Per-station **OD Flows**, **Multi-Line Interchange Transfers**, automatic **Pedestrian Transfer Walkways (`<= 140px`)**, and OD telemetry (`OD Connected %`, `Transfers/min`, `Avg Trip Hops`).
 
@@ -57,7 +57,7 @@ npm run validate:map # Bundle scripts/validate-map.ts
 ```
 
 ### Android APK
-Signed deterministically with `android/community-debug.keystore` (`versionName` & `versionCode` parsed from `package.json`, e.g. `0.16.0` → `1600`):
+Signed deterministically with `android/community-debug.keystore` (`versionName` & `versionCode` parsed from `package.json`, e.g. `0.17.0` → `1700`):
 ```bash
 npm run android:sync
 cd android && ./gradlew assembleDebug
@@ -68,7 +68,7 @@ cd android && ./gradlew assembleDebug
 ## Documentation & Community
 
 - **[Wiki](https://github.com/julianbrasse/idle_transit_game/wiki)** — Economy formulas, all 24 vehicles, all 5 cities, and modding guide.
-- **[DESIGN.md](./DESIGN.md)**, **[STYLEGUIDE.md](./STYLEGUIDE.md)** & **[CHANGELOG.md](./CHANGELOG.md)** — Current `v0.16.0` architecture, visual design system, and release notes.
+- **[DESIGN.md](./DESIGN.md)**, **[STYLEGUIDE.md](./STYLEGUIDE.md)** & **[CHANGELOG.md](./CHANGELOG.md)** — Current `v0.17.0` architecture, visual design system, and release notes.
 - **[docs/MAP_STYLE_GUIDE.md](./docs/MAP_STYLE_GUIDE.md)** & **[community-maps/](./community-maps/)** — Submit custom maps via automated PR validation!
 - **[CONTRIBUTING.md](./CONTRIBUTING.md)** — Bug reports, balance PRs, and project rules.
 

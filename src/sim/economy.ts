@@ -512,7 +512,7 @@ export function getStationInterchangeMult(city: CityState, stationId: string): n
   const unifiedLvl = (st?.localBoostLevel ?? 0) + (st?.interchangeLevel ?? 0);
   const extraLines = Math.min(3, serving.length - 1);
   const hubBonus = Math.max(0, (city.hubLevel ?? 1) - 1) * 0.05;
-  let mult = 1 + extraLines * 0.2 + unifiedLvl * 0.12 + hubBonus;
+  let mult = 1 + extraLines * 0.2 + unifiedLvl * 0.15 + hubBonus;
   const hasSurface = serving.some((l) => MODE_META[l.mode].isSurfaceRoad);
   const hasRapid = serving.some((l) => !MODE_META[l.mode].isSurfaceRoad);
   if (hasSurface && hasRapid) mult += 0.25;

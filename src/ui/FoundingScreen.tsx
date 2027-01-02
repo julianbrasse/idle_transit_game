@@ -4,15 +4,14 @@ import {
   SCENARIO_DEFS,
   TRANSIT_COLORS,
   generateRandomIdentity,
-  getVariantsForMode,
 } from '../sim/catalog';
 import { getAllCities } from '../sim/cities';
 import { formatMoney } from '../sim/engine';
 import { getGlobalProfile } from '../sim/slots';
 import type { CityId, EmblemId, FoundingConfig, GameModeId } from '../sim/types';
 import { CityMapPreview } from './CityMapPreview';
-import { IconBus, IconCheck, IconEmblem, IconLock, IconMedal, IconTram } from './Icons';
-import { Badge, Button, ColorSwatchPicker, SegmentedTabs } from './kit';
+import { IconCheck, IconEmblem, IconLock, IconMedal } from './Icons';
+import { Badge, Button, Card, ColorSwatchPicker, SectionHeader, SegmentedTabs } from './kit';
 
 interface FoundingScreenProps {
   onLaunch: (config: FoundingConfig) => void;
@@ -39,8 +38,6 @@ export function FoundingScreen({
   const [scenarioId, setScenarioId] = useState<string>(SCENARIO_DEFS[0].id);
   const [unlimitedCash, setUnlimitedCash] = useState(true);
   const [cityId, setCityId] = useState<CityId>('vespera-bay');
-  const [mode, setMode] = useState<'bus' | 'tram'>('bus');
-  const [variantId, setVariantId] = useState('solaris-urbino-12');
 
   const allCities = getAllCities();
   const completedScenarios = new Set(getGlobalProfile().completedScenarioIds ?? []);
@@ -50,27 +47,12 @@ export function FoundingScreen({
       : null;
 
   const effectiveCityId: CityId = selectedScenario ? selectedScenario.cityId : cityId;
-  const effectiveMode: 'bus' | 'tram' = selectedScenario ? selectedScenario.startingMode : mode;
-  const variants = getVariantsForMode(effectiveMode).filter((v) => v.starterUnlocked);
-  const effectiveVariantId = variants.some((v) => v.id === variantId)
-    ? variantId
-    : variants[0]?.id ?? 'solaris-urbino-12';
-
-  const handleModeChange = (nextMode: 'bus' | 'tram') => {
-    if (selectedScenario) return;
-    setMode(nextMode);
-    const list = getVariantsForMode(nextMode).filter((v) => v.starterUnlocked);
-    setVariantId(list[0]?.id ?? 'solaris-urbino-12');
-  };
 
   const handleSelectScenario = (sid: string) => {
     setScenarioId(sid);
     const def = SCENARIO_DEFS.find((s) => s.id === sid);
     if (def) {
       setCityId(def.cityId);
-      setMode(def.startingMode);
-      const list = getVariantsForMode(def.startingMode).filter((v) => v.starterUnlocked);
-      setVariantId(list[0]?.id ?? 'solaris-urbino-12');
     }
   };
 
@@ -80,6 +62,10 @@ export function FoundingScreen({
     setEmblem(id.emblem);
     setLiveryColor(id.liveryColor);
   };
+
+  const startingMode = selectedScenario ? selectedScenario.startingMode : 'bus';
+  const startingVariantId =
+    startingMode === 'tram' ? 'stadler-tina' : 'solaris-urbino-12';
 
   return (
     <main className="founding-shell">
@@ -99,7 +85,7 @@ export function FoundingScreen({
             <a
               id="founding-map-studio-link"
               href="./map-builder.html"
-              className="btn-secondary btn-sm"
+              className="it-btn it-btn--surface it-btn--sm"
               style={{ textDecoration: 'none', flexShrink: 0 }}
             >
               Map Studio
@@ -107,13 +93,21 @@ export function FoundingScreen({
           </div>
         </header>
 
-        <section className="panel-block">
-          <div className="panel-row">
-            <span className="section-label">Game Mode</span>
-            {gameMode === 'hard' && <Badge tone="coral">1.35× Demand</Badge>}
-            {gameMode === 'smooth' && <Badge tone="emerald">All Unlocked</Badge>}
-            {gameMode === 'scenario' && <Badge tone="gold">{completedScenarios.size}/{SCENARIO_DEFS.length} Medals</Badge>}
-          </div>
+        <Card>
+          <SectionHeader
+            title="Game Mode"
+            right={
+              <>
+                {gameMode === 'hard' && <Badge tone="coral">1.35× Demand</Badge>}
+                {gameMode === 'smooth' && <Badge tone="emerald">All Unlocked</Badge>}
+                {gameMode === 'scenario' && (
+                  <Badge tone="gold">
+                    {completedScenarios.size}/{SCENARIO_DEFS.length} Medals
+                  </Badge>
+                )}
+              </>
+            }
+          />
           <SegmentedTabs<GameModeId>
             idPrefix="founding-gamemode"
             value={gameMode}
@@ -216,15 +210,17 @@ export function FoundingScreen({
               })}
             </div>
           )}
-        </section>
+        </Card>
 
-        <section className="panel-block">
-          <div className="panel-row">
-            <span className="section-label">Authority Identity</span>
-            <Button id="randomize-identity-btn" variant="surface" size="sm" onClick={handleRandomIdentity}>
-              Randomize
-            </Button>
-          </div>
+        <Card>
+          <SectionHeader
+            title="Authority Identity"
+            right={
+              <Button id="randomize-identity-btn" variant="surface" size="sm" onClick={handleRandomIdentity}>
+                Randomize
+              </Button>
+            }
+          />
           <input
             id="company-name-input"
             className="text-input"
@@ -262,17 +258,19 @@ export function FoundingScreen({
               />
             </div>
           </div>
-        </section>
+        </Card>
 
-        <section className="panel-block">
-          <div className="panel-row">
-            <span className="section-label">Starting City ({allCities.length})</span>
-            {selectedScenario && (
-              <Badge tone="gold">
-                <IconLock size={11} /> Locked by Scenario
-              </Badge>
-            )}
-          </div>
+        <Card>
+          <SectionHeader
+            title={`Starting City (${allCities.length})`}
+            right={
+              selectedScenario && (
+                <Badge tone="gold">
+                  <IconLock size={11} /> Locked by Scenario
+                </Badge>
+              )
+            }
+          />
           <div className="city-select-grid">
             {allCities.map((city) => {
               const isSelected = effectiveCityId === city.id;
@@ -302,108 +300,22 @@ export function FoundingScreen({
               );
             })}
           </div>
-        </section>
+        </Card>
 
-        <section className="panel-block">
-          <div className="panel-row">
-            <span className="section-label">Starting Transit Mode</span>
-            {selectedScenario && (
-              <Badge tone="gold">
-                <IconLock size={11} /> Locked: {effectiveMode.toUpperCase()}
-              </Badge>
-            )}
-          </div>
-          <div className="mode-toggle-grid">
-            <button
-              type="button"
-              id="select-mode-bus"
-              className={`mode-btn ${effectiveMode === 'bus' ? 'selected' : ''}`}
-              disabled={Boolean(selectedScenario && selectedScenario.startingMode !== 'bus')}
-              onClick={() => handleModeChange('bus')}
-            >
-              <IconBus size={18} />
-              Bus (B1)
-            </button>
-            <button
-              type="button"
-              id="select-mode-tram"
-              className={`mode-btn tram ${effectiveMode === 'tram' ? 'selected' : ''}`}
-              disabled={Boolean(selectedScenario && selectedScenario.startingMode !== 'tram')}
-              onClick={() => handleModeChange('tram')}
-            >
-              <IconTram size={18} />
-              Tram (T1)
-            </button>
-          </div>
-
-          <span className="section-label" style={{ marginTop: 6 }}>
-            Starting Vehicle Variant
-          </span>
-          <div className="variant-list">
-            {variants.map((v) => (
-              <button
-                key={v.id}
-                type="button"
-                id={`select-variant-${v.id}`}
-                className={`variant-card ${effectiveVariantId === v.id ? 'selected' : ''}`}
-                onClick={() => setVariantId(v.id)}
-              >
-                <div className="panel-row">
-                  <span style={{ fontWeight: 800, fontSize: 14, color: 'var(--text-primary)' }}>
-                    {v.name}
-                  </span>
-                  <span className="mono" style={{ fontSize: 12, color: 'var(--signal-amber)' }}>
-                    MAX {v.maxStops} STOPS
-                  </span>
-                </div>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{v.tagline}</div>
-                <div className="stat-bars">
-                  <div className="stat-cell">
-                    <span className="stat-name">Cap</span>
-                    <span className="stat-val">{v.capacity}</span>
-                    <div className="bar-track">
-                      <div className="bar-fill" style={{ width: `${Math.min(100, (v.capacity / 120) * 100)}%` }} />
-                    </div>
-                  </div>
-                  <div className="stat-cell">
-                    <span className="stat-name">Speed</span>
-                    <span className="stat-val">{v.speedMult.toFixed(2)}x</span>
-                    <div className="bar-track">
-                      <div className="bar-fill" style={{ width: `${Math.min(100, (v.speedMult / 1.5) * 100)}%`, background: 'var(--signal-emerald)' }} />
-                    </div>
-                  </div>
-                  <div className="stat-cell">
-                    <span className="stat-name">Stops</span>
-                    <span className="stat-val">{v.maxStops}</span>
-                    <div className="bar-track">
-                      <div className="bar-fill" style={{ width: `${Math.min(100, (v.maxStops / 12) * 100)}%`, background: 'var(--signal-amber)' }} />
-                    </div>
-                  </div>
-                  <div className="stat-cell">
-                    <span className="stat-name">Reliab.</span>
-                    <span className="stat-val">{v.reliability}%</span>
-                    <div className="bar-track">
-                      <div className="bar-fill" style={{ width: `${v.reliability}%`, background: 'var(--signal-sky)' }} />
-                    </div>
-                  </div>
-                </div>
-              </button>
-            ))}
-          </div>
-        </section>
-
-        <button
+        <Button
           id="launch-company-btn"
-          type="button"
-          className="btn-primary launch-btn"
+          variant="primary"
+          size="lg"
+          fullWidth
+          className="launch-btn"
           onClick={() =>
             onLaunch({
               companyName,
               emblem,
               liveryColor,
               startingCityId: effectiveCityId,
-              startingMode: effectiveMode,
-              startingVariantId: effectiveVariantId,
+              startingMode,
+              startingVariantId,
               gameMode,
               scenarioId: gameMode === 'scenario' ? scenarioId : undefined,
               unlimitedCash: gameMode === 'smooth' ? unlimitedCash : undefined,
@@ -413,7 +325,7 @@ export function FoundingScreen({
           {selectedScenario
             ? `Start Scenario: ${selectedScenario.name}`
             : `Launch ${allCities.find((c) => c.id === effectiveCityId)?.name} Operations`}
-        </button>
+        </Button>
         <div className="zero-dark-note">
           100% offline. Zero ads. Zero purchases. Zero artificial wait timers.
         </div>

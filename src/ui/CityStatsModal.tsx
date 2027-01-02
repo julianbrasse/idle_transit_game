@@ -26,7 +26,20 @@ import {
 import type { CityState, CompanyState, TariffModel, TariffPolicy, TransitMode } from '../sim/types';
 import { IconAnalytics, IconChevronDown, IconChevronUp, IconLock, IconMinus, IconPlus, ModeIcon } from './Icons';
 import { HistorySparkline } from './HistorySparkline';
-import { Badge, Button, Card, IconButton, Modal, SegmentedTabs } from './kit';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  IconButton,
+  KeyValueRow,
+  KpiGrid,
+  KpiTile,
+  Modal,
+  PillChoiceGroup,
+  SectionHeader,
+  SegmentedTabs,
+} from './kit';
 
 interface CityStatsModalProps {
   company: CompanyState;
@@ -95,102 +108,91 @@ export function CityStatsModal({
 
       {tab === 'morale' ? (
         <>
-          <div className="stats-kpi-grid">
-            <div className="stats-kpi">
-              <span className="stats-kpi-label">Happiness</span>
-              <span className="stats-kpi-val" style={{ color: city.morale < 45 ? 'var(--signal-crimson)' : city.morale < 65 ? 'var(--signal-amber)' : 'var(--signal-emerald)' }}>
-                {Math.round(city.morale)}%
-              </span>
-              <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Target {t.moraleTarget}%</span>
-            </div>
-            <div className="stats-kpi">
-              <span className="stats-kpi-label">Population</span>
-              <span className="stats-kpi-val">{Math.round((city.population ?? 120000) / 1000)}K</span>
-              <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{Math.round(city.population ?? 120000).toLocaleString()}</span>
-            </div>
-            <div className="stats-kpi">
-              <span className="stats-kpi-label">Tourism</span>
-              <span className="stats-kpi-val" style={{ color: 'var(--signal-gold)' }}>
-                {Math.round(city.tourismIndex ?? 25)}%
-              </span>
-              <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Fare boost</span>
-            </div>
-            <div className="stats-kpi">
-              <span className="stats-kpi-label">Traffic</span>
-              <span className="stats-kpi-val" style={{ color: t.trafficIndex >= 65 ? 'var(--signal-coral)' : t.trafficIndex >= 45 ? 'var(--signal-amber)' : 'var(--signal-emerald)' }}>
-                {Math.round(t.trafficIndex)}%
-              </span>
-              <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                {t.trafficIndex >= 65 ? 'Heavy jam' : t.trafficIndex >= 45 ? 'Moderate' : 'Flowing'}
-              </span>
-            </div>
-          </div>
+          <KpiGrid columns={4}>
+            <KpiTile
+              label="Happiness"
+              value={`${Math.round(city.morale)}%`}
+              sub={`Target ${t.moraleTarget}%`}
+              tone={city.morale < 45 ? 'coral' : city.morale < 65 ? 'gold' : 'emerald'}
+            />
+            <KpiTile
+              label="Population"
+              value={`${Math.round((city.population ?? 120000) / 1000)}K`}
+              sub={Math.round(city.population ?? 120000).toLocaleString()}
+            />
+            <KpiTile
+              label="Tourism"
+              value={`${Math.round(city.tourismIndex ?? 25)}%`}
+              sub="Fare boost"
+              tone="gold"
+            />
+            <KpiTile
+              label="Traffic"
+              value={`${Math.round(t.trafficIndex)}%`}
+              sub={t.trafficIndex >= 65 ? 'Heavy jam' : t.trafficIndex >= 45 ? 'Moderate' : 'Flowing'}
+              tone={t.trafficIndex >= 65 ? 'coral' : t.trafficIndex >= 45 ? 'gold' : 'emerald'}
+            />
+          </KpiGrid>
 
           <Card>
-            <div className="panel-row">
-              <span className="section-label">Network Telemetry</span>
-              <Badge tone="cyan">Live Mechanics</Badge>
-            </div>
-            <div className="stats-kpi-grid" style={{ marginTop: 2 }}>
-              <div className="stats-kpi">
-                <span className="stats-kpi-label">Boarding</span>
-                <span className="stats-kpi-val">{hiddenStats.boardingRatePerSec}/s</span>
-                <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Fleet Lv {city.fleetLevel ?? 1}</span>
-              </div>
-              <div className="stats-kpi">
-                <span className="stats-kpi-label">Stop Dwell</span>
-                <span className="stats-kpi-val">{hiddenStats.dwellTimeSec}s</span>
-                <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Normal platform</span>
-              </div>
-              <div className="stats-kpi">
-                <span className="stats-kpi-label">Traffic Relief</span>
-                <span className="stats-kpi-val" style={{ color: 'var(--signal-emerald)' }}>
-                  -{hiddenStats.trafficReliefPct}%
-                </span>
-                <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Stops + Lanes</span>
-              </div>
-              <div className="stats-kpi">
-                <span className="stats-kpi-label">Catchment</span>
-                <span className="stats-kpi-val">~{hiddenStats.baseCatchmentPx}m</span>
-                <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Walk radius</span>
-              </div>
-            </div>
-            <div className="stats-kpi-grid stats-kpi-grid--3" style={{ marginTop: 6 }}>
-              <div className="stats-kpi">
-                <span className="stats-kpi-label">OD Connected</span>
-                <span
-                  className="stats-kpi-val"
-                  style={{
-                    color:
-                      (t.odConnectedPct ?? 0) >= 85
-                        ? 'var(--signal-emerald)'
-                        : (t.odConnectedPct ?? 0) >= 50
-                          ? 'var(--signal-cyan)'
-                          : 'var(--signal-amber)',
-                  }}
-                >
-                  {Math.round(t.odConnectedPct ?? 0)}%
-                </span>
-                <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Reachable pairs</span>
-                <div style={{ marginTop: 4 }}>
-                  <Badge tone={odBonusPct > 0 ? 'emerald' : 'muted'}>+{odBonusPct}% Fares</Badge>
-                </div>
-              </div>
-              <div className="stats-kpi">
-                <span className="stats-kpi-label">Transfers/min</span>
-                <span className="stats-kpi-val" style={{ color: 'var(--signal-gold)' }}>
-                  {(t.transferRatePerMin ?? 0).toFixed(1)}/m
-                </span>
-                <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Interchange flow</span>
-              </div>
-              <div className="stats-kpi">
-                <span className="stats-kpi-label">Avg Trip Hops</span>
-                <span className="stats-kpi-val" style={{ color: 'var(--signal-cyan)' }}>
-                  {(t.avgTripHops ?? 1).toFixed(2)}
-                </span>
-                <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Shortest path</span>
-              </div>
-            </div>
+            <SectionHeader
+              title="Network Telemetry"
+              right={<Badge tone="cyan">Live Mechanics</Badge>}
+            />
+            <KpiGrid columns={4}>
+              <KpiTile
+                label="Boarding"
+                value={`${hiddenStats.boardingRatePerSec}/s`}
+                sub={`Fleet Lv ${city.fleetLevel ?? 1}`}
+              />
+              <KpiTile
+                label="Stop Dwell"
+                value={`${hiddenStats.dwellTimeSec}s`}
+                sub="Normal platform"
+              />
+              <KpiTile
+                label="Traffic Relief"
+                value={`-${hiddenStats.trafficReliefPct}%`}
+                sub="Stops + Lanes"
+                tone="emerald"
+              />
+              <KpiTile
+                label="Catchment"
+                value={`~${hiddenStats.baseCatchmentPx}m`}
+                sub="Walk radius"
+              />
+            </KpiGrid>
+            <KpiGrid columns={3}>
+              <KpiTile
+                label="OD Connected"
+                value={`${Math.round(t.odConnectedPct ?? 0)}%`}
+                sub={
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                    <span>Reachable pairs</span>
+                    <Badge tone={odBonusPct > 0 ? 'emerald' : 'muted'}>+{odBonusPct}% Fares</Badge>
+                  </span>
+                }
+                tone={
+                  (t.odConnectedPct ?? 0) >= 85
+                    ? 'emerald'
+                    : (t.odConnectedPct ?? 0) >= 50
+                      ? 'cyan'
+                      : 'gold'
+                }
+              />
+              <KpiTile
+                label="Transfers/min"
+                value={`${(t.transferRatePerMin ?? 0).toFixed(1)}/m`}
+                sub="Interchange flow"
+                tone="gold"
+              />
+              <KpiTile
+                label="Avg Trip Hops"
+                value={(t.avgTripHops ?? 1).toFixed(2)}
+                sub="Shortest path"
+                tone="cyan"
+              />
+            </KpiGrid>
           </Card>
 
           {onOpenCityHub && (
@@ -207,52 +209,48 @@ export function CityStatsModal({
           )}
 
           <Card>
-            <div className="panel-row">
-              <span className="section-label">Commuter Happiness Breakdown</span>
-              <Badge tone="emerald">Target {t.moraleTarget}%</Badge>
-            </div>
+            <SectionHeader
+              title="Commuter Happiness Breakdown"
+              right={<Badge tone="emerald">Target {t.moraleTarget}%</Badge>}
+            />
             <div className="factor-list">
               {(t.moraleFactors ?? []).map((f, idx) => (
-                <div key={idx} className="factor-row">
-                  <span style={{ color: 'var(--text-secondary)' }}>{f.label}</span>
-                  <span
-                    className="mono"
-                    style={{
-                      fontWeight: 800,
-                      color: f.delta > 0 ? 'var(--signal-emerald)' : f.delta < 0 ? 'var(--signal-coral)' : 'var(--text-primary)',
-                    }}
-                  >
-                    {f.delta > 0 ? `+${f.delta}` : f.delta}
-                  </span>
-                </div>
+                <KeyValueRow
+                  key={idx}
+                  label={f.label}
+                  value={f.delta > 0 ? `+${f.delta}` : f.delta}
+                  tone={f.delta > 0 ? 'emerald' : f.delta < 0 ? 'coral' : 'default'}
+                />
               ))}
             </div>
           </Card>
 
           <Card>
-            <div className="panel-row">
-              <span className="section-label">Active Fare Multipliers</span>
-              <Badge tone="cyan">{t.globalFareMult.toFixed(2)}× Total</Badge>
-            </div>
+            <SectionHeader
+              title="Active Fare Multipliers"
+              right={<Badge tone="cyan">{t.globalFareMult.toFixed(2)}× Total</Badge>}
+            />
             <div className="factor-list">
               {(t.fareBreakdown ?? []).map((f, idx) => (
-                <div key={idx} className="factor-row">
-                  <span style={{ color: 'var(--text-secondary)' }}>{f.label}</span>
-                  <span className="mono" style={{ fontWeight: 800, color: 'var(--signal-cyan)' }}>
-                    {f.mult.toFixed(2)}×
-                  </span>
-                </div>
+                <KeyValueRow
+                  key={idx}
+                  label={f.label}
+                  value={`${f.mult.toFixed(2)}×`}
+                  tone="cyan"
+                />
               ))}
             </div>
           </Card>
 
           <Card id="stats-mastery-perks-card">
-            <div className="panel-row">
-              <span className="section-label">Civic Mastery Perks</span>
-              <Badge tone={unlockedPerks.length > 0 ? 'emerald' : 'muted'}>
-                {unlockedPerks.length}/5 Active
-              </Badge>
-            </div>
+            <SectionHeader
+              title="Civic Mastery Perks"
+              right={
+                <Badge tone={unlockedPerks.length > 0 ? 'emerald' : 'muted'}>
+                  {unlockedPerks.length}/5 Active
+                </Badge>
+              }
+            />
             {unlockedPerks.length === 0 ? (
               <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
                 No mastery perks unlocked yet. Open <strong>Worlds</strong> to reach GW Lv 1 + 75% OD Connected in each city for permanent network bonuses.
@@ -260,12 +258,11 @@ export function CityStatsModal({
             ) : (
               <div className="factor-list">
                 {unlockedPerks.map((perk) => (
-                  <div key={perk.cityId} className="factor-row">
-                    <span style={{ fontWeight: 800, color: 'var(--signal-emerald)' }}>{perk.title}</span>
-                    <span className="mono" style={{ fontSize: 11.5, color: 'var(--text-primary)' }}>
-                      {perk.effectLabel}
-                    </span>
-                  </div>
+                  <KeyValueRow
+                    key={perk.cityId}
+                    label={<span style={{ color: 'var(--signal-emerald)' }}>{perk.title}</span>}
+                    value={perk.effectLabel}
+                  />
                 ))}
                 {unlockedPerks.length < 5 && (
                   <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
@@ -331,41 +328,40 @@ export function CityStatsModal({
         </>
       ) : (
         <>
-          <div className="stats-kpi-grid">
-            <div className="stats-kpi">
-              <span className="stats-kpi-label">Actual (30s)</span>
-              <span className="stats-kpi-val" style={{ color: 'var(--signal-emerald)' }}>
-                {formatRate(t.actualCashPerSec)}
-              </span>
-              <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Real fares paid</span>
-            </div>
-            <div className="stats-kpi">
-              <span className="stats-kpi-label">Fleet Ceiling</span>
-              <span className="stats-kpi-val" style={{ color: 'var(--signal-cyan)' }}>
-                {formatRate(t.projectedCashPerSec)}
-              </span>
-              <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Max active capacity</span>
-            </div>
-            <div className="stats-kpi">
-              <span className="stats-kpi-label">Hub Escrow</span>
-              <span className="stats-kpi-val" style={{ color: 'var(--signal-gold)' }}>
-                {formatMoney(city.hubPendingCash ?? 0)}
-              </span>
-              <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>{Math.round(city.hubQueue)} riders clearing</span>
-            </div>
-            <div className="stats-kpi">
-              <span className="stats-kpi-label">Fines</span>
-              <span className="stats-kpi-val" style={{ color: t.finesPerSec > 0 ? 'var(--signal-crimson)' : 'var(--text-secondary)' }}>
-                {formatRate(-t.finesPerSec)}
-              </span>
-              <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Total {formatMoney(city.lifetimeFinesPaid)}</span>
-            </div>
-          </div>
+          <KpiGrid columns={4}>
+            <KpiTile
+              label="Actual (30s)"
+              value={formatRate(t.actualCashPerSec)}
+              sub="Real fares paid"
+              tone="emerald"
+            />
+            <KpiTile
+              label="Fleet Ceiling"
+              value={formatRate(t.projectedCashPerSec)}
+              sub="Max active capacity"
+              tone="cyan"
+            />
+            <KpiTile
+              label="Hub Escrow"
+              value={formatMoney(city.hubPendingCash ?? 0)}
+              sub={`${Math.round(city.hubQueue)} riders clearing`}
+              tone="gold"
+            />
+            <KpiTile
+              label="Fines"
+              value={formatRate(-t.finesPerSec)}
+              sub={`Total ${formatMoney(city.lifetimeFinesPaid)}`}
+              tone={t.finesPerSec > 0 ? 'coral' : 'muted'}
+            />
+          </KpiGrid>
 
           <Card>
-            <div className="panel-row">
-              <span className="section-label">History Telemetry</span>
-              <Badge tone="cyan">{historyBadge}</Badge>
+            <SectionHeader
+              title="History Telemetry"
+              right={<Badge tone="cyan">{historyBadge}</Badge>}
+            />
+            <div className="it-spark-note">
+              Compares net fare revenue (green, left scale) against riders moved (cyan, right scale). Hover or tap the chart to inspect any point.
             </div>
             <SegmentedTabs<'5m' | '1h' | '24h'>
               idPrefix="history-range"
@@ -377,20 +373,22 @@ export function CityStatsModal({
                 { id: '24h', label: '24h' },
               ]}
             />
-            <HistorySparkline buckets={activeBuckets} label={historyRange} />
+            <HistorySparkline buckets={activeBuckets} range={historyRange} label={historyRange} />
           </Card>
 
           <Card>
-            <div className="panel-row">
-              <span className="section-label">Tariff Policy</span>
-              <Badge tone="gold">
-                {tariffPolicy.model === 'zone'
-                  ? `+${Math.round(GATEWAY_ZONE_BONUS * 100)}% Gateway Hub`
-                  : tariffPolicy.model === 'distance'
-                    ? `$${tariffPolicy.distanceRatePerKm.toFixed(2)}/km`
-                    : '+5 Happiness'}
-              </Badge>
-            </div>
+            <SectionHeader
+              title="Tariff Policy"
+              right={
+                <Badge tone="gold">
+                  {tariffPolicy.model === 'zone'
+                    ? `+${Math.round(GATEWAY_ZONE_BONUS * 100)}% Gateway Hub`
+                    : tariffPolicy.model === 'distance'
+                      ? `$${tariffPolicy.distanceRatePerKm.toFixed(2)}/km`
+                      : '+5 Happiness'}
+                </Badge>
+              }
+            />
             <SegmentedTabs<TariffModel>
               idPrefix="tariff-model"
               value={tariffPolicy.model}
@@ -408,19 +406,16 @@ export function CityStatsModal({
                 </div>
                 <div className="panel-row" style={{ gap: 6, flexWrap: 'wrap' }}>
                   <span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 700 }}>Extra Zone Step</span>
-                  <div className="pill-choice-row" style={{ width: 'auto' }}>
-                    {([0.2, 0.35, 0.5] as const).map((step) => (
-                      <button
-                        key={step}
-                        id={`tariff-zone-step-${Math.round(step * 100)}`}
-                        type="button"
-                        className={`pill-choice-btn ${tariffPolicy.extraZoneStep === step ? 'is-active active' : ''}`}
-                        onClick={() => onSetTariffPolicy?.({ extraZoneStep: step })}
-                      >
-                        +{Math.round(step * 100)}%
-                      </button>
-                    ))}
-                  </div>
+                  <PillChoiceGroup<0.2 | 0.35 | 0.5>
+                    ariaLabel="Extra zone step"
+                    value={tariffPolicy.extraZoneStep as 0.2 | 0.35 | 0.5}
+                    onChange={(step) => onSetTariffPolicy?.({ extraZoneStep: step })}
+                    options={([0.2, 0.35, 0.5] as const).map((step) => ({
+                      value: step,
+                      label: `+${Math.round(step * 100)}%`,
+                      id: `tariff-zone-step-${Math.round(step * 100)}`,
+                    }))}
+                  />
                 </div>
                 <div className="zone-tariff-grid">
                   {[
@@ -446,19 +441,16 @@ export function CityStatsModal({
                 </div>
                 <div className="panel-row" style={{ gap: 6, flexWrap: 'wrap' }}>
                   <span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 700 }}>Distance Rate</span>
-                  <div className="pill-choice-row" style={{ width: 'auto' }}>
-                    {([0.5, 1.0, 1.5] as const).map((rate) => (
-                      <button
-                        key={rate}
-                        id={`tariff-dist-rate-${Math.round(rate * 100)}`}
-                        type="button"
-                        className={`pill-choice-btn ${tariffPolicy.distanceRatePerKm === rate ? 'is-active active' : ''}`}
-                        onClick={() => onSetTariffPolicy?.({ distanceRatePerKm: rate })}
-                      >
-                        ${rate.toFixed(2)}/km
-                      </button>
-                    ))}
-                  </div>
+                  <PillChoiceGroup<0.5 | 1 | 1.5>
+                    ariaLabel="Distance rate"
+                    value={tariffPolicy.distanceRatePerKm as 0.5 | 1 | 1.5}
+                    onChange={(rate) => onSetTariffPolicy?.({ distanceRatePerKm: rate })}
+                    options={([0.5, 1.0, 1.5] as const).map((rate) => ({
+                      value: rate,
+                      label: `$${rate.toFixed(2)}/km`,
+                      id: `tariff-dist-rate-${Math.round(rate * 100)}`,
+                    }))}
+                  />
                 </div>
               </>
             )}
@@ -582,10 +574,17 @@ export function CityStatsModal({
           </Card>
 
           <Card>
-            <div className="panel-row">
-              <span className="section-label">Per-Line Fare Receipts</span>
-              <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Tap a line to inspect</span>
-            </div>
+            <SectionHeader
+              title="Per-Line Fare Receipts"
+              right={<span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Tap a line to inspect</span>}
+            />
+            {city.lines.length === 0 ? (
+              <EmptyState
+                compact
+                title="No active lines yet"
+                description="Create a line on the map to inspect per-line fare receipts."
+              />
+            ) : (
             <div className="factor-list">
               {city.lines.map((ln) => {
                 const receipt = getLineFareReceipt(city, company, ln);
@@ -617,42 +616,43 @@ export function CityStatsModal({
                     </button>
                     {isOpen && (
                       <div className="fare-receipt-body" id={`fare-receipt-body-${ln.code}`}>
-                        <div className="receipt-line">
-                          <span>Base ticket ({MODE_META[ln.mode].label})</span>
-                          <span className="mono">{formatFare(receipt.basePrice)}</span>
-                        </div>
-                        <div className="receipt-line">
-                          <span>Zone pass ({receipt.zoneLabel})</span>
-                          <span className="mono">{receipt.zoneMult.toFixed(2)}×</span>
-                        </div>
-                        <div className="receipt-line">
-                          <span>City &amp; global multipliers</span>
-                          <span className="mono">{receipt.globalMult.toFixed(2)}×</span>
-                        </div>
+                        <KeyValueRow
+                          label={`Base ticket (${MODE_META[ln.mode].label})`}
+                          value={formatFare(receipt.basePrice)}
+                        />
+                        <KeyValueRow
+                          label={`Zone pass (${receipt.zoneLabel})`}
+                          value={`${receipt.zoneMult.toFixed(2)}×`}
+                        />
+                        <KeyValueRow
+                          label="City & global multipliers"
+                          value={`${receipt.globalMult.toFixed(2)}×`}
+                        />
                         {receipt.rapidMult > 1.001 && (
-                          <div className="receipt-line">
-                            <span>Express Routing R&amp;D</span>
-                            <span className="mono">{receipt.rapidMult.toFixed(2)}×</span>
-                          </div>
+                          <KeyValueRow
+                            label="Express Routing R&D"
+                            value={`${receipt.rapidMult.toFixed(2)}×`}
+                          />
                         )}
                         {receipt.nightMult > 1.001 && (
-                          <div className="receipt-line">
-                            <span>Night surcharge</span>
-                            <span className="mono">{receipt.nightMult.toFixed(2)}×</span>
-                          </div>
+                          <KeyValueRow
+                            label="Night surcharge"
+                            value={`${receipt.nightMult.toFixed(2)}×`}
+                          />
                         )}
-                        <div className="receipt-line receipt-total">
-                          <span>Net fare / rider</span>
-                          <span className="mono" style={{ color: 'var(--signal-emerald)' }}>
-                            {formatFare(receipt.displayFare)}
-                          </span>
-                        </div>
+                        <KeyValueRow
+                          className="is-total"
+                          label="Net fare / rider"
+                          value={formatFare(receipt.displayFare)}
+                          tone="emerald"
+                        />
                       </div>
                     )}
                   </div>
                 );
               })}
             </div>
+            )}
           </Card>
         </>
       )}

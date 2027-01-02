@@ -3355,10 +3355,10 @@ export class WorldStage {
   }
 
   private renderStations(city: CityState): void {
-    const oldG = this.stationsLayer.getChildByName('stations-gfx') as Graphics | null;
+    const oldG = this.stationsLayer.getChildByLabel('stations-gfx') as Graphics | null;
     const g = oldG ?? new Graphics();
     if (!oldG) {
-      g.name = 'stations-gfx';
+      g.label = 'stations-gfx';
       this.stationsLayer.addChildAt(g, 0);
     }
     g.clear();

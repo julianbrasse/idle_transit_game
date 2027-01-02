@@ -519,14 +519,6 @@ export function CommandConsole({
                         )}
                       </div>
                       <div className="editor-station-actions">
-                        <Button
-                          variant="surface"
-                          size="sm"
-                          icon={<IconRecenter size={12} />}
-                          onClick={() => onFocusStation(st.id)}
-                        >
-                          Pan
-                        </Button>
                         {!st.isHub && (
                           <Button
                             variant={stLvl < 8 && city.cash >= expandCost ? 'primary' : 'surface'}

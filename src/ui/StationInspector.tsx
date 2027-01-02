@@ -35,7 +35,7 @@ import {
   IconTrash,
   IconWarning,
 } from './Icons';
-import { Badge, Button, IconButton, StatBar, UpgradeRow } from './kit';
+import { Badge, Button, ConfirmButton, IconButton, KpiGrid, KpiTile, StatBar, UpgradeRow } from './kit';
 
 const STATION_ROLE_META: Record<
   StationRole,
@@ -82,7 +82,6 @@ export function StationInspector({
   onUpgradeGateway,
   onSelectStation,
 }: StationInspectorProps) {
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [editingName, setEditingName] = useState(false);
   const [draftName, setDraftName] = useState(station.name);
 
@@ -241,58 +240,41 @@ export function StationInspector({
         </div>
       )}
 
-      <div className="inspector-metrics">
-        <span>
-          Load:{' '}
-          <strong
-            style={{
-              color:
-                fillPct >= 95
-                  ? 'var(--signal-crimson)'
-                  : fillPct >= 75
-                    ? 'var(--signal-amber)'
-                    : 'var(--signal-cyan)',
-            }}
-          >
-            {station.isHub
-              ? `${Math.round(city.hubQueue)}/${city.hubCapacity}`
-              : `${Math.round(station.queue)}/${station.capacity}`}{' '}
-            ({fillPct}%)
-          </strong>
-        </span>
+      <KpiGrid columns={station.isHub ? 3 : 4}>
+        <KpiTile
+          label="Load"
+          value={`${station.isHub ? Math.round(city.hubQueue) : Math.round(station.queue)}/${station.isHub ? city.hubCapacity : station.capacity}`}
+          sub={`${fillPct}% full`}
+          tone={fillPct >= 95 ? 'coral' : fillPct >= 75 ? 'gold' : 'cyan'}
+        />
         {!station.isHub && (
-          <span>
-            Demand: <strong>{station.effectiveDemandPerMin}/m</strong>
-          </span>
+          <KpiTile
+            label="Demand"
+            value={`${station.effectiveDemandPerMin}/m`}
+            sub={primaryLine ? `${primaryLine.code} ${lineUnitsCount}/${lineCap}` : undefined}
+          />
         )}
-        <span>
-          Catchment: <strong>~{catchmentM}m</strong>
-        </span>
-        <span>
-          Boarding: <strong>{hiddenStats.boardingRatePerSec}/s</strong>
-        </span>
-        {icMult > 1.0 && (
-          <Badge tone="emerald">
-            Transfer +{Math.round((icMult - 1) * 100)}%
-          </Badge>
-        )}
-        {primaryLine && (
-          <span>
-            {primaryLine.code}: <strong>{lineUnitsCount}/{lineCap} units</strong>
-            {lineUpgTotal > 0 ? ` · +${lineUpgTotal} upg` : ''}
-          </span>
-        )}
-        {station.alertLevel === 'critical' && (
-          <span style={{ color: 'var(--signal-coral)' }}>
-            Crisis in {Math.max(0, Math.ceil(CRISIS_GRACE_SEC - station.crisisTimer))}s
-          </span>
-        )}
-        {station.crisisActive && (
-          <span style={{ color: 'var(--signal-crimson)', fontWeight: 800 }}>
-            Fine {formatRate(-station.finePerSec)}
-          </span>
-        )}
-      </div>
+        <KpiTile
+          label="Catchment"
+          value={`~${catchmentM}m`}
+          sub={icMult > 1.0 ? `Transfer +${Math.round((icMult - 1) * 100)}%` : undefined}
+          tone={icMult > 1.0 ? 'emerald' : 'default'}
+        />
+        <KpiTile
+          label="Boarding"
+          value={`${hiddenStats.boardingRatePerSec}/s`}
+          sub={
+            station.crisisActive
+              ? `Fine ${formatRate(-station.finePerSec)}`
+              : station.alertLevel === 'critical'
+                ? `Crisis ${Math.max(0, Math.ceil(CRISIS_GRACE_SEC - station.crisisTimer))}s`
+                : lineUpgTotal > 0
+                  ? `+${lineUpgTotal} upg`
+                  : undefined
+          }
+          tone={station.crisisActive || station.alertLevel === 'critical' ? 'coral' : 'default'}
+        />
+      </KpiGrid>
 
       {walkLinks.length > 0 && (
         <div className="inspector-walk-links" aria-label="Pedestrian transfer walkways">
@@ -414,13 +396,13 @@ export function StationInspector({
                 ? `Max · Transfer +${Math.round((icMult - 1) * 100)}%`
                 : 'Max Capacity'
               : isInterchange
-                ? '+16 Cap · +12% Transfer'
+                ? '+16 Cap · +15% Transfer'
                 : '+16 Cap'
           }
           subtitle={
             isInterchange
               ? 'Higher Station Level raises platform capacity and interchange transfer fare bonus.'
-              : 'Connect 2+ lines to also earn +12% transfer fare bonus per Station Level.'
+              : 'Connect 2+ lines to also earn +15% transfer fare bonus per Station Level.'
           }
           costText={formatMoney(boostCost)}
           canAfford={city.cash >= boostCost}
@@ -457,26 +439,16 @@ export function StationInspector({
               Move
             </Button>
 
-            {!confirmDelete ? (
-              <Button
-                id="inspector-delete-btn"
-                variant="surface"
-                size="sm"
-                icon={<IconTrash size={13} />}
-                onClick={() => setConfirmDelete(true)}
-              >
-                Delete
-              </Button>
-            ) : (
-              <Button
-                id="inspector-confirm-delete-btn"
-                variant="danger"
-                size="sm"
-                onClick={() => onDeleteStation(station.id)}
-              >
-                Confirm (+{formatMoney(refund)})
-              </Button>
-            )}
+            <ConfirmButton
+              id="inspector-delete-btn"
+              confirmId="inspector-confirm-delete-btn"
+              label="Delete"
+              confirmLabel={`Confirm (+${formatMoney(refund)})`}
+              variant="surface"
+              size="sm"
+              icon={<IconTrash size={13} />}
+              onConfirm={() => onDeleteStation(station.id)}
+            />
 
             {(station.crisisActive || station.alertLevel === 'critical' || fillPct >= 75) && (
               <Button

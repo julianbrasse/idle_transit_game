@@ -2360,15 +2360,6 @@ export function GameShell({
             persistState(stateRef.current);
             forceUiSync();
           }}
-          onFocusStation={(stationId) => {
-            const st = city.stations.find((s) => s.id === stationId);
-            if (!st) return;
-            setSelectedDepotId(null);
-            stageRef.current?.setSelectedDepotId(null);
-            setSelectedDistrictId(null);
-            setSelectedStationId(stationId);
-            stageRef.current?.panTo(st.pos, 0.9);
-          }}
         />
       )}
       {activeModal === 'cities' && (

@@ -898,7 +898,9 @@ export function createNewGame(config: FoundingConfig, nowMs: number = Date.now()
     ? { ...scenarioDef.modifiers }
     : getDefaultRuleModifiers(gameMode, config.unlimitedCash);
   const startingCityId = scenarioDef ? scenarioDef.cityId : config.startingCityId;
-  const startingMode = scenarioDef ? scenarioDef.startingMode : config.startingMode;
+  const startingMode = scenarioDef ? scenarioDef.startingMode : (config.startingMode ?? 'bus');
+  const startingVariantId =
+    config.startingVariantId ?? (startingMode === 'tram' ? 'stadler-tina' : 'solaris-urbino-12');
   const baseTechModes: TransitMode[] =
     startingMode === 'tram' ? ['bus', 'tram'] : ['bus'];
   const unlockedTechModes: TransitMode[] = ruleModifiers.allUnlocked
@@ -944,7 +946,7 @@ export function createNewGame(config: FoundingConfig, nowMs: number = Date.now()
     cities[def.id] = createInitialCityState(
       def,
       isStart ? startingMode : 'bus',
-      isStart ? config.startingVariantId : 'solaris-urbino-12',
+      isStart ? startingVariantId : 'solaris-urbino-12',
       cleanName,
       isStart,
       nowMs,
@@ -3837,7 +3839,7 @@ export function boostStationPlatform(
   const servingCount = getLinesServingStation(city, st.id).length;
   const msg =
     servingCount >= 2
-      ? `${st.name} Station Lv ${st.localBoostLevel} (+16 Cap · +12% Transfer)`
+      ? `${st.name} Station Lv ${st.localBoostLevel} (+16 Cap · +15% Transfer)`
       : `${st.name} Station Lv ${st.localBoostLevel} (+16 Cap)`;
   return { ok: true, cost, events: [{ kind: 'upgrade', message: msg, pos: st.pos }] };
 }

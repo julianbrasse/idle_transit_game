@@ -1,4 +1,4 @@
-# Idle Transit — Style Guide (`v0.16.0`)
+# Idle Transit — Style Guide (`v0.17.0`)
 
 **Idle Transit** pairs two crisp cartographic control themes — **Midnight Metro Control** (default dark) and **Swiss Transit Atlas** (light) — deliberately rejecting default Material You / M3 app chrome, emojis, pastel bento boxes, decorative thick left borders, and CDN fonts.
 
@@ -43,7 +43,8 @@
 
 - **Zero undefined CSS variables:** Verified automatically in both Vitest (`src/sim/engine.test.ts`) and GitHub Actions CI (`.github/workflows/ci.yml`).
 - **Modular Stylesheets (`src/styles/`):** `tokens.css` → `kit.css` → `fonts.css` → `app.css` (`base.css`, `topbar.css`, `inspectors.css`, `console.css`, `modals.css`, `editor.css`) — pruned of dead legacy classes.
-- **Shared Primitives (`src/ui/kit/`):** `<Modal>`, `<UpgradeRow>` (single-line `Lv x/y` badge + explicit `Current → Next` delta), `<Button>` (`primary | accent | surface | danger`), `<IconButton>`, `<Badge>`, `<SegmentedTabs>`, `<ColorSwatchPicker>`, `<StatBar>`, `<Stack>`, `<Cluster>`.
+- **Shared Primitives (`src/ui/kit/`):** `<Modal>`, `<Card>`, `<UpgradeRow>` (single-line `Lv x/y` badge + explicit `Current → Next` delta), `<Button>` (`primary | accent | surface | danger`), `<IconButton>`, `<Badge>`, `<SegmentedTabs>`, `<ColorSwatchPicker>`, `<StatBar>`, `<Stack>`, `<Cluster>`, `<SectionHeader>`, `<KpiGrid>`/`<KpiTile>`, `<PillChoiceGroup>`, `<ConfirmButton>` (2-step armed danger action with `4s` auto-reset), `<KeyValueRow>`, and `<EmptyState>`.
+- **Interactive Dual-Axis Telemetry (`src/ui/HistorySparkline.tsx`):** Dual-series `Now · Avg · Peak` legends (emerald Cash/min left axis, cyan Riders/min right axis), unique gradient area fill, 3 dashed guide lines, pointer/touch crosshair scrubbing with relative time offset readout, sampling cadence footer (`5m` 10s, `1h` 2m avg, `24h` 1h avg), and `<EmptyState compact>` when collecting initial samples.
 - **Zero thick decorative `border-left` stripes** — use crisp `1px` hairlines, border tints, and semantic badges.
 - **Icons & App Icon:** `lucide-react` crisp stroke SVGs (zero emojis anywhere in UI strings) + borderless full-bleed dark slate tram-hub emblem (`public/icon.svg`, `192px`, `512px`, adaptive Android mipmaps on `#0A1320`).
 

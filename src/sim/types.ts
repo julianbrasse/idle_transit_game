@@ -815,8 +815,8 @@ export interface FoundingConfig {
   emblem: EmblemId;
   liveryColor: string;
   startingCityId: CityId;
-  startingMode: 'bus' | 'tram';
-  startingVariantId: string;
+  startingMode?: 'bus' | 'tram';
+  startingVariantId?: string;
   gameMode?: GameModeId;
   scenarioId?: string;
   unlimitedCash?: boolean;

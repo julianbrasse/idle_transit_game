@@ -1,10 +1,11 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { TRANSIT_COLORS } from '../../sim/catalog';
 import type { ColorOption } from '../../sim/types';
 import { IconClose } from '../Icons';
 
 export type ButtonVariant = 'primary' | 'accent' | 'surface' | 'danger';
 export type ButtonSize = 'sm' | 'md' | 'lg';
+export type ToneVariant = 'default' | 'cyan' | 'emerald' | 'gold' | 'coral' | 'muted';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
@@ -295,6 +296,241 @@ export function UpgradeRow({
       >
         {maxed ? 'Maxed' : lockedText ?? costText ?? 'Upgrade'}
       </Button>
+    </div>
+  );
+}
+
+interface SectionHeaderProps {
+  title: ReactNode;
+  icon?: ReactNode;
+  badge?: ReactNode;
+  right?: ReactNode;
+  className?: string;
+}
+
+export function SectionHeader({
+  title,
+  icon,
+  badge,
+  right,
+  className = '',
+}: SectionHeaderProps) {
+  return (
+    <div className={`it-section-head ${className}`.trim()}>
+      <div className="it-section-head-left">
+        {icon && <span className="it-section-head-icon">{icon}</span>}
+        <span className="it-section-head-title">{title}</span>
+        {badge}
+      </div>
+      {right && <div className="it-section-head-right">{right}</div>}
+    </div>
+  );
+}
+
+interface KpiGridProps {
+  columns?: 2 | 3 | 4;
+  className?: string;
+  children: ReactNode;
+}
+
+export function KpiGrid({ columns = 4, className = '', children }: KpiGridProps) {
+  return (
+    <div className={`it-kpi-grid it-kpi-grid--${columns} ${className}`.trim()}>
+      {children}
+    </div>
+  );
+}
+
+interface KpiTileProps {
+  label: string;
+  value: ReactNode;
+  sub?: ReactNode;
+  tone?: ToneVariant;
+  className?: string;
+}
+
+export function KpiTile({
+  label,
+  value,
+  sub,
+  tone = 'default',
+  className = '',
+}: KpiTileProps) {
+  return (
+    <div className={`it-kpi-tile ${className}`.trim()}>
+      <span className="it-kpi-label">{label}</span>
+      <span className={`it-kpi-val it-tone--${tone} mono`}>{value}</span>
+      {sub !== undefined && <span className="it-kpi-sub">{sub}</span>}
+    </div>
+  );
+}
+
+interface PillChoiceGroupProps<T extends string | number> {
+  id?: string;
+  options: Array<{ value: T; label: string; id?: string; disabled?: boolean }>;
+  value: T;
+  onChange: (val: T) => void;
+  idPrefix?: string;
+  compact?: boolean;
+  ariaLabel?: string;
+  className?: string;
+}
+
+export function PillChoiceGroup<T extends string | number>({
+  id,
+  options,
+  value,
+  onChange,
+  idPrefix,
+  compact = false,
+  ariaLabel,
+  className = '',
+}: PillChoiceGroupProps<T>) {
+  return (
+    <div
+      id={id}
+      className={`it-pill-group ${compact ? 'is-compact' : ''} ${className}`.trim()}
+      role="group"
+      aria-label={ariaLabel}
+    >
+      {options.map((opt) => {
+        const active = opt.value === value;
+        const optId = opt.id ?? (idPrefix ? `${idPrefix}-${opt.value}` : undefined);
+        return (
+          <button
+            key={String(opt.value)}
+            id={optId}
+            type="button"
+            disabled={opt.disabled}
+            aria-pressed={active}
+            className={`it-pill-btn ${active ? 'is-active' : ''}`}
+            onClick={() => onChange(opt.value)}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+interface ConfirmButtonProps {
+  id?: string;
+  confirmId?: string;
+  label: string;
+  confirmLabel: string;
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  icon?: ReactNode;
+  disabled?: boolean;
+  ariaLabel?: string;
+  timeoutMs?: number;
+  onConfirm: () => void;
+  className?: string;
+}
+
+export function ConfirmButton({
+  id,
+  confirmId,
+  label,
+  confirmLabel,
+  variant = 'surface',
+  size = 'sm',
+  icon,
+  disabled = false,
+  ariaLabel,
+  timeoutMs = 4000,
+  onConfirm,
+  className = '',
+}: ConfirmButtonProps) {
+  const [armed, setArmed] = useState(false);
+
+  useEffect(() => {
+    if (!armed) return;
+    const timer = window.setTimeout(() => setArmed(false), timeoutMs);
+    return () => window.clearTimeout(timer);
+  }, [armed, timeoutMs]);
+
+  useEffect(() => {
+    if (disabled && armed) setArmed(false);
+  }, [disabled, armed]);
+
+  return (
+    <Button
+      id={armed ? confirmId ?? id : id}
+      variant={armed ? 'danger' : variant}
+      size={size}
+      icon={armed ? undefined : icon}
+      disabled={disabled}
+      aria-label={armed ? `${confirmLabel}` : ariaLabel}
+      className={className}
+      onClick={() => {
+        if (!armed) {
+          setArmed(true);
+          return;
+        }
+        setArmed(false);
+        onConfirm();
+      }}
+    >
+      {armed ? confirmLabel : label}
+    </Button>
+  );
+}
+
+interface KeyValueRowProps {
+  label: ReactNode;
+  value: ReactNode;
+  sub?: ReactNode;
+  tone?: ToneVariant;
+  mono?: boolean;
+  className?: string;
+}
+
+export function KeyValueRow({
+  label,
+  value,
+  sub,
+  tone = 'default',
+  mono = true,
+  className = '',
+}: KeyValueRowProps) {
+  return (
+    <div className={`it-kv-row ${className}`.trim()}>
+      <div className="it-kv-left">
+        <span className="it-kv-label">{label}</span>
+        {sub !== undefined && <span className="it-kv-sub">{sub}</span>}
+      </div>
+      <span className={`it-kv-val it-tone--${tone} ${mono ? 'mono' : ''}`.trim()}>{value}</span>
+    </div>
+  );
+}
+
+interface EmptyStateProps {
+  id?: string;
+  icon?: ReactNode;
+  title: string;
+  description?: string;
+  action?: ReactNode;
+  compact?: boolean;
+  className?: string;
+}
+
+export function EmptyState({
+  id,
+  icon,
+  title,
+  description,
+  action,
+  compact = false,
+  className = '',
+}: EmptyStateProps) {
+  return (
+    <div id={id} className={`it-empty ${compact ? 'is-compact' : ''} ${className}`.trim()}>
+      {icon && <div className="it-empty-icon">{icon}</div>}
+      <div className="it-empty-title">{title}</div>
+      {description && <div className="it-empty-desc">{description}</div>}
+      {action && <div className="it-empty-action">{action}</div>}
     </div>
   );
 }

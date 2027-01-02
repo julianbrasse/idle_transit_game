@@ -10,7 +10,7 @@ import {
 import type { CityId, GameState } from '../sim/types';
 import { CityMapPreview } from './CityMapPreview';
 import { GatewayIcon, IconGlobe, IconLock, IconTransfer, IconUpload } from './Icons';
-import { Badge, Modal } from './kit';
+import { Badge, Button, Card, ConfirmButton, Modal, SectionHeader } from './kit';
 
 interface CitiesModalProps {
   state: GameState;
@@ -38,7 +38,6 @@ export function CitiesModal({
   const allCities = getAllCities();
   const mapInputRef = useRef<HTMLInputElement | null>(null);
   const [importMsg, setImportMsg] = useState<string | null>(null);
-  const [confirmResetCityId, setConfirmResetCityId] = useState<CityId | null>(null);
 
   return (
     <Modal
@@ -49,30 +48,30 @@ export function CitiesModal({
       closeLabel="Close Worlds"
     >
           {!switchingUnlocked && (
-            <div className="gateway-banner" id="cities-gateway-lock-banner">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 900, fontSize: 13, color: 'var(--signal-gold)' }}>
-                <IconLock size={15} />
-                International Travel Locked
-              </div>
+            <Card tone="gold" className="gateway-banner" id="cities-gateway-lock-banner">
+              <SectionHeader
+                title="International Travel Locked"
+                icon={<IconLock size={15} />}
+              />
               <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
                 Commission <strong>{activeDef.gateway.name}</strong> (Lv 1) in {activeDef.name} to unlock switching across all {allCities.length} cities, boost tourism fares, and wire funds.
               </div>
-              <button
+              <Button
                 id="focus-gateway-btn"
-                type="button"
-                className="btn-amber btn-sm"
+                variant="accent"
+                size="sm"
+                icon={<GatewayIcon kind={activeDef.gateway.kind} size={14} />}
                 onClick={onFocusGateway}
               >
-                <GatewayIcon kind={activeDef.gateway.kind} size={14} />
                 Go to {activeDef.gateway.name}
-              </button>
-            </div>
+              </Button>
+            </Card>
           )}
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <a
               id="cities-map-studio-link"
-              className="btn-primary btn-sm"
+              className="it-btn it-btn--primary it-btn--sm"
               style={{ textDecoration: 'none' }}
               href="./map-builder.html"
             >
@@ -97,15 +96,15 @@ export function CitiesModal({
               }}
             />
             {onImportCustomMap && (
-              <button
+              <Button
                 id="cities-import-map-btn"
-                type="button"
-                className="btn-secondary btn-sm"
+                variant="surface"
+                size="sm"
+                icon={<IconUpload size={13} />}
                 onClick={() => mapInputRef.current?.click()}
               >
-                <IconUpload size={13} />
                 Import Map (.json)
-              </button>
+              </Button>
             )}
             {importMsg && (
               <span style={{ fontSize: 11.5, color: 'var(--signal-cyan)' }}>{importMsg}</span>
@@ -134,13 +133,9 @@ export function CitiesModal({
             );
 
             return (
-              <div
+              <Card
                 key={def.id}
-                className="panel-block"
-                style={{
-                  padding: 10,
-                  borderColor: isActive ? 'var(--signal-cyan)' : undefined,
-                }}
+                tone={isActive ? 'highlight' : 'default'}
               >
                 <div className="city-modal-preview">
                   <CityMapPreview
@@ -221,11 +216,11 @@ export function CitiesModal({
                 )}
 
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <button
+                  <Button
                     id={`switch-city-${def.id}`}
-                    type="button"
-                    className={isActive || !switchingUnlocked ? 'btn-secondary btn-sm' : 'btn-primary btn-sm'}
-                    style={{ flex: 1 }}
+                    variant={isActive || !switchingUnlocked ? 'surface' : 'primary'}
+                    size="sm"
+                    fullWidth
                     disabled={isActive || !switchingUnlocked}
                     onClick={() => onSwitchCity(def.id)}
                   >
@@ -236,66 +231,37 @@ export function CitiesModal({
                         : c.founded
                           ? `Switch to ${def.name}`
                           : `Launch ${def.name}`}
-                  </button>
+                  </Button>
 
                   {!isActive && switchingUnlocked && (
-                    <button
+                    <Button
                       id={`wire-city-${def.id}`}
-                      type="button"
-                      className="btn-secondary btn-sm"
+                      variant="surface"
+                      size="sm"
+                      icon={<IconTransfer size={13} />}
                       disabled={!canWire}
                       onClick={() => onSendTransfer(state.activeCityId, def.id, wireChunk)}
                       title={`Remaining wire cap from ${activeDef.name}: ${formatMoney(remainingWire)}`}
                     >
-                      <IconTransfer size={13} />
                       {remainingWire > 0
                         ? `Wire ${formatMoney(wireChunk)} (${formatMoney(remainingWire)} left)`
                         : 'Wire Cap Reached'}
-                    </button>
+                    </Button>
                   )}
 
                   {onResetCity && c.founded && (
-                    confirmResetCityId === def.id ? (
-                      <div style={{ display: 'flex', gap: 4 }}>
-                        <button
-                          id={`confirm-reset-city-${def.id}`}
-                          type="button"
-                          className="btn-danger btn-sm"
-                          onClick={() => {
-                            onResetCity(def.id);
-                            setConfirmResetCityId(null);
-                          }}
-                          title="Wipes only this city to blank; keeps Research, Blueprints, modes, vehicles, Achievements, Prestige & other cities"
-                        >
-                          Confirm Reset
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-secondary btn-sm"
-                          onClick={() => setConfirmResetCityId(null)}
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        id={`reset-city-${def.id}`}
-                        type="button"
-                        className="btn-secondary btn-sm"
-                        onClick={() => setConfirmResetCityId(def.id)}
-                        title="Resets only this city to blank; keeps Research, Blueprints, modes, vehicles, Achievements, Prestige & other cities"
-                      >
-                        Reset City
-                      </button>
-                    )
+                    <ConfirmButton
+                      id={`reset-city-${def.id}`}
+                      confirmId={`confirm-reset-city-${def.id}`}
+                      label="Reset City"
+                      confirmLabel="Confirm Reset"
+                      variant="surface"
+                      size="sm"
+                      onConfirm={() => onResetCity(def.id)}
+                    />
                   )}
                 </div>
-                {confirmResetCityId === def.id && (
-                  <div style={{ fontSize: 11, color: 'var(--signal-amber)' }}>
-                    Resets only {def.name} to a blank city. Keeps Research, Blueprints, modes, vehicles, Achievements, Prestige &amp; other cities.
-                  </div>
-                )}
-              </div>
+              </Card>
             );
           })}
     </Modal>

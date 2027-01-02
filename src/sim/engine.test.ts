@@ -140,8 +140,8 @@ function createGameWithStarterLine(config: FoundingConfig, nowMs?: number): Game
   for (const def of CITY_LIST) {
     const city = state.cities[def.id];
     const isStart = def.id === state.activeCityId;
-    const mode = isStart ? config.startingMode : 'bus';
-    const variantId = isStart ? config.startingVariantId : 'solaris-urbino-12';
+    const mode = isStart ? (config.startingMode ?? 'bus') : 'bus';
+    const variantId = isStart ? (config.startingVariantId ?? 'solaris-urbino-12') : 'solaris-urbino-12';
     const meta = MODE_META[mode];
     const variant = getVariantById(variantId);
     const hub = city.stations.find((s) => s.isHub)!;

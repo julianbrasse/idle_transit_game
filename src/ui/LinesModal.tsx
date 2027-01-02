@@ -29,7 +29,7 @@ import {
   ModeIcon,
 } from './Icons';
 import { LineDetailsPanel } from './LineDetailsPanel';
-import { Badge, Button, IconButton, Modal, StatBar } from './kit';
+import { Badge, Button, EmptyState, IconButton, Modal, PillChoiceGroup, StatBar } from './kit';
 
 interface LinesModalProps {
   company: CompanyState;
@@ -171,28 +171,24 @@ export function LinesModal({
             );
           })}
         </div>
-        <div className="lines-sort-row" role="group" aria-label="Sort lines">
-          {(['code', 'pressure', 'income'] as const).map((s) => (
-            <button
-              key={s}
-              id={`lines-sort-${s}`}
-              type="button"
-              className={`pill-choice-btn ${sortMode === s ? 'is-active' : ''}`}
-              onClick={() => setSortMode(s)}
-            >
-              {s === 'code' ? 'Code' : s === 'pressure' ? 'Pressure' : 'Income'}
-            </button>
-          ))}
-        </div>
+        <PillChoiceGroup<'code' | 'pressure' | 'income'>
+          ariaLabel="Sort lines"
+          className="lines-sort-row"
+          value={sortMode}
+          onChange={setSortMode}
+          options={[
+            { value: 'code', label: 'Code', id: 'lines-sort-code' },
+            { value: 'pressure', label: 'Pressure', id: 'lines-sort-pressure' },
+            { value: 'income', label: 'Income', id: 'lines-sort-income' },
+          ]}
+        />
       </div>
 
       {visibleLines.length === 0 && (
-        <div
-          className="panel-block"
-          style={{ textAlign: 'center', fontSize: 13, color: 'var(--text-secondary)' }}
-        >
-          No {filterMode === 'all' ? '' : MODE_META[filterMode].shortLabel} lines open yet.
-        </div>
+        <EmptyState
+          compact
+          title={`No ${filterMode === 'all' ? '' : `${MODE_META[filterMode].shortLabel} `}lines open yet.`}
+        />
       )}
 
       {visibleLines.map((line) => {

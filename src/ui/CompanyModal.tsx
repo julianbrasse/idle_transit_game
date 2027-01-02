@@ -47,7 +47,19 @@ import {
   IconTrophy,
   IconUpload,
 } from './Icons';
-import { Button, Card, ColorSwatchPicker, StatBar, Modal, Badge } from './kit';
+import {
+  Badge,
+  Button,
+  Card,
+  ColorSwatchPicker,
+  ConfirmButton,
+  KpiGrid,
+  KpiTile,
+  Modal,
+  PillChoiceGroup,
+  SectionHeader,
+  StatBar,
+} from './kit';
 
 interface CompanyModalProps {
   state: GameState;
@@ -112,10 +124,7 @@ export function CompanyModal({
   const [importText, setImportText] = useState('');
   const [showPasteBox, setShowPasteBox] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
-  const [confirmReset, setConfirmReset] = useState(false);
-  const [confirmResetCity, setConfirmResetCity] = useState(false);
   const [slots, setSlots] = useState<SaveSlotMeta[]>(() => listSaveSlots());
-  const [confirmDeleteSlotId, setConfirmDeleteSlotId] = useState<string | null>(null);
   const [autoSnaps, setAutoSnaps] = useState<AutoBackupSnapshot[]>(() => loadAutoBackups());
   const [gistCfg, setGistCfg] = useState(() => loadGistSyncConfig());
   const [gistBusy, setGistBusy] = useState(false);
@@ -153,7 +162,6 @@ export function CompanyModal({
     if (ok) {
       const nextSlots = listSaveSlots();
       setSlots(nextSlots);
-      setConfirmDeleteSlotId(null);
       if (slotId === activeSlotId && nextSlots[0] && onLoadSlot) {
         onLoadSlot(nextSlots[0].slotId);
       }
@@ -309,7 +317,7 @@ export function CompanyModal({
       onClose={onClose}
       closeLabel="Close Settings and HQ"
     >
-          <div className="panel-block">
+          <Card>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <div
@@ -388,51 +396,53 @@ export function CompanyModal({
               <div className="settings-row settings-row-stack">
                 <span className="section-label" style={{ alignSelf: 'flex-start' }}>Preferences</span>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6, width: '100%' }}>
-                  <button id="settings-theme-btn" type="button" className="btn-secondary btn-sm" style={{ justifyContent: 'center' }} onClick={onToggleTheme}>
-                    {company.theme === 'dark' ? <IconSun size={14} /> : <IconMoon size={14} />}
+                  <Button id="settings-theme-btn" variant="surface" size="sm" fullWidth icon={company.theme === 'dark' ? <IconSun size={14} /> : <IconMoon size={14} />} onClick={onToggleTheme}>
                     {company.theme === 'dark' ? 'Light Theme' : 'Dark Theme'}
-                  </button>
-                  <button id="settings-mute-btn" type="button" className="btn-secondary btn-sm" style={{ justifyContent: 'center' }} onClick={onToggleMute}>
-                    {company.muted ? <IconMute size={14} /> : <IconSound size={14} />}
+                  </Button>
+                  <Button id="settings-mute-btn" variant="surface" size="sm" fullWidth icon={company.muted ? <IconMute size={14} /> : <IconSound size={14} />} onClick={onToggleMute}>
                     {company.muted ? 'Muted' : 'Sound On'}
-                  </button>
-                  <button id="settings-notif-btn" type="button" className="btn-secondary btn-sm" style={{ justifyContent: 'center' }} onClick={onToggleNotifications}>
+                  </Button>
+                  <Button id="settings-notif-btn" variant="surface" size="sm" fullWidth onClick={onToggleNotifications}>
                     {company.notificationsEnabled ? 'Alerts On' : 'Alerts Off'}
-                  </button>
+                  </Button>
                   {onToggleColorblind && (
-                    <button
+                    <Button
                       id="settings-colorblind-btn"
-                      type="button"
-                      className={`btn-secondary btn-sm ${company.colorblindPalette ? 'active' : ''}`}
-                      style={{ justifyContent: 'center', borderColor: company.colorblindPalette ? 'var(--signal-cyan)' : undefined }}
+                      variant={company.colorblindPalette ? 'primary' : 'surface'}
+                      size="sm"
+                      fullWidth
                       onClick={onToggleColorblind}
                     >
                       {company.colorblindPalette ? 'CB Palette: On' : 'CB Palette: Off'}
-                    </button>
+                    </Button>
                   )}
-                  <button id="settings-manual-btn" type="button" className="btn-secondary btn-sm" style={{ justifyContent: 'center', gridColumn: onReplayGuide ? undefined : '1 / -1' }} onClick={onOpenManual}>
-                    <IconBook size={14} />
+                  <Button
+                    id="settings-manual-btn"
+                    variant="surface"
+                    size="sm"
+                    fullWidth
+                    icon={<IconBook size={14} />}
+                    style={onReplayGuide ? undefined : { gridColumn: '1 / -1' }}
+                    onClick={onOpenManual}
+                  >
                     Field Manual
-                  </button>
+                  </Button>
                   {onReplayGuide && (
-                    <button id="settings-replay-guide-btn" type="button" className="btn-secondary btn-sm" style={{ justifyContent: 'center' }} onClick={onReplayGuide}>
+                    <Button id="settings-replay-guide-btn" variant="surface" size="sm" fullWidth onClick={onReplayGuide}>
                       Starter Guide
-                    </button>
+                    </Button>
                   )}
                   {company.gameMode === 'smooth' && onToggleUnlimitedCash && (
-                    <button
+                    <Button
                       id="settings-unlimited-cash-btn"
-                      type="button"
-                      className={`btn-secondary btn-sm ${company.ruleModifiers?.unlimitedCash ? 'active' : ''}`}
-                      style={{
-                        justifyContent: 'center',
-                        gridColumn: '1 / -1',
-                        borderColor: company.ruleModifiers?.unlimitedCash ? 'var(--signal-emerald)' : undefined,
-                      }}
+                      variant={company.ruleModifiers?.unlimitedCash ? 'accent' : 'surface'}
+                      size="sm"
+                      fullWidth
+                      style={{ gridColumn: '1 / -1' }}
                       onClick={onToggleUnlimitedCash}
                     >
                       Unlimited Cash: {company.ruleModifiers?.unlimitedCash ? 'On' : 'Off'}
-                    </button>
+                    </Button>
                   )}
                 </div>
               </div>
@@ -441,7 +451,7 @@ export function CompanyModal({
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6, width: '100%' }}>
                   <a
                     id="settings-map-studio-link"
-                    className="btn-primary btn-sm"
+                    className="it-btn it-btn--primary it-btn--sm it-btn--full"
                     style={{ textDecoration: 'none' }}
                     href="./map-builder.html"
                   >
@@ -466,15 +476,16 @@ export function CompanyModal({
                       }
                     }}
                   />
-                  <button
+                  <Button
                     id="import-map-file-btn"
-                    type="button"
-                    className="btn-secondary btn-sm"
+                    variant="surface"
+                    size="sm"
+                    fullWidth
+                    icon={<IconUpload size={14} />}
                     onClick={() => mapFileInputRef.current?.click()}
                   >
-                    <IconUpload size={14} />
                     Import Map (.json)
-                  </button>
+                  </Button>
                 </div>
               </div>
               <div className="settings-row">
@@ -489,7 +500,7 @@ export function CompanyModal({
                 <span className="section-label" style={{ alignSelf: 'flex-start', textAlign: 'left' }}>Community &amp; GitHub</span>
                 <div className="github-links-grid">
                   <a
-                    className="btn-secondary btn-sm github-link-btn"
+                    className="it-btn it-btn--surface it-btn--sm github-link-btn"
                     href="https://github.com/julianbrasse/idle_transit_game/wiki"
                     target="_blank"
                     rel="noopener noreferrer"
@@ -497,7 +508,7 @@ export function CompanyModal({
                     Wiki &amp; Docs
                   </a>
                   <a
-                    className="btn-secondary btn-sm github-link-btn"
+                    className="it-btn it-btn--surface it-btn--sm github-link-btn"
                     href="https://github.com/julianbrasse/idle_transit_game/issues/new?template=bug_report.yml"
                     target="_blank"
                     rel="noopener noreferrer"
@@ -505,7 +516,7 @@ export function CompanyModal({
                     Report Bug
                   </a>
                   <a
-                    className="btn-secondary btn-sm github-link-btn"
+                    className="it-btn it-btn--surface it-btn--sm github-link-btn"
                     href="https://github.com/julianbrasse/idle_transit_game/issues/new?template=feature_request.yml"
                     target="_blank"
                     rel="noopener noreferrer"
@@ -513,7 +524,7 @@ export function CompanyModal({
                     Feature Request
                   </a>
                   <a
-                    className="btn-secondary btn-sm github-link-btn"
+                    className="it-btn it-btn--surface it-btn--sm github-link-btn"
                     href="https://github.com/julianbrasse/idle_transit_game/discussions"
                     target="_blank"
                     rel="noopener noreferrer"
@@ -523,89 +534,87 @@ export function CompanyModal({
                 </div>
               </div>
             </div>
-          </div>
+          </Card>
 
           {/* Network Analytics Sparkline */}
-          <div className="panel-block" id="hq-analytics-panel">
-            <div className="panel-row">
-              <span className="section-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <IconAnalytics size={14} />
-                {cityDef.name} Analytics
-              </span>
-              <span className="mono" style={{ fontSize: 12, color: 'var(--signal-cyan)', fontWeight: 800 }}>
-                {formatRate(city.telemetry.netCashPerSec)}
-              </span>
+          <Card id="hq-analytics-panel">
+            <SectionHeader
+              title={`${cityDef.name} Analytics`}
+              icon={<IconAnalytics size={14} />}
+              right={<Badge tone="cyan">{formatRate(city.telemetry.netCashPerSec)}</Badge>}
+            />
+            <div className="it-spark-note">
+              Rolling 5-minute revenue (green) and ridership (cyan). Hover or tap to inspect any sample.
             </div>
-            <HistorySparkline buckets={city.historyBuckets} />
-            <div className="analytics-grid">
-              <div className="analytics-cell">
-                <span className="stat-name">Population</span>
-                <span className="mono" style={{ fontWeight: 800, color: 'var(--text-primary)' }}>
-                  {Math.round(city.population ?? 120000).toLocaleString()}
-                </span>
-              </div>
-              <div className="analytics-cell">
-                <span className="stat-name">Tourism</span>
-                <span className="mono" style={{ fontWeight: 800, color: 'var(--signal-gold)' }}>
-                  {Math.round(city.tourismIndex ?? 25)}% · GW L{city.gatewayLevel ?? 0}
-                </span>
-              </div>
-              <div className="analytics-cell">
-                <span className="stat-name">Interchanges</span>
-                <span className="mono" style={{ fontWeight: 800, color: 'var(--signal-emerald)' }}>
-                  +{city.telemetry.interchangeBonusPct ?? 0}%
-                </span>
-              </div>
-              <div className="analytics-cell">
-                <span className="stat-name">Company Prestige</span>
-                <span className="mono" style={{ fontWeight: 800, color: 'var(--signal-gold)' }}>
-                  ×{company.prestigeCount ?? 0} (+{(company.prestigeCount ?? 0) * 35}%)
-                </span>
-              </div>
-              <div className="analytics-cell">
-                <span className="stat-name">Busiest Stop</span>
-                <span style={{ fontWeight: 800, fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {busiestStation?.name ?? 'Hub'}
-                </span>
-              </div>
-              <div className="analytics-cell">
-                <span className="stat-name">Top Line</span>
-                <span style={{ fontWeight: 800, fontSize: 12, color: topLine?.color }}>
-                  {topLine ? `${topLine.code} (${formatMoney(topLineEntry?.[1] ?? 0)})` : '-'}
-                </span>
-              </div>
-            </div>
-          </div>
+            <HistorySparkline buckets={city.historyBuckets} range="5m" />
+            <KpiGrid columns={3}>
+              <KpiTile
+                label="Population"
+                value={Math.round(city.population ?? 120000).toLocaleString()}
+              />
+              <KpiTile
+                label="Tourism"
+                value={`${Math.round(city.tourismIndex ?? 25)}% · GW L${city.gatewayLevel ?? 0}`}
+                tone="gold"
+              />
+              <KpiTile
+                label="Interchanges"
+                value={`+${city.telemetry.interchangeBonusPct ?? 0}%`}
+                tone="emerald"
+              />
+              <KpiTile
+                label="Company Prestige"
+                value={`×${company.prestigeCount ?? 0} (+${(company.prestigeCount ?? 0) * 35}%)`}
+                tone="gold"
+              />
+              <KpiTile
+                label="Busiest Stop"
+                value={busiestStation?.name ?? 'Hub'}
+              />
+              <KpiTile
+                label="Top Line"
+                value={
+                  topLine ? (
+                    <span style={{ color: topLine.color }}>
+                      {topLine.code} ({formatMoney(topLineEntry?.[1] ?? 0)})
+                    </span>
+                  ) : (
+                    '-'
+                  )
+                }
+              />
+            </KpiGrid>
+          </Card>
 
           {/* Research Tree & Prestige Shortcut */}
-          <div className="panel-block" style={{ borderColor: 'rgba(34, 211, 238, 0.35)' }}>
+          <Card tone="highlight">
             <div className="panel-row">
               <div style={{ minWidth: 0 }}>
-                <div className="section-label" style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--signal-cyan)' }}>
-                  <IconResearch size={14} />
-                  Research Tree &amp; Prestige
-                </div>
+                <SectionHeader
+                  title="Research Tree & Prestige"
+                  icon={<IconResearch size={14} />}
+                />
                 <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
                   {totalRanks}/{maxRanks} Research ranks · {(company.unlockedVariantIds ?? []).length}/24 vehicle models
                 </div>
               </div>
-              <button
+              <Button
                 id="company-open-research-btn"
-                type="button"
-                className="btn-primary btn-sm"
+                variant="primary"
+                size="sm"
                 onClick={onOpenResearch}
               >
                 Open Tree
-              </button>
+              </Button>
             </div>
-          </div>
+          </Card>
 
           {/* 8 Hard 5-Tier Achievements (I–V) */}
-          <div className="panel-block" id="hq-achievements-panel">
-            <div className="section-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <IconTrophy size={14} />
-              Tiered Achievements ({unlockedAchTiers}/{totalAchTiers} tiers)
-            </div>
+          <Card id="hq-achievements-panel">
+            <SectionHeader
+              title={`Tiered Achievements (${unlockedAchTiers}/${totalAchTiers} tiers)`}
+              icon={<IconTrophy size={14} />}
+            />
             {ACHIEVEMENTS.map((ach) => {
               const tierDone = Math.min(ach.tiers.length, company.achievementTiers?.[ach.id] ?? 0);
               const maxed = tierDone >= ach.tiers.length;
@@ -660,25 +669,27 @@ export function CompanyModal({
                 </div>
               );
             })}
-          </div>
+          </Card>
 
           {(onLoadSlot || onNewSlot) && (
-            <div className="panel-block" id="hq-save-slots-panel">
-              <div className="panel-row">
-                <span className="section-label">Save Slots ({slots.length}/{MAX_SAVE_SLOTS})</span>
-                {onNewSlot && (
-                  <Button
-                    id="new-save-slot-btn"
-                    variant="primary"
-                    size="sm"
-                    icon={<IconPlus size={13} />}
-                    disabled={slots.length >= MAX_SAVE_SLOTS}
-                    onClick={onNewSlot}
-                  >
-                    New Slot
-                  </Button>
-                )}
-              </div>
+            <Card id="hq-save-slots-panel">
+              <SectionHeader
+                title={`Save Slots (${slots.length}/${MAX_SAVE_SLOTS})`}
+                right={
+                  onNewSlot && (
+                    <Button
+                      id="new-save-slot-btn"
+                      variant="primary"
+                      size="sm"
+                      icon={<IconPlus size={13} />}
+                      disabled={slots.length >= MAX_SAVE_SLOTS}
+                      onClick={onNewSlot}
+                    >
+                      New Slot
+                    </Button>
+                  )
+                }
+              />
               <div className="slots-list">
                 {slots.map((slot) => {
                   const isActive = slot.slotId === activeSlotId;
@@ -735,38 +746,28 @@ export function CompanyModal({
                         >
                           Clone
                         </Button>
-                        {confirmDeleteSlotId === slot.slotId ? (
-                          <Button
-                            id={`slot-confirm-delete-${slot.slotId}`}
-                            size="sm"
-                            variant="danger"
-                            onClick={() => handleDeleteSlot(slot.slotId)}
-                          >
-                            Confirm
-                          </Button>
-                        ) : (
-                          <Button
-                            id={`slot-delete-${slot.slotId}`}
-                            size="sm"
-                            variant="danger"
-                            icon={<IconTrash size={12} />}
-                            disabled={slots.length <= 1}
-                            onClick={() => setConfirmDeleteSlotId(slot.slotId)}
-                            aria-label={`Delete slot ${slot.companyName}`}
-                          >
-                            Delete
-                          </Button>
-                        )}
+                        <ConfirmButton
+                          id={`slot-delete-${slot.slotId}`}
+                          confirmId={`slot-confirm-delete-${slot.slotId}`}
+                          label="Delete"
+                          confirmLabel="Confirm"
+                          variant="danger"
+                          size="sm"
+                          icon={<IconTrash size={12} />}
+                          disabled={slots.length <= 1}
+                          ariaLabel={`Delete slot ${slot.companyName}`}
+                          onConfirm={() => handleDeleteSlot(slot.slotId)}
+                        />
                       </div>
                     </div>
                   );
                 })}
               </div>
-            </div>
+            </Card>
           )}
 
-          <div className="panel-block" id="hq-backups-panel">
-            <div className="section-label">Offline Save Backup</div>
+          <Card id="hq-backups-panel">
+            <SectionHeader title="Offline Save Backup" />
             <input
               ref={fileInputRef}
               id="import-save-file-input"
@@ -776,61 +777,59 @@ export function CompanyModal({
               onChange={handleImportFile}
             />
             <div className="backup-grid">
-              <button
+              <Button
                 id="export-save-file-btn"
-                type="button"
-                className="btn-primary btn-sm"
+                variant="primary"
+                size="sm"
+                icon={<IconDownload size={14} />}
                 onClick={handleExportFile}
               >
-                <IconDownload size={14} />
                 Export File
-              </button>
-              <button
+              </Button>
+              <Button
                 id="import-save-file-btn"
-                type="button"
-                className="btn-secondary btn-sm"
+                variant="surface"
+                size="sm"
+                icon={<IconUpload size={14} />}
                 onClick={() => fileInputRef.current?.click()}
               >
-                <IconUpload size={14} />
                 Import File
-              </button>
-              <button type="button" className="btn-secondary btn-sm" onClick={handleCopyExport}>
+              </Button>
+              <Button variant="surface" size="sm" onClick={handleCopyExport}>
                 Copy JSON
-              </button>
-              <button id="toggle-paste-json-btn" type="button" className="btn-secondary btn-sm" onClick={() => setShowPasteBox((v) => !v)}>
+              </Button>
+              <Button id="toggle-paste-json-btn" variant="surface" size="sm" onClick={() => setShowPasteBox((v) => !v)}>
                 {showPasteBox ? 'Hide Paste' : 'Paste JSON'}
-              </button>
+              </Button>
             </div>
 
             {onSetAutoBackupCadence && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 4 }}>
                 <div className="panel-row">
                   <span style={{ fontSize: 12, fontWeight: 700 }}>Auto-Backup Schedule</span>
-                  <button
+                  <Button
                     id="backup-snapshot-now-btn"
-                    type="button"
-                    className="btn-secondary btn-sm"
+                    variant="surface"
+                    size="sm"
                     onClick={handleSnapshotNow}
                   >
                     Save Snapshot
-                  </button>
+                  </Button>
                 </div>
-                <div className="pill-choice-row" id="backup-cadence-row">
-                  {(['off', 'daily', 'weekly', 'monthly'] as AutoBackupCadence[]).map((cad) => (
-                    <button
-                      key={cad}
-                      id={`backup-cadence-${cad}`}
-                      type="button"
-                      className={`pill-choice-btn ${(company.autoBackupCadence ?? 'off') === cad ? 'active' : ''}`}
-                      onClick={() => {
-                        onSetAutoBackupCadence(cad);
-                        setFeedback(`Auto-backup set to ${cad}.`);
-                      }}
-                    >
-                      {cad[0].toUpperCase() + cad.slice(1)}
-                    </button>
-                  ))}
-                </div>
+                <PillChoiceGroup<AutoBackupCadence>
+                  id="backup-cadence-row"
+                  ariaLabel="Auto-backup cadence"
+                  value={company.autoBackupCadence ?? 'off'}
+                  onChange={(cad) => {
+                    onSetAutoBackupCadence(cad);
+                    setFeedback(`Auto-backup set to ${cad}.`);
+                  }}
+                  options={(['off', 'daily', 'weekly', 'monthly'] as AutoBackupCadence[]).map((cad) => ({
+                    value: cad,
+                    label: cad[0].toUpperCase() + cad.slice(1),
+                    id: `backup-cadence-${cad}`,
+                  }))}
+                />
                 {autoSnaps.length > 0 && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }} id="backup-snapshots-list">
                     {autoSnaps.map((snap) => (
@@ -843,13 +842,13 @@ export function CompanyModal({
                             {snap.companyName} · {Math.max(1, Math.round(snap.sizeBytes / 1024))} KB
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          className="btn-secondary btn-sm"
+                        <Button
+                          variant="surface"
+                          size="sm"
                           onClick={() => handleRestoreSnap(snap)}
                         >
                           Restore
-                        </button>
+                        </Button>
                       </div>
                     ))}
                   </div>
@@ -872,9 +871,9 @@ export function CompanyModal({
               </div>
             )}
             {feedback && <div style={{ fontSize: 12, color: 'var(--signal-cyan)' }}>{feedback}</div>}
-          </div>
+          </Card>
 
-          <details className="panel-block gist-details" id="hq-gist-sync-panel">
+          <details className="it-card gist-details" id="hq-gist-sync-panel">
             <summary className="gist-summary">
               <span className="section-label" style={{ margin: 0 }}>Cloud Sync (GitHub Gist · Optional)</span>
               <span className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
@@ -910,26 +909,26 @@ export function CompanyModal({
                 }}
               />
               <div style={{ display: 'flex', gap: 8 }}>
-                <button
+                <Button
                   id="gist-push-btn"
-                  type="button"
-                  className="btn-secondary btn-sm"
-                  style={{ flex: 1 }}
+                  variant="surface"
+                  size="sm"
+                  fullWidth
                   disabled={gistBusy || !gistCfg.token.trim()}
                   onClick={handleGistPush}
                 >
                   {gistBusy ? 'Syncing...' : 'Push to Gist'}
-                </button>
-                <button
+                </Button>
+                <Button
                   id="gist-pull-btn"
-                  type="button"
-                  className="btn-secondary btn-sm"
-                  style={{ flex: 1 }}
+                  variant="surface"
+                  size="sm"
+                  fullWidth
                   disabled={gistBusy || !gistCfg.gistId.trim()}
                   onClick={handleGistPull}
                 >
                   {gistBusy ? 'Syncing...' : 'Pull from Gist'}
-                </button>
+                </Button>
               </div>
               {gistCfg.lastSyncUtcMs && (
                 <div className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
@@ -940,7 +939,7 @@ export function CompanyModal({
           </details>
 
           {onResetCity && (
-            <div className="panel-block">
+            <Card>
               <div className="panel-row" style={{ gap: 8 }}>
                 <div>
                   <div style={{ fontWeight: 800, fontSize: 13 }}>Reset {cityDef.name}</div>
@@ -948,42 +947,20 @@ export function CompanyModal({
                     Resets only this city to blank. Keeps Research, Blueprints, modes, vehicles, Achievements, Prestige &amp; other cities.
                   </div>
                 </div>
-                {!confirmResetCity ? (
-                  <button
-                    id="settings-reset-city-btn"
-                    type="button"
-                    className="btn-secondary btn-sm"
-                    onClick={() => setConfirmResetCity(true)}
-                  >
-                    Reset City
-                  </button>
-                ) : (
-                  <div style={{ display: 'flex', gap: 4 }}>
-                    <button
-                      id="settings-confirm-reset-city-btn"
-                      type="button"
-                      className="btn-danger btn-sm"
-                      onClick={() => {
-                        onResetCity(city.cityId);
-                        setConfirmResetCity(false);
-                      }}
-                    >
-                      Confirm
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-secondary btn-sm"
-                      onClick={() => setConfirmResetCity(false)}
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                )}
+                <ConfirmButton
+                  id="settings-reset-city-btn"
+                  confirmId="settings-confirm-reset-city-btn"
+                  label="Reset City"
+                  confirmLabel="Confirm"
+                  variant="surface"
+                  size="sm"
+                  onConfirm={() => onResetCity(city.cityId)}
+                />
               </div>
-            </div>
+            </Card>
           )}
 
-          <div className="panel-block">
+          <Card tone="danger">
             <div className="panel-row">
               <div>
                 <div style={{ fontWeight: 800, fontSize: 13 }}>Reset Save Data</div>
@@ -991,17 +968,17 @@ export function CompanyModal({
                   Starts a fresh company from the Founding screen.
                 </div>
               </div>
-              {!confirmReset ? (
-                <button type="button" className="btn-danger btn-sm" onClick={() => setConfirmReset(true)}>
-                  Reset
-                </button>
-              ) : (
-                <button type="button" className="btn-danger btn-sm" onClick={onResetGame}>
-                  Confirm Wipe
-                </button>
-              )}
+              <ConfirmButton
+                id="settings-reset-save-btn"
+                confirmId="settings-confirm-wipe-btn"
+                label="Reset"
+                confirmLabel="Confirm Wipe"
+                variant="danger"
+                size="sm"
+                onConfirm={onResetGame}
+              />
             </div>
-          </div>
+          </Card>
     </Modal>
 
     {pendingOverwrite && incomingCompany && (

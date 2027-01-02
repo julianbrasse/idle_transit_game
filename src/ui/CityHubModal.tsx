@@ -45,7 +45,6 @@ interface CityHubModalProps {
   onFocusDepot: (depotId: string) => void;
   onStartBuildDepot: () => void;
   onUpgradeStation: (stationId: string) => void;
-  onFocusStation: (stationId: string) => void;
 }
 
 const RESTRICTION_BADGE_MAP: Record<
@@ -82,7 +81,6 @@ export function CityHubModal({
   onFocusDepot,
   onStartBuildDepot,
   onUpgradeStation,
-  onFocusStation,
 }: CityHubModalProps) {
   const [tab, setTab] = useState<CityHubTab>(initialTab);
   const cityDef = getCityDef(city.cityId);
@@ -511,18 +509,6 @@ export function CityHubModal({
                           <Badge tone="cyan">Central Hub</Badge>
                           <Badge tone="muted">{Math.round(st.queue)}/{st.capacity} ({fillPct}%)</Badge>
                         </div>
-                        <Button
-                          id={`city-hub-pan-station-${st.id}`}
-                          size="sm"
-                          variant="surface"
-                          icon={<IconRecenter size={12} />}
-                          onClick={() => {
-                            onClose();
-                            onFocusStation(st.id);
-                          }}
-                        >
-                          Pan
-                        </Button>
                       </div>
                       <StatBar pct={fillPct} color={fillColor} height={4} />
                       <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
@@ -545,18 +531,6 @@ export function CityHubModal({
                           {Math.round(st.queue)}/{st.capacity} ({fillPct}%)
                         </Badge>
                       </div>
-                      <Button
-                        id={`city-hub-pan-station-${st.id}`}
-                        size="sm"
-                        variant="surface"
-                        icon={<IconRecenter size={12} />}
-                        onClick={() => {
-                          onClose();
-                          onFocusStation(st.id);
-                        }}
-                      >
-                        Pan
-                      </Button>
                     </div>
                     <StatBar pct={fillPct} color={fillColor} height={4} />
                     <UpgradeRow
@@ -566,8 +540,8 @@ export function CityHubModal({
                       maxLevel={MAX_STATION_LEVEL}
                       deltaText={
                         isMax
-                          ? `Cap ${st.capacity} · Maxed${isInterchange ? ' · +12%/lv Xfer' : ''}`
-                          : `Cap ${st.capacity} → ${st.capacity + capPerStationLv} (+${capPerStationLv})${isInterchange ? ' · +12% Xfer' : ''}`
+                          ? `Cap ${st.capacity} · Maxed${isInterchange ? ' · +15%/lv Xfer' : ''}`
+                          : `Cap ${st.capacity} → ${st.capacity + capPerStationLv} (+${capPerStationLv})${isInterchange ? ' · +15% Xfer' : ''}`
                       }
                       subtitle={
                         servingLines.length > 0

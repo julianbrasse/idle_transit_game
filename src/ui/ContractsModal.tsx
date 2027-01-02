@@ -2,7 +2,7 @@ import { DAILY_SWEEP_BONUS } from '../sim/catalog';
 import { formatMoney, getLocalDateKey } from '../sim/engine';
 import type { CityState, CompanyState } from '../sim/types';
 import { IconCheck, IconContracts, IconPrestige } from './Icons';
-import { Modal } from './kit';
+import { Badge, Button, Card, Modal, SectionHeader, StatBar } from './kit';
 
 interface ContractsModalProps {
   company: CompanyState;
@@ -13,11 +13,11 @@ interface ContractsModalProps {
   onClaimSweep: () => void;
 }
 
-const TIER_LABEL: Record<string, { label: string; color: string }> = {
-  easy: { label: 'Easy', color: 'var(--signal-emerald)' },
-  standard: { label: 'Standard', color: 'var(--signal-cyan)' },
-  hard: { label: 'Hard', color: 'var(--signal-amber)' },
-  major: { label: 'Major', color: 'var(--signal-gold)' },
+const TIER_LABEL: Record<string, { label: string; tone: 'emerald' | 'cyan' | 'gold' }> = {
+  easy: { label: 'Easy', tone: 'emerald' },
+  standard: { label: 'Standard', tone: 'cyan' },
+  hard: { label: 'Hard', tone: 'gold' },
+  major: { label: 'Major', tone: 'gold' },
 };
 
 export function ContractsModal({
@@ -53,154 +53,126 @@ export function ContractsModal({
       onClose={onClose}
       closeLabel="Close Daily Contracts"
     >
-          <div className="panel-row" style={{ gap: 8, alignItems: 'center' }}>
-            <div style={{ fontSize: 12, color: 'var(--text-secondary)', flex: 1 }}>
-              4 contracts refresh each calendar day — no infinite respawn. Complete all 4 for the Daily Sweep Bonus.
-            </div>
-            <span className="pill-badge mono" style={{ flexShrink: 0 }}>
-              {claimedCount}/{totalCount} today
-            </span>
-          </div>
+      <div className="panel-row" style={{ gap: 8, alignItems: 'center' }}>
+        <div style={{ fontSize: 12, color: 'var(--text-secondary)', flex: 1 }}>
+          4 contracts refresh each calendar day — no infinite respawn. Complete all 4 for the Daily Sweep Bonus.
+        </div>
+        <Badge tone="cyan">{claimedCount}/{totalCount} today</Badge>
+      </div>
 
-          <div
-            id="daily-sweep-banner"
-            className="panel-block"
-            style={{
-              borderColor: canClaimSweep
-                ? 'var(--signal-gold)'
-                : sweepAlreadyClaimed
-                  ? 'var(--signal-emerald)'
-                  : undefined,
-            }}
+      <Card
+        id="daily-sweep-banner"
+        tone={canClaimSweep ? 'gold' : sweepAlreadyClaimed ? 'emerald' : 'default'}
+      >
+        <div className="panel-row">
+          <div>
+            <SectionHeader
+              title="Daily Sweep Bonus"
+              icon={<IconPrestige size={14} />}
+            />
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
+              {sweepAlreadyClaimed
+                ? 'Collected for today. New contracts arrive tomorrow.'
+                : `Claim all 4 Daily Contracts (${claimedCount}/4) to unlock bonus cash & Blueprints.`}
+            </div>
+          </div>
+          <div className="mono" style={{ textAlign: 'right', fontSize: 12, whiteSpace: 'nowrap' }}>
+            <div style={{ color: 'var(--signal-emerald)', fontWeight: 800 }}>
+              +{formatMoney(DAILY_SWEEP_BONUS.cash)}
+            </div>
+            <div style={{ color: 'var(--signal-gold)', fontWeight: 800 }}>
+              +{DAILY_SWEEP_BONUS.bp} BP
+            </div>
+          </div>
+        </div>
+        <Button
+          id="claim-daily-sweep-btn"
+          variant={canClaimSweep ? 'accent' : 'surface'}
+          size="sm"
+          icon={sweepAlreadyClaimed ? <IconCheck size={14} /> : canClaimSweep ? <IconPrestige size={14} /> : undefined}
+          disabled={!canClaimSweep}
+          onClick={onClaimSweep}
+        >
+          {sweepAlreadyClaimed
+            ? 'Sweep Claimed'
+            : canClaimSweep
+              ? 'Claim Daily Sweep'
+              : `${claimedCount}/4 Contracts Claimed`}
+        </Button>
+      </Card>
+
+      {readyCount >= 2 && (
+        <Button
+          id="claim-all-contracts-btn"
+          variant="accent"
+          size="sm"
+          icon={<IconCheck size={14} />}
+          onClick={onClaimAll}
+        >
+          Claim All {readyCount} (+{formatMoney(totalReadyCash)} · +{totalReadyBp} BP)
+        </Button>
+      )}
+
+      {city.contracts.map((ct) => {
+        const pct = Math.min(100, Math.round((ct.progress / Math.max(1, ct.target)) * 100));
+        const tierMeta = TIER_LABEL[ct.tier ?? 'standard'] ?? TIER_LABEL.standard;
+        return (
+          <Card
+            key={ct.id}
+            tone={ct.completed && !ct.claimed ? 'gold' : 'default'}
+            className={ct.claimed ? 'contract-card--claimed' : ''}
           >
-            <div className="panel-row">
+            <div className="panel-row" style={ct.claimed ? { opacity: 0.7 } : undefined}>
               <div>
-                <div style={{ fontWeight: 800, fontSize: 13, display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <IconPrestige size={14} style={{ color: 'var(--signal-gold)' }} />
-                  Daily Sweep Bonus
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <Badge tone={tierMeta.tone}>{tierMeta.label}</Badge>
+                  <span style={{ fontWeight: 800, fontSize: 13 }}>{ct.title}</span>
                 </div>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                  {sweepAlreadyClaimed
-                    ? 'Collected for today. New contracts arrive tomorrow.'
-                    : `Claim all 4 Daily Contracts (${claimedCount}/4) to unlock bonus cash & Blueprints.`}
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
+                  {ct.description}
                 </div>
               </div>
               <div className="mono" style={{ textAlign: 'right', fontSize: 12, whiteSpace: 'nowrap' }}>
                 <div style={{ color: 'var(--signal-emerald)', fontWeight: 800 }}>
-                  +{formatMoney(DAILY_SWEEP_BONUS.cash)}
+                  +{formatMoney(ct.rewardCash)}
                 </div>
                 <div style={{ color: 'var(--signal-gold)', fontWeight: 800 }}>
-                  +{DAILY_SWEEP_BONUS.bp} BP
+                  +{ct.rewardBlueprints} BP
                 </div>
               </div>
             </div>
-            <button
-              id="claim-daily-sweep-btn"
-              type="button"
-              className={canClaimSweep ? 'btn-amber btn-sm' : 'btn-secondary btn-sm'}
-              disabled={!canClaimSweep}
-              onClick={onClaimSweep}
-            >
-              {sweepAlreadyClaimed ? (
-                <>
-                  <IconCheck size={14} /> Sweep Claimed
-                </>
-              ) : canClaimSweep ? (
-                <>
-                  <IconPrestige size={14} /> Claim Daily Sweep
-                </>
-              ) : (
-                `${claimedCount}/4 Contracts Claimed`
-              )}
-            </button>
-          </div>
 
-          {readyCount >= 2 && (
-            <button
-              id="claim-all-contracts-btn"
-              type="button"
-              className="btn-amber btn-sm"
-              onClick={onClaimAll}
-            >
-              <IconCheck size={14} />
-              Claim All {readyCount} (+{formatMoney(totalReadyCash)} · +{totalReadyBp} BP)
-            </button>
-          )}
-
-          {city.contracts.map((ct) => {
-            const pct = Math.min(100, Math.round((ct.progress / Math.max(1, ct.target)) * 100));
-            const tierMeta = TIER_LABEL[ct.tier ?? 'standard'] ?? TIER_LABEL.standard;
-            return (
-              <div
-                key={ct.id}
-                className="panel-block"
-                style={{
-                  borderColor: ct.completed && !ct.claimed ? 'var(--signal-gold)' : undefined,
-                  opacity: ct.claimed ? 0.65 : 1,
-                }}
-              >
-                <div className="panel-row">
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span
-                        className="mono"
-                        style={{
-                          fontSize: 11,
-                          fontWeight: 800,
-                          color: tierMeta.color,
-                          textTransform: 'uppercase',
-                          letterSpacing: '0.04em',
-                        }}
-                      >
-                        {tierMeta.label}
-                      </span>
-                      <span style={{ fontWeight: 800, fontSize: 13 }}>{ct.title}</span>
-                    </div>
-                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
-                      {ct.description}
-                    </div>
-                  </div>
-                  <div className="mono" style={{ textAlign: 'right', fontSize: 12, whiteSpace: 'nowrap' }}>
-                    <div style={{ color: 'var(--signal-emerald)', fontWeight: 800 }}>
-                      +{formatMoney(ct.rewardCash)}
-                    </div>
-                    <div style={{ color: 'var(--signal-gold)', fontWeight: 800 }}>
-                      +{ct.rewardBlueprints} BP
-                    </div>
-                  </div>
-                </div>
-
-                <div className="panel-row" style={{ fontSize: 12 }}>
-                  <div className="stage-meter" style={{ flex: 1, height: 6, margin: 0 }}>
-                    <div
-                      className="stage-meter-fill"
-                      style={{
-                        width: `${ct.claimed ? 100 : pct}%`,
-                        background: ct.claimed
-                          ? 'var(--signal-emerald)'
-                          : ct.completed
-                            ? 'var(--signal-gold)'
-                            : 'var(--signal-cyan)',
-                      }}
-                    />
-                  </div>
-                  <span className="mono" style={{ fontWeight: 800 }}>
-                    {ct.claimed ? 'DONE' : `${Math.min(ct.target, ct.progress)}/${ct.target}`}
-                  </span>
-                </div>
-
-                <button
-                  type="button"
-                  className={ct.completed && !ct.claimed ? 'btn-amber btn-sm' : 'btn-secondary btn-sm'}
-                  disabled={!ct.completed || ct.claimed}
-                  onClick={() => onClaim(ct.id)}
-                >
-                  {(ct.completed || ct.claimed) && <IconCheck size={14} />}
-                  {ct.claimed ? 'Claimed Today' : ct.completed ? 'Claim Reward' : `${pct}% Complete`}
-                </button>
+            <div className="panel-row" style={{ fontSize: 12 }}>
+              <div style={{ flex: 1 }}>
+                <StatBar
+                  pct={ct.claimed ? 100 : pct}
+                  height={6}
+                  color={
+                    ct.claimed
+                      ? 'var(--signal-emerald)'
+                      : ct.completed
+                        ? 'var(--signal-gold)'
+                        : 'var(--signal-cyan)'
+                  }
+                />
               </div>
-            );
-          })}
+              <span className="mono" style={{ fontWeight: 800 }}>
+                {ct.claimed ? 'DONE' : `${Math.min(ct.target, ct.progress)}/${ct.target}`}
+              </span>
+            </div>
+
+            <Button
+              variant={ct.completed && !ct.claimed ? 'accent' : 'surface'}
+              size="sm"
+              icon={ct.completed || ct.claimed ? <IconCheck size={14} /> : undefined}
+              disabled={!ct.completed || ct.claimed}
+              onClick={() => onClaim(ct.id)}
+            >
+              {ct.claimed ? 'Claimed Today' : ct.completed ? 'Claim Reward' : `${pct}% Complete`}
+            </Button>
+          </Card>
+        );
+      })}
     </Modal>
   );
 }

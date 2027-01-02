@@ -13,7 +13,7 @@ import {
   getModeDepotCapacity,
 } from '../sim/economy';
 import type { CityState, CompanyState, DepotState } from '../sim/types';
-import { Badge, Button, IconButton, UpgradeRow } from './kit';
+import { Badge, Button, ConfirmButton, IconButton, KpiGrid, KpiTile, UpgradeRow } from './kit';
 import { IconClose, IconRename, IconTrash, ModeIcon } from './Icons';
 
 export interface DepotInspectorProps {
@@ -112,30 +112,20 @@ export function DepotInspector({
         </IconButton>
       </div>
 
-      <div className="depot-stats-grid">
-        <div className="depot-stat-box">
-          <span>Mode Bays</span>
-          <strong className="mono">
-            {modeVehicles.length} / {modeTotalBays}
-          </strong>
-        </div>
-        <div className="depot-stat-box">
-          <span>Active / Bay</span>
-          <strong className="mono">
-            {activeCount} / {restingCount}
-          </strong>
-        </div>
-        <div className="depot-stat-box">
-          <span>Auto-Repair</span>
-          <strong className="mono">{bestRepair > 0 ? `${bestRepair}s/unit` : 'Unlocks Lv 2'}</strong>
-        </div>
-        <div className="depot-stat-box">
-          <span>Track Maint</span>
-          <strong className="mono" style={{ color: depot.level >= DEPOT_TRACK_AUTO_MAINT_LEVEL ? 'var(--signal-emerald)' : 'var(--text-secondary)' }}>
-            {depot.level >= DEPOT_TRACK_AUTO_MAINT_LEVEL ? 'Auto Lv 3+' : 'Unlocks Lv 3'}
-          </strong>
-        </div>
-      </div>
+      <KpiGrid columns={2}>
+        <KpiTile label="Mode Bays" value={`${modeVehicles.length} / ${modeTotalBays}`} />
+        <KpiTile label="Active / Bay" value={`${activeCount} / ${restingCount}`} />
+        <KpiTile
+          label="Auto-Repair"
+          value={bestRepair > 0 ? `${bestRepair}s/unit` : 'Lv 2 req.'}
+          tone={bestRepair > 0 ? 'cyan' : 'muted'}
+        />
+        <KpiTile
+          label="Track Maint"
+          value={depot.level >= DEPOT_TRACK_AUTO_MAINT_LEVEL ? 'Auto Lv 3+' : 'Lv 3 req.'}
+          tone={depot.level >= DEPOT_TRACK_AUTO_MAINT_LEVEL ? 'emerald' : 'muted'}
+        />
+      </KpiGrid>
 
       <UpgradeRow
         title="Expand Bays & Auto-Repair"
@@ -161,9 +151,15 @@ export function DepotInspector({
           </Button>
         )}
         {!depot.isStarter && (
-          <Button size="sm" variant="danger" icon={<IconTrash size={14} />} onClick={() => onDelete(depot.id)}>
-            Demolish (50%)
-          </Button>
+          <ConfirmButton
+            id={`depot-demolish-${depot.id}`}
+            label="Demolish (50%)"
+            confirmLabel="Confirm Demolish"
+            variant="danger"
+            size="sm"
+            icon={<IconTrash size={14} />}
+            onConfirm={() => onDelete(depot.id)}
+          />
         )}
       </div>
     </div>

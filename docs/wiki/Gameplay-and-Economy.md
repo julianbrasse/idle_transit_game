@@ -14,7 +14,7 @@ The tightest stage is highlighted automatically as the **Bottleneck** in the Com
 
 Separate Platform Boost and Interchange Level are merged into one **Station Level** (`Lv 0–8`):
 - **`+16` platform capacity** per level.
-- Automatic **`+12%` transfer bonus** per level whenever **2 or more lines** serve the station (plus `+5%` per City Hub level).
+- Automatic **`+15%` transfer bonus** per level whenever **2 or more lines** serve the station (plus `+5%` per City Hub level).
 
 ## 3. Dynamic Infrastructure & Shared Priority Lanes
 
@@ -49,7 +49,7 @@ Outer districts expand outward organically from unlocked areas via **adjacency c
   - **Zone (Multi-Zone Passes):** Tunable extra-zone step (**`+20%` | `+35%` | `+50%`** per extra district crossed), plus **`+0.35×`** when serving an **International Gateway Hub**.
   - **Distance:** Tunable per-kilometer rate (**`$0.50/km` | `$1.00/km` | `$1.50/km`**, `1,000px = 1.0 km`).
 - **Whole-Dollar Fares, `OD` Bonus & Receipts:** All mode base fares use clean **whole-dollar steps**. Connecting `50%–100%` of origin-destination stop pairs adds up to **`+30%` bonus fares** directly in your ticket multipliers. Tap the **Fare Receipt** pill inside **Line Details** or any row inside **Fares & Finance** to inspect the exact breakdown (`Base → Zone/Distance Pass → Global Mults (incl. OD Bonus) → Rapid R&D → Night Surcharge = Net Fare`).
-- **Multi-Timeframe Sparklines & Transparent Telemetry:** **Fares & Finance** compares **`Actual (30s)`** real fares collected against **`Fleet Ceiling`** (max active capacity) and displays switchable **`5m | 1h | 24h`** cash/rider **History Sparklines**, plus per-line **`5m` trend sparklines** inside **Line Details → Schedule**. **Commuter Happiness** displays **Boarding rate (`/s`)**, **Stop Dwell (`s`)**, **Traffic Relief (`%`)**, **Walk Catchment (`175m` base)**, **`OD Connected %` (+ fare bonus chip)**, and unlocked **Civic Mastery Perks**.
+- **Interactive Dual-Axis Telemetry & Transparent Stats:** **Fares & Finance** compares **`Actual (30s)`** real fares collected against **`Fleet Ceiling`** (max active capacity) and displays switchable **`5m | 1h | 24h`** interactive dual-axis charts (**Cash/min** emerald left scale vs. **Riders/min** cyan right scale, `Now · Avg · Peak` legends, hover/tap crosshair scrubbing, and sampling cadence footers), plus compact per-line **`5m`** trends inside **Line Details → Schedule**. **Commuter Happiness** displays **Boarding rate (`/s`)**, **Stop Dwell (`s`)**, **Traffic Relief (`%`)**, **Walk Catchment (`175m` base)**, **`OD Connected %` (+ fare bonus chip)**, and unlocked **Civic Mastery Perks**.
 - Non-Hub stops pay fares immediately on alighting; Central Hub fares escrow into `hubPendingCash` and clear through the Hub gates.
 - **Per-Mode Ticket Pricing & Accessibility:** Tune ticket prices per mode with demand elasticity and live Happiness impact hints (`+10` free / `+5` affordable / `-6` higher / `-12` premium). Toggle the **Okabe-Ito colorblind-safe transit palette** (`CB Palette`) inside **Settings & HQ → Preferences**.
 - **Hold-to-Boost:** Holding Boost (or **`Space`**) ramps smoothly up to **`+100%`** base (higher with *Dispatch Overdrive*), boosting speed, Hub clearing, and fare income; sustains a **25% floor** when energy depletes.
@@ -57,7 +57,7 @@ Outer districts expand outward organically from unlocked areas via **adjacency c
 
 ## 7. City Hub, Gateways, Daily Contracts & Company Prestige
 
-- **Unified City Hub (`U`):** One tabbed dialog for **Infrastructure** (Surface Priority Lanes, International Gateway, Core City Operations), sorted **District Charters**, and **Stations & Depots**.
+- **Unified City Hub (`U`):** One tabbed dialog for **Infrastructure** (Surface Priority Lanes, International Gateway with `Locate`, Core City Operations), sorted **District Charters** (`Pan`), and **Stations & Depots** (`Pan` on Depots). Redundant station `Pan` buttons are removed in `v0.17.0`.
 - **International Gateways:** Upgrading to Lv 1 (`$2,500`) unlocks switching across all 5 built-in cities + custom maps in **Worlds** and enables cash wires (`$3,000`–`$250,000` cap).
 - **Daily Contracts:** 4 deterministic daily objectives (`Easy`, `Standard`, `Hard`, `Major`) + **Daily Sweep Bonus (`$3,500 · +4 BP`)**.
 - **Multi-City Civic Mastery Perks & Whole-Company Prestige:** Reach **GW Lv 1 + 75% OD Connected** in any built-in city to unlock its permanent network-wide **Civic Mastery Perk** (tracked in **Worlds** and **City Status**). **Research → Prestige** features progress bars for **Active Gateways**, **Lifetime Riders** (plus next `+2 BP` milestone), and **Lifetime Cash**, with Keep vs. Reset summary pills; resetting all cities grants permanent Blueprints and **`+35%` global fares per Prestige**.

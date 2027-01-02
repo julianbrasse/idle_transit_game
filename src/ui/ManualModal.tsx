@@ -113,7 +113,7 @@ export function ManualModal({ onClose }: ManualModalProps) {
           <div className="manual-section">
             <h3>3. Transit Modes, Priority Lanes &amp; Terrain</h3>
             <p>
-              Start with Bus (or Tram at founding) and unlock 6 grounded modes + 24 real-world vehicle models in the permanent <strong>Research Tree</strong> using Blueprints and Cash.
+              Standard and Hard cities start with Bus (Scenarios lock their own starting mode). Unlock all 6 grounded modes + 24 real-world vehicle models in the permanent <strong>Research Tree</strong> using Blueprints and Cash.
             </p>
             <div className="manual-grid">
               <div className="manual-card">
@@ -169,8 +169,8 @@ export function ManualModal({ onClose }: ManualModalProps) {
                 <span>Each line has 5 presets and a 4-period fleet matrix (35% / 65% / 85% / 100%) plus Night Fare Surcharges (Off / +25% / +50% / +75%).</span>
               </div>
               <div className="manual-card">
-                <strong>5m / 1h / 24h Sparklines &amp; Offline Vault</strong>
-                <span>Multi-timeframe earnings &amp; rider sparklines appear in Stats, plus per-line 5-min trends inside Line Details → Schedule. Offline progress uses monotonic UTC timestamps (2h → Unlimited via Research).</span>
+                <strong>Interactive Dual-Axis Telemetry &amp; Vault</strong>
+                <span>Hover or tap 5m / 1h / 24h charts in Stats (plus compact 5m trends in Line Details → Schedule) to compare Cash/min (emerald, left axis) against Riders/min (cyan, right axis) with Now/Avg/Peak legends. Offline progress uses monotonic UTC timestamps (2h → Unlimited via Research).</span>
               </div>
             </div>
           </div>
@@ -181,7 +181,7 @@ export function ManualModal({ onClose }: ManualModalProps) {
             <h3>5. City Hub, Worlds, Gateways &amp; Prestige</h3>
             <ul className="manual-list">
               <li><strong>Game Modes, Multi-Objective Scenarios &amp; Save Safety:</strong> Play <strong>Standard</strong> ($6,000 start), <strong>Hard</strong> ($4,000 start, 1.35× demand, 7s grace), <strong>Smooth</strong> (all unlocked + optional Unlimited Cash), or 4 <strong>Scenarios</strong> with multi-objective checklists and Charter Ribbons. Manage up to 6 save slots with an explicit <strong>Overwrite Confirmation</strong> dialog before restoring files, JSON pastes, auto-backups, or Gist pulls.</li>
-              <li><strong>Unified City Hub (U):</strong> Manage <strong>Surface Priority Lanes</strong>, <strong>International Gateway</strong>, <strong>Core City Operations</strong>, sorted <strong>District Charters</strong>, and all <strong>Stations &amp; Depots</strong> in one streamlined modal.</li>
+              <li><strong>Unified City Hub (U):</strong> Manage <strong>Surface Priority Lanes</strong>, <strong>International Gateway</strong>, <strong>Core City Operations</strong>, sorted <strong>District Charters</strong>, and all <strong>Stations &amp; Depots</strong> (+15% transfer bonus/lv on interchanges) in one streamlined modal.</li>
               <li><strong>Worlds (5 Built-In Cities + Community Maps):</strong> Vespera Bay, Aurelia Crossing, Montclair Basin, Solara Peninsula, and landlocked <strong>Valenbrook Valley</strong> (4400×3200 with 2 rivers feeding a central lake).</li>
               <li><strong>Daily Contracts (4/day):</strong> Four tiered objectives refresh each calendar day. Claim all 4 for the <strong>Daily Sweep Bonus (+$3,500 · +4 BP)</strong>.</li>
               <li><strong>International Gateways:</strong> Upgrade your Airport, Cruise Port, or Euro-Rail hub to Lv 1 to unlock multi-city switching in <strong>Worlds</strong>, population/tourism growth, and cash transfers.</li>

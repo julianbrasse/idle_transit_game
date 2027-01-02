@@ -3,6 +3,21 @@
 All notable changes to **Idle Transit** are documented in this file.
 This project follows a pre-1.0 semantic versioning cadence while core systems are refined.
 
+## [0.17.0] — 2027-01-02 (Pre-release)
+
+### Added
+- **Expanded Shared UI Kit (`src/ui/kit/`):** Added 6 reusable primitives — `<SectionHeader>`, `<KpiGrid>`/`<KpiTile>`, `<PillChoiceGroup>`, `<ConfirmButton>` (2-step arming with `4s` auto-reset), `<KeyValueRow>`, and `<EmptyState>` — and adopted them across `FoundingScreen`, `CityStatsModal`, `CompanyModal`, `CitiesModal`, `ContractsModal`, `OfflineModal`, `StationInspector`, `DepotInspector`, `LineDetailsPanel`, and `LinesModal`.
+- **Interactive Dual-Axis Telemetry Charts (`HistorySparkline`):** Upgraded all earnings/ridership charts with `Now · Avg · Peak` legends, dual-axis scale labels (emerald Cash/min left, cyan Riders/min right), subtle gradient area fill, 3 dashed guide lines, pointer/touch crosshair scrubbing with relative time offset readouts, sampling cadence footers (`5m` 10s, `1h` 2m avg, `24h` 1h avg), inline explanations in `CityStatsModal` & `CompanyModal`, and `<EmptyState compact>` while collecting initial samples.
+
+### Changed
+- **Interchange Transfer Bonus Tuned (`+15%/lv`):** Unified Station Level interchange transfer bonus increased from `+12%` to a clean **`+15%` Transfer** per level (updated in `StationInspector`, `CityHubModal`, and docs).
+- **Streamlined Founding Screen:** Migrated Founding cards, headers, and launch buttons to the shared UI Kit; Scenario cards retain their own locked mode badges.
+- Bumped `package.json` version to `0.17.0` and `public/sw.js` cache to `idle-transit-v0-17-0` (keeping `.webmanifest` network-first).
+
+### Removed
+- Removed obsolete Starting Transit Mode (`Bus`/`Tram`) and Starting Vehicle Variant pickers from `FoundingScreen`.
+- Removed redundant `Pan` buttons from station rows inside `CityHubModal` (keeping `Locate` on Gateways and `Pan` on Districts/Depots) and `CommandConsole` Build → `Stations`.
+
 ## [0.16.0] — 2027-01-02 (Pre-release)
 
 ### Added

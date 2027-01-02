@@ -56,7 +56,16 @@ import {
   ModeIcon,
 } from './Icons';
 import { HistorySparkline } from './HistorySparkline';
-import { Badge, Button, ColorSwatchPicker, SegmentedTabs, Stack, StatBar } from './kit';
+import {
+  Badge,
+  Button,
+  ColorSwatchPicker,
+  KeyValueRow,
+  PillChoiceGroup,
+  SegmentedTabs,
+  Stack,
+  StatBar,
+} from './kit';
 
 export interface LineDetailsPanelProps {
   company: CompanyState;
@@ -248,36 +257,36 @@ export function LineDetailsPanel({
               </div>
               {showReceipt && (
                 <div className="fare-receipt-body" id={`line-receipt-box-${line.code}`}>
-                  <div className="receipt-line">
-                    <span>Base ({MODE_META[line.mode].label})</span>
-                    <span className="mono">{formatFare(receipt.basePrice)}</span>
-                  </div>
-                  <div className="receipt-line">
-                    <span>Zone Pass ({receipt.zoneLabel})</span>
-                    <span className="mono">{receipt.zoneMult.toFixed(2)}×</span>
-                  </div>
-                  <div className="receipt-line">
-                    <span>Global Mults</span>
-                    <span className="mono">{receipt.globalMult.toFixed(2)}×</span>
-                  </div>
+                  <KeyValueRow
+                    label={`Base (${MODE_META[line.mode].label})`}
+                    value={formatFare(receipt.basePrice)}
+                  />
+                  <KeyValueRow
+                    label={`Zone Pass (${receipt.zoneLabel})`}
+                    value={`${receipt.zoneMult.toFixed(2)}×`}
+                  />
+                  <KeyValueRow
+                    label="Global Mults"
+                    value={`${receipt.globalMult.toFixed(2)}×`}
+                  />
                   {receipt.rapidMult > 1.001 && (
-                    <div className="receipt-line">
-                      <span>Rapid R&amp;D</span>
-                      <span className="mono">{receipt.rapidMult.toFixed(2)}×</span>
-                    </div>
+                    <KeyValueRow
+                      label="Rapid R&D"
+                      value={`${receipt.rapidMult.toFixed(2)}×`}
+                    />
                   )}
                   {receipt.nightMult > 1.001 && (
-                    <div className="receipt-line">
-                      <span>Night Surcharge</span>
-                      <span className="mono">{receipt.nightMult.toFixed(2)}×</span>
-                    </div>
+                    <KeyValueRow
+                      label="Night Surcharge"
+                      value={`${receipt.nightMult.toFixed(2)}×`}
+                    />
                   )}
-                  <div className="receipt-line receipt-total">
-                    <span>Net Fare</span>
-                    <span className="mono" style={{ color: 'var(--signal-emerald)' }}>
-                      {formatFare(fare)}
-                    </span>
-                  </div>
+                  <KeyValueRow
+                    className="is-total"
+                    label="Net Fare"
+                    value={formatFare(fare)}
+                    tone="emerald"
+                  />
                 </div>
               )}
               <div className="model-switch-strip">
@@ -325,18 +334,15 @@ export function LineDetailsPanel({
                 Wear: {wearInfo.wearPctPerMin.toFixed(1)}%/min · {wearInfo.reasons.join(' · ')}
               </div>
               {modeHasDepot && onSetAutoRecall && (
-                <div className="pill-choice-row" aria-label="Auto-recall condition threshold">
-                  {AUTO_RECALL_THRESHOLDS.map((thr) => (
-                    <button
-                      key={thr}
-                      type="button"
-                      className={`pill-choice-btn ${autoRecallPct === thr ? 'is-active' : ''}`}
-                      onClick={() => onSetAutoRecall(line.id, thr)}
-                    >
-                      {thr === 0 ? 'Off' : `<${thr}%`}
-                    </button>
-                  ))}
-                </div>
+                <PillChoiceGroup<number>
+                  ariaLabel="Auto-recall condition threshold"
+                  value={autoRecallPct}
+                  onChange={(thr) => onSetAutoRecall(line.id, thr)}
+                  options={AUTO_RECALL_THRESHOLDS.map((thr) => ({
+                    value: thr,
+                    label: thr === 0 ? 'Off' : `<${thr}%`,
+                  }))}
+                />
               )}
               {vehicles.map((v, idx) => {
                 const cond = Math.round(v.reliability);
@@ -412,19 +418,18 @@ export function LineDetailsPanel({
             ) : (
               <>
                 {/* Presets */}
-                <div className="pill-choice-row" role="group" aria-label="Schedule presets">
-                  {SCHEDULE_PRESET_ORDER.map((pid) => (
-                    <button
-                      key={pid}
-                      id={`sched-preset-${line.code}-${pid}`}
-                      type="button"
-                      className={`pill-choice-btn ${activePreset === pid ? 'is-active' : ''}`}
-                      onClick={() => onSetLineSchedulePreset?.(line.id, pid)}
-                    >
-                      {SCHEDULE_PRESETS[pid].label}
-                    </button>
-                  ))}
-                </div>
+                <PillChoiceGroup<SchedulePresetId | 'custom'>
+                  ariaLabel="Schedule presets"
+                  value={activePreset}
+                  onChange={(pid) => {
+                    if (pid !== 'custom') onSetLineSchedulePreset?.(line.id, pid);
+                  }}
+                  options={SCHEDULE_PRESET_ORDER.map((pid) => ({
+                    value: pid,
+                    label: SCHEDULE_PRESETS[pid].label,
+                    id: `sched-preset-${line.code}-${pid}`,
+                  }))}
+                />
 
                 {/* 4-Period Active Fleet Matrix */}
                 <div className="schedule-matrix">
@@ -458,19 +463,16 @@ export function LineDetailsPanel({
                 {/* Night Fare Surcharge */}
                 <Stack gap={1}>
                   <span className="section-label">Night Fare Surcharge (20:00–07:00)</span>
-                  <div className="pill-choice-row">
-                    {NIGHT_FARE_SURCHARGES.map((pct) => (
-                      <button
-                        key={pct}
-                        id={`night-surcharge-${line.code}-${pct}`}
-                        type="button"
-                        className={`pill-choice-btn ${nightSurcharge === pct ? 'is-active' : ''}`}
-                        onClick={() => onSetNightFareSurcharge?.(line.id, pct)}
-                      >
-                        {pct === 0 ? 'Off' : `+${pct}%`}
-                      </button>
-                    ))}
-                  </div>
+                  <PillChoiceGroup<number>
+                    ariaLabel="Night fare surcharge"
+                    value={nightSurcharge}
+                    onChange={(pct) => onSetNightFareSurcharge?.(line.id, pct)}
+                    options={NIGHT_FARE_SURCHARGES.map((pct) => ({
+                      value: pct,
+                      label: pct === 0 ? 'Off' : `+${pct}%`,
+                      id: `night-surcharge-${line.code}-${pct}`,
+                    }))}
+                  />
                 </Stack>
 
                 {/* Live Impact Forecast */}
@@ -502,7 +504,13 @@ export function LineDetailsPanel({
                 <span className="section-label" style={{ margin: 0 }}>{line.code} 5-Min Trend</span>
                 <span className="mono" style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Rolling 10s</span>
               </div>
-              <HistorySparkline buckets={line.historyBuckets} height={48} label={`${line.code} 5-min`} />
+              <HistorySparkline
+                buckets={line.historyBuckets}
+                height={56}
+                range="5m"
+                compact
+                label={`${line.code} 5-min`}
+              />
             </div>
           </Stack>
         )}
