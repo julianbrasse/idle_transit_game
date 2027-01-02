@@ -25,7 +25,7 @@ import {
 } from '../sim/engine';
 import { isDistrictUnlockable } from '../sim/placement';
 import type { BottleneckStage, CityState, CompanyState, DistrictDef, Vec2 } from '../sim/types';
-import { IconCity, IconLock, IconPlane, IconPlus, IconRecenter, ModeIcon } from './Icons';
+import { GatewayIcon, IconCity, IconLock, IconPlus, IconRecenter, ModeIcon } from './Icons';
 import { Badge, Button, Card, Modal, SegmentedTabs, StatBar, UpgradeRow } from './kit';
 
 export type CityHubTab = 'infra' | 'districts' | 'assets';
@@ -119,14 +119,14 @@ export function CityHubModal({
   const nextCapPct = Math.round(city.concourseLevel * 25);
   const concourseCost = getScaledCost(getUpgradeCost('concourse', city.concourseLevel), company);
 
-  const curSpdMult = Math.pow(1.12, city.fleetLevel - 1).toFixed(2);
-  const nextSpdMult = Math.pow(1.12, city.fleetLevel).toFixed(2);
+  const curSpdMult = Math.pow(1.15, city.fleetLevel - 1).toFixed(2);
+  const nextSpdMult = Math.pow(1.15, city.fleetLevel).toFixed(2);
   const curDwellCut = Math.min(40, (city.fleetLevel - 1) * 5);
   const nextDwellCut = Math.min(40, city.fleetLevel * 5);
   const fleetCost = getScaledCost(getUpgradeCost('fleet', city.fleetLevel), company);
 
-  const curHubPct = Math.round((city.hubLevel - 1) * 30);
-  const nextHubPct = Math.round(city.hubLevel * 30);
+  const curHubPct = Math.round((city.hubLevel - 1) * 25);
+  const nextHubPct = Math.round(city.hubLevel * 25);
   const curXferBonus = (city.hubLevel - 1) * 5;
   const nextXferBonus = city.hubLevel * 5;
   const hubCost = getScaledCost(getUpgradeCost('hub', city.hubLevel), company);
@@ -242,7 +242,7 @@ export function CityHubModal({
           <Card>
             <div className="panel-row">
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <IconPlane size={14} />
+                <GatewayIcon kind={cityDef.gateway.kind} size={14} />
                 <span className="section-label">{cityDef.gateway.name}</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -299,7 +299,7 @@ export function CityHubModal({
                 title="Platforms"
                 subtitle="Station queue capacity & base fare yield across the city."
                 level={city.concourseLevel}
-                deltaText={`Cap +${curCapPct}% → +${nextCapPct}% · +8% fare/lv`}
+                deltaText={`+${curCapPct}% → +${nextCapPct}% cap · +10% fare/lv`}
                 costText={formatMoney(concourseCost)}
                 canAfford={canAfford(concourseCost)}
                 onUpgrade={() => onUpgradeStage('concourse')}
@@ -309,7 +309,7 @@ export function CityHubModal({
                 title="Fleet Speed"
                 subtitle="Compounding vehicle speed and shorter stop dwell time."
                 level={city.fleetLevel}
-                deltaText={`Speed ${curSpdMult}× → ${nextSpdMult}× · Dwell -${curDwellCut}% → -${nextDwellCut}%`}
+                deltaText={`+15% speed (${curSpdMult}× → ${nextSpdMult}×) · -5% dwell (${curDwellCut}% → ${nextDwellCut}%)`}
                 costText={formatMoney(fleetCost)}
                 canAfford={canAfford(fleetCost)}
                 onUpgrade={() => onUpgradeStage('fleet')}
@@ -319,7 +319,7 @@ export function CityHubModal({
                 title="Hub Clearing"
                 subtitle="Central Hub gate throughput and multi-line transfer bonus."
                 level={city.hubLevel}
-                deltaText={`Clear +${curHubPct}% → +${nextHubPct}% · Xfer +${curXferBonus}% → +${nextXferBonus}%`}
+                deltaText={`+${curHubPct}% → +${nextHubPct}% clear · +5% xfer (${curXferBonus}% → ${nextXferBonus}%)`}
                 costText={formatMoney(hubCost)}
                 canAfford={canAfford(hubCost)}
                 onUpgrade={() => onUpgradeStage('hub')}

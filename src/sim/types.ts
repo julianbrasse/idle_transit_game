@@ -523,7 +523,6 @@ export interface TransitLineState {
   recentEarnings?: Array<{ tSec: number; amount: number }>;
   cashPerMin?: number;
   isLoop: boolean;
-  expressMode?: boolean;
   loadFactor: number;
   stopIds: string[];
   segmentWaypoints: Record<number, Vec2>;
@@ -603,6 +602,15 @@ export interface CityTelemetry {
   transferRatePerMin?: number;
   avgTripHops?: number;
   odConnectedPct?: number;
+  odConnectivityBonusPct?: number;
+}
+
+export interface CityMasteryPerkDef {
+  cityId: BuiltInCityId;
+  title: string;
+  effectLabel: string;
+  kind: 'ferry-bus-speed' | 'tourism' | 'cable-tram-cap' | 'coastal-metro-fare' | 'rail-speed';
+  bonus: number;
 }
 
 export interface CityState {
@@ -699,6 +707,7 @@ export interface CompanyState {
   ruleModifiers?: RuleModifiers;
   scenarioId?: string;
   scenarioCompleted?: boolean;
+  unlockedMasteryCityIds?: CityId[];
 }
 
 export interface GameState {
@@ -791,6 +800,7 @@ export interface NetworkDraftEvaluation {
   moveCost: number;
   moveCount: number;
   trackInfraCost: number;
+  terrainSurcharge?: number;
   sharedDiscount: number;
   lockedDistrictId?: string;
   lockedDistrictName?: string;

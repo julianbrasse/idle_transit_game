@@ -28,10 +28,8 @@ import {
   dispatchAllParkedVehicles,
   getLineWearRateInfo,
   getModeEstimatedCashPerMin,
-  isExpressStop,
   recallWornVehicles,
   toggleColorblindPalette,
-  toggleLineExpressMode,
   getCityDepotAutoRepairSec,
   getCityDepotCapacity,
   moveDepot,
@@ -548,9 +546,9 @@ describe('Idle Transit v12 simulation core', () => {
     // Per-mode fare pricing + elasticity
     const defaultBusPrice = MODE_FARE_PRESETS.bus.defaultPrice;
     const fareAtDefault = getLineTicketFare(city, state.company, b1);
-    expect(setModeFarePrice(state, 'bus', 6.5).ok).toBe(true);
+    expect(setModeFarePrice(state, 'bus', 7).ok).toBe(true);
     expect(getLineTicketFare(city, state.company, b1)).toBeGreaterThan(fareAtDefault);
-    expect(getModeFareElasticity('bus', 6.5)).toBeLessThan(1.0);
+    expect(getModeFareElasticity('bus', 7)).toBeLessThan(1.0);
     expect(getModeFareElasticity('bus', defaultBusPrice - 2)).toBeGreaterThan(1.0);
 
     // Morale breakdown factors
@@ -1581,7 +1579,7 @@ describe('Idle Transit v12 simulation core', () => {
     expect(cbHex).not.toBe(TRANSIT_COLORS[0].hex);
     expect(resolveDisplayLineColor(TRANSIT_COLORS[0].hex, false)).toBe(TRANSIT_COLORS[0].hex);
 
-    // 3. Express Skip-Stop mode (+20% receipt, stop skipping)
+    // 3. Starter line checks (Express Skip-Stop removed in v0.16.0)
     const state = createGameWithStarterLine({
       companyName: 'IBM Plex Transit',
       emblem: 'compass',
@@ -1593,21 +1591,14 @@ describe('Idle Transit v12 simulation core', () => {
     const city = state.cities['vespera-bay'];
     const line = city.lines[0];
     expect(line.stopIds.length).toBeGreaterThanOrEqual(3);
-    const baseFare = getLineTicketFare(city, state.company, line);
-    const toggleRes = toggleLineExpressMode(state, line.id);
-    expect(toggleRes.ok).toBe(true);
-    expect(toggleRes.enabled).toBe(true);
-    const expReceipt = getLineFareReceipt(city, state.company, line);
-    expect(expReceipt.expressMult).toBeCloseTo(1.2, 2);
-    expect(getLineTicketFare(city, state.company, line)).toBeCloseTo(baseFare * 1.2, 3);
-    expect(isExpressStop(city, line, line.stopIds[0])).toBe(true);
-    expect(isExpressStop(city, line, line.stopIds[line.stopIds.length - 1])).toBe(true);
+    const receipt = getLineFareReceipt(city, state.company, line);
+    expect(receipt.rawNetFare).toBeCloseTo(getLineTicketFare(city, state.company, line), 3);
 
     // 4. Wear rate & Est $/m
     const wear = getLineWearRateInfo(city, state.company, line);
     expect(wear.wearPctPerMin).toBeGreaterThan(0);
     expect(wear.reasons.length).toBeGreaterThan(0);
-    expect(getModeEstimatedCashPerMin(city, state.company, 'bus', 3.75)).toBeGreaterThan(0);
+    expect(getModeEstimatedCashPerMin(city, state.company, 'bus', 4)).toBeGreaterThan(0);
 
     // 5. Colorblind toggle & depot quick actions
     toggleColorblindPalette(state);

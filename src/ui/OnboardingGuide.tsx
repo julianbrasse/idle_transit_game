@@ -43,9 +43,9 @@ const GUIDE_STEPS: GuideStepMeta[] = [
     actionId: 'build',
   },
   {
-    title: 'Lines, Schedules & Express',
-    body: 'Deploy flat-cost vehicles in Lines. Inside Schedule, dial Morning–Night fleet ratios and Night Fare Surcharges. On 3+ stop lines, enable Express (EXP).',
-    tip: 'Express Skip-Stop boosts speed +35% and ticket yield +20% by skipping single-line stops.',
+    title: 'Lines, Schedules & Pressure',
+    body: 'Deploy flat-cost vehicles in Lines and sort by Code, Pressure, or Income. Inside Schedule, dial Morning–Night fleet ratios and Night Fare Surcharges.',
+    tip: 'Amber/coral dots on the top route quick-bar highlight congested or under-scheduled rush lines.',
     actionLabel: 'Open Lines',
     actionId: 'lines',
   },

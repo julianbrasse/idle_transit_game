@@ -23,12 +23,12 @@ import {
 } from '../sim/engine';
 import type { CityState, CompanyState, StationRole, StationState } from '../sim/types';
 import {
+  GatewayIcon,
   IconCheck,
   IconClose,
   IconGlobe,
   IconLock,
   IconMove,
-  IconPlane,
   IconPlus,
   IconRename,
   IconTransfer,
@@ -164,7 +164,13 @@ export function StationInspector({
             </div>
           ) : (
             <div className="inspector-title" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              {isGw && <IconPlane size={15} style={{ color: 'var(--signal-gold)', flexShrink: 0 }} />}
+              {isGw && (
+                <GatewayIcon
+                  kind={cityDef.gateway.kind}
+                  size={15}
+                  style={{ color: 'var(--signal-gold)', flexShrink: 0 }}
+                />
+              )}
               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {station.name}
               </span>

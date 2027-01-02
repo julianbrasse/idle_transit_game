@@ -8,6 +8,7 @@ import {
 } from '../sim/catalog';
 import { getCityDef } from '../sim/cities';
 import { getLineEffectiveCapacity, getModeDepotCapacity } from '../sim/engine';
+import { PEDESTRIAN_LINK_MAX_DIST } from '../sim/odRouting';
 import {
   buildCorridorPath,
   canPlaceDepotAt,
@@ -39,6 +40,156 @@ import { drawDepotAsset, drawGatewayAsset, drawLandmarkAsset, drawVehicleAsset }
 
 function isPointInLake(def: CityDef, pt: Vec2): boolean {
   return Boolean(def.lakes?.some((lake) => lake.length >= 3 && pointInPolygon(pt, lake)));
+}
+
+/**
+ * Detects river-to-lake (landlocked) or river-to-ocean (island) crossings and
+ * returns smooth flared estuary mouth polygons widening toward the water body.
+ */
+function buildFlaredRiverMouthPolys(
+  extendedRivers: Array<{ width: number; pts: Vec2[] }>,
+  lakesToDraw: Vec2[][],
+  landPolygons: Vec2[][],
+  isLandlocked: boolean
+): number[][] {
+  const isInWater = (pt: Vec2): boolean => {
+    if (isLandlocked) {
+      return lakesToDraw.some((lake) => lake.length >= 3 && pointInPolygon(pt, lake));
+    }
+    return (
+      landPolygons.length > 0 &&
+      !landPolygons.some((poly) => poly.length >= 3 && pointInPolygon(pt, poly))
+    );
+  };
+
+  const mouths: number[][] = [];
+  const sampleStep = 16;
+  const upstreamDist = 110;
+  const insideWaterDist = 38;
+  const curveSteps = 6;
+
+  for (const rv of extendedRivers) {
+    if (rv.pts.length < 2) continue;
+
+    // Resample polyline into ~16px sub-steps for reliable shoreline detection
+    const samples: Vec2[] = [{ x: rv.pts[0].x, y: rv.pts[0].y }];
+    for (let i = 0; i < rv.pts.length - 1; i++) {
+      const a = rv.pts[i];
+      const b = rv.pts[i + 1];
+      const segLen = Math.hypot(b.x - a.x, b.y - a.y);
+      if (segLen < 1) continue;
+      const steps = Math.max(1, Math.ceil(segLen / sampleStep));
+      for (let s = 1; s <= steps; s++) {
+        const t = s / steps;
+        samples.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+      }
+    }
+    if (samples.length < 2) continue;
+
+    const seenCrossings: Vec2[] = [];
+    let prevInWater = isInWater(samples[0]);
+
+    for (let i = 1; i < samples.length; i++) {
+      const currInWater = isInWater(samples[i]);
+      if (currInWater !== prevInWater) {
+        // Bisect to locate exact shoreline crossing point m
+        let lo = prevInWater ? samples[i - 1] : samples[i];
+        let hi = prevInWater ? samples[i] : samples[i - 1];
+        for (let iter = 0; iter < 6; iter++) {
+          const mid = { x: (lo.x + hi.x) * 0.5, y: (lo.y + hi.y) * 0.5 };
+          if (isInWater(mid)) lo = mid;
+          else hi = mid;
+        }
+        const m = { x: (lo.x + hi.x) * 0.5, y: (lo.y + hi.y) * 0.5 };
+
+        if (!seenCrossings.some((c) => Math.hypot(c.x - m.x, c.y - m.y) < 28)) {
+          seenCrossings.push(m);
+
+          // Trace ~110px upstream along river (away from the water body)
+          const dir = prevInWater ? 1 : -1;
+          let traveled = 0;
+          let upPt = samples[i];
+          let prev = m;
+          for (let k = dir === 1 ? i : i - 1; k >= 0 && k < samples.length; k += dir) {
+            const p = samples[k];
+            const stepLen = Math.hypot(p.x - prev.x, p.y - prev.y);
+            if (traveled + stepLen >= upstreamDist && stepLen > 0.001) {
+              const frac = (upstreamDist - traveled) / stepLen;
+              upPt = {
+                x: prev.x + (p.x - prev.x) * frac,
+                y: prev.y + (p.y - prev.y) * frac,
+              };
+              break;
+            }
+            traveled += stepLen;
+            prev = p;
+            upPt = p;
+          }
+
+          const uLen = Math.hypot(upPt.x - m.x, upPt.y - m.y);
+          if (uLen >= 8) {
+            const ux = (upPt.x - m.x) / uLen;
+            const uy = (upPt.y - m.y) / uLen;
+            const nx = -uy;
+            const ny = ux;
+
+            const hwUp = rv.width * 0.5;
+            const hwShore = rv.width * 1.05;
+            const hwWater = rv.width * 1.15;
+            const ctrlAlong = upstreamDist * 0.35;
+            const hwCtrl = rv.width * 0.52;
+
+            const flat: number[] = [];
+
+            // Left bank: quadratic flare from upstream -> shoreline
+            const l0x = m.x + ux * upstreamDist + nx * hwUp;
+            const l0y = m.y + uy * upstreamDist + ny * hwUp;
+            const l1x = m.x + ux * ctrlAlong + nx * hwCtrl;
+            const l1y = m.y + uy * ctrlAlong + ny * hwCtrl;
+            const l2x = m.x + nx * hwShore;
+            const l2y = m.y + ny * hwShore;
+            for (let s = 0; s <= curveSteps; s++) {
+              const t = s / curveSteps;
+              const it = 1 - t;
+              flat.push(
+                it * it * l0x + 2 * it * t * l1x + t * t * l2x,
+                it * it * l0y + 2 * it * t * l1y + t * t * l2y
+              );
+            }
+
+            // Inside-water apron (left -> right)
+            flat.push(
+              m.x - ux * insideWaterDist + nx * hwWater,
+              m.y - uy * insideWaterDist + ny * hwWater,
+              m.x - ux * insideWaterDist - nx * hwWater,
+              m.y - uy * insideWaterDist - ny * hwWater
+            );
+
+            // Right bank: quadratic flare from shoreline -> upstream
+            const r0x = m.x - nx * hwShore;
+            const r0y = m.y - ny * hwShore;
+            const r1x = m.x + ux * ctrlAlong - nx * hwCtrl;
+            const r1y = m.y + uy * ctrlAlong - ny * hwCtrl;
+            const r2x = m.x + ux * upstreamDist - nx * hwUp;
+            const r2y = m.y + uy * upstreamDist - ny * hwUp;
+            for (let s = 0; s <= curveSteps; s++) {
+              const t = s / curveSteps;
+              const it = 1 - t;
+              flat.push(
+                it * it * r0x + 2 * it * t * r1x + t * t * r2x,
+                it * it * r0y + 2 * it * t * r1y + t * t * r2y
+              );
+            }
+
+            mouths.push(flat);
+          }
+        }
+      }
+      prevInWater = currInWater;
+    }
+  }
+
+  return mouths;
 }
 
 function isSolidLandForScatter(def: CityDef, pt: Vec2): boolean {
@@ -661,7 +812,6 @@ export class WorldStage {
   private viewWidth = 390;
   private viewHeight = 480;
 
-  private heatmapEnabled = false;
   private depotPlaceMode = false;
   private depotBuildMode: TransitMode = 'bus';
   private depotHoverPos: Vec2 | null = null;
@@ -891,10 +1041,6 @@ export class WorldStage {
     if (changed && this.builtCityId && draft) {
       this.targetZoom = Math.max(0.26, Math.min(this.targetZoom, 0.5));
     }
-  }
-
-  public setHeatmapEnabled(active: boolean): void {
-    this.heatmapEnabled = active;
   }
 
   public spawnPopup(worldPos: Vec2, label: string, colorHex: string): void {
@@ -1409,33 +1555,53 @@ export class WorldStage {
     }
 
     if (lakesToDraw.length > 0 || extendedRivers.length > 0) {
-      // Pass 1: Shallow shelf halos for all lakes and rivers
+      const flaredMouths = buildFlaredRiverMouthPolys(
+        extendedRivers,
+        lakesToDraw,
+        def.landPolygons,
+        isLandlocked
+      );
+      const shallowAlpha = this.theme === 'dark' ? 0.34 : 0.42;
+      const riverShallowAlpha = this.theme === 'dark' ? 0.36 : 0.44;
+      const shoreAlpha = this.theme === 'dark' && cityId === 'aurelia-crossing' ? 0.42 : 0.92;
+
+      // Pass 1: Unified 32px outward shallow shelf halos for lakes, rivers, and flared mouths
       for (const lake of lakesToDraw) {
         g.beginPath();
         g.poly(lake.flatMap((p) => [p.x, p.y]), true);
-        g.stroke({ width: 52, color: pal.oceanShallow, alpha: this.theme === 'dark' ? 0.34 : 0.42, join: 'round' });
+        g.stroke({ width: 64, color: pal.oceanShallow, alpha: shallowAlpha, join: 'round' });
       }
       for (const rv of extendedRivers) {
         g.beginPath();
         g.moveTo(rv.pts[0].x, rv.pts[0].y);
         for (let i = 1; i < rv.pts.length; i++) g.lineTo(rv.pts[i].x, rv.pts[i].y);
-        g.stroke({ width: rv.width + 26, color: pal.oceanShallow, alpha: this.theme === 'dark' ? 0.36 : 0.44, cap: 'round', join: 'round' });
+        g.stroke({ width: rv.width + 64, color: pal.oceanShallow, alpha: riverShallowAlpha, cap: 'round', join: 'round' });
+      }
+      for (const mouth of flaredMouths) {
+        g.beginPath();
+        g.poly(mouth, true);
+        g.stroke({ width: 64, color: pal.oceanShallow, alpha: shallowAlpha, join: 'round' });
       }
 
       // Pass 2: Shoreline rims (strictly underneath water fills so mouths fuse invisibly)
       for (const lake of lakesToDraw) {
         g.beginPath();
         g.poly(lake.flatMap((p) => [p.x, p.y]), true);
-        g.stroke({ width: 6.8, color: pal.shoreStroke, alpha: this.theme === 'dark' && cityId === 'aurelia-crossing' ? 0.42 : 0.92, join: 'round' });
+        g.stroke({ width: 6.8, color: pal.shoreStroke, alpha: shoreAlpha, join: 'round' });
       }
       for (const rv of extendedRivers) {
         g.beginPath();
         g.moveTo(rv.pts[0].x, rv.pts[0].y);
         for (let i = 1; i < rv.pts.length; i++) g.lineTo(rv.pts[i].x, rv.pts[i].y);
-        g.stroke({ width: rv.width + 6.4, color: pal.shoreStroke, alpha: this.theme === 'dark' && cityId === 'aurelia-crossing' ? 0.42 : 0.92, cap: 'round', join: 'round' });
+        g.stroke({ width: rv.width + 6.8, color: pal.shoreStroke, alpha: shoreAlpha, cap: 'round', join: 'round' });
+      }
+      for (const mouth of flaredMouths) {
+        g.beginPath();
+        g.poly(mouth, true);
+        g.stroke({ width: 6.8, color: pal.shoreStroke, alpha: shoreAlpha, join: 'round' });
       }
 
-      // Pass 3: Seamless deep water fills (rivers + lakes share exact pal.ocean fill)
+      // Pass 3: Seamless deep water fills (rivers + flared mouths + lakes share exact pal.ocean fill)
       for (const rv of extendedRivers) {
         g.beginPath();
         g.moveTo(rv.pts[0].x, rv.pts[0].y);
@@ -1447,6 +1613,11 @@ export class WorldStage {
         g.moveTo(rv.pts[0].x, rv.pts[0].y);
         for (let i = 1; i < rv.pts.length; i++) g.lineTo(rv.pts[i].x, rv.pts[i].y);
         g.stroke({ width: Math.max(4, rv.width * 0.2), color: pal.oceanRim, alpha: this.theme === 'dark' ? 0.22 : 0.26, cap: 'round', join: 'round' });
+      }
+      for (const mouth of flaredMouths) {
+        g.beginPath();
+        g.poly(mouth, true);
+        g.fill(pal.ocean);
       }
       for (const lake of lakesToDraw) {
         g.beginPath();
@@ -2327,11 +2498,11 @@ export class WorldStage {
   private renderHeatmap(city: CityState): void {
     const g = this.heatmapLayer;
     g.clear();
-    if (!this.heatmapEnabled && !this.networkDraft && !this.depotPlaceMode) return;
+    if (!this.networkDraft && !this.depotPlaceMode) return;
 
     const def = getCityDef(city.cityId);
     const pulse = 1 + Math.sin(this.animTime * 2.8) * 0.05;
-    const vivid = this.heatmapEnabled ? 1.0 : this.depotPlaceMode ? 0.22 : 0.72;
+    const vivid = this.networkDraft ? 1.0 : 0.35;
 
     // 1. District base demand halos (stronger when uncovered!)
     for (const d of def.districts) {
@@ -2353,7 +2524,7 @@ export class WorldStage {
       const fill = Math.min(1, st.queue / Math.max(1, st.capacity));
       const isOrphan = !city.lines.some((l) => l.stopIds.includes(st.id));
       const heat = isOrphan ? Math.max(0.55, fill) : fill;
-      if (heat < 0.08 && !this.heatmapEnabled) continue;
+      if (heat < 0.05 && !this.networkDraft) continue;
 
       const hotColor = heat >= 0.7 ? 0xef4444 : heat >= 0.38 ? 0xf59e0b : 0x10b981;
       const rad = (85 + heat * 135) * pulse;
@@ -3028,6 +3199,54 @@ export class WorldStage {
         }
         g.stroke({ width: 2.2, color: 0xfbbf24, alpha: 0.65, cap: 'round' });
         movedPreviewCircles.push(m.pos);
+      }
+
+      // 2b. Live pedestrian transfer previews (dotted teal line + diamond midpoint marker)
+      const transferCandidates: Array<{ ref: string; pos: Vec2 }> = [
+        ...draft.newStations.map((ns) => ({ ref: ns.tempId, pos: ns.pos })),
+        ...draft.movedStations.map((m) => ({ ref: m.stationId, pos: m.pos })),
+      ];
+      if (transferCandidates.length > 0) {
+        const drawnPairs = new Set<string>();
+        const teal = 0x14b8a6;
+        const backing = this.palette.stationPlate;
+        for (const cand of transferCandidates) {
+          for (const st of city.stations) {
+            if (st.id === cand.ref) continue;
+            const pairKey = cand.ref < st.id ? `${cand.ref}|${st.id}` : `${st.id}|${cand.ref}`;
+            if (drawnPairs.has(pairKey)) continue;
+            const otherPos = posByRef.get(st.id) ?? st.pos;
+            const d = dist(cand.pos, otherPos);
+            if (d <= 4 || d > PEDESTRIAN_LINK_MAX_DIST) continue;
+            drawnPairs.add(pairKey);
+
+            // Dotted teal connector segments (zero Graphics arc calls)
+            const dotStep = 13;
+            const dotLen = 4.5;
+            const traceDots = (): void => {
+              g.beginPath();
+              for (let s = 0; s < d; s += dotStep) {
+                const t0 = s / d;
+                const t1 = Math.min(1, (s + dotLen) / d);
+                g.moveTo(cand.pos.x + (otherPos.x - cand.pos.x) * t0, cand.pos.y + (otherPos.y - cand.pos.y) * t0);
+                g.lineTo(cand.pos.x + (otherPos.x - cand.pos.x) * t1, cand.pos.y + (otherPos.y - cand.pos.y) * t1);
+              }
+            };
+            traceDots();
+            g.stroke({ width: 5.2, color: backing, alpha: this.theme === 'dark' ? 0.55 : 0.78, cap: 'round' });
+            traceDots();
+            g.stroke({ width: 3.0, color: teal, alpha: 0.96, cap: 'round' });
+
+            // Rotated diamond midpoint marker
+            const mx = (cand.pos.x + otherPos.x) * 0.5;
+            const my = (cand.pos.y + otherPos.y) * 0.5;
+            const dr = 5.5;
+            g.beginPath();
+            g.poly([mx, my - dr, mx + dr, my, mx, my + dr, mx - dr, my], true);
+            g.fill(teal);
+            g.stroke({ width: 1.6, color: backing, alpha: 0.95 });
+          }
+        }
       }
 
       // 3. Live draft corridor polyline using road/ferry corridor router

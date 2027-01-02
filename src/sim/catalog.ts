@@ -1,5 +1,6 @@
 import type {
   AchievementDef,
+  CityMasteryPerkDef,
   ColorOption,
   ContractDef,
   DayPeriod,
@@ -19,6 +20,7 @@ import type {
 
 export function roundNiceCost(raw: number): number {
   if (raw <= 0) return 0;
+  if (raw < 100) return Math.round(raw / 5) * 5;
   if (raw < 200) return Math.round(raw / 10) * 10;
   if (raw < 1000) return Math.round(raw / 25) * 25;
   if (raw < 5000) return Math.round(raw / 50) * 50;
@@ -41,7 +43,7 @@ export const MAX_LINE_CAPACITY_LEVEL = 8;
 export const STARTING_CASH_STANDARD = 6000;
 export const STARTING_CASH_HARD = 4000;
 export const MAX_STATION_LEVEL = 8;
-export const SHARED_CORRIDOR_DISCOUNT = 0.45;
+export const SHARED_CORRIDOR_DISCOUNT = 0.5;
 export const MAX_VARIANT_RANK = 5;
 
 export const MAX_DEPOT_LEVEL = 5;
@@ -66,13 +68,22 @@ export const MODE_DEPOT_META: Record<
 export const AUTO_RECALL_THRESHOLDS = [0, 25, 40, 55] as const;
 export const NIGHT_FARE_SURCHARGES = [0, 25, 50, 75] as const;
 
+export const MODE_STATION_COST: Record<TransitMode, number> = {
+  bus: 300,
+  tram: 450,
+  ferry: 600,
+  cable: 750,
+  metro: 1100,
+  elevated: 1300,
+};
+
 export const MODE_INFRA_COST_PER_100PX: Record<TransitMode, number> = {
-  bus: 30,
-  ferry: 40,
-  tram: 65,
-  cable: 95,
-  elevated: 140,
-  metro: 185,
+  bus: 40,
+  ferry: 55,
+  tram: 95,
+  cable: 135,
+  elevated: 200,
+  metro: 260,
 };
 
 export const DAY_PERIODS: Array<{ id: DayPeriod; label: string; hours: string }> = [
@@ -395,12 +406,12 @@ export const MODE_FARE_PRESETS: Record<
     defaultPrice: number;
   }
 > = {
-  bus: { prices: [0, 1.5, 2.25, 3, 3.75, 4.5, 5.5, 6.5], defaultPrice: 3.75 },
-  tram: { prices: [0, 2, 2.75, 3.5, 4.25, 5, 6, 7], defaultPrice: 5 },
-  ferry: { prices: [0, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 9], defaultPrice: 6.5 },
-  cable: { prices: [0, 3, 4, 5, 6, 7, 8.5, 10], defaultPrice: 7 },
-  metro: { prices: [0, 3.5, 4.5, 5.5, 6.5, 7.5, 9, 11], defaultPrice: 7.5 },
-  elevated: { prices: [0, 4.5, 6, 7.5, 9, 10, 12, 14], defaultPrice: 10 },
+  bus: { prices: [0, 1, 2, 3, 4, 5, 6, 7], defaultPrice: 4 },
+  tram: { prices: [0, 2, 3, 4, 5, 6, 7, 8], defaultPrice: 5 },
+  ferry: { prices: [0, 2, 3, 4, 5, 6, 8, 10], defaultPrice: 6 },
+  cable: { prices: [0, 3, 4, 5, 6, 7, 9, 10], defaultPrice: 7 },
+  metro: { prices: [0, 3, 4, 5, 6, 8, 10, 12], defaultPrice: 8 },
+  elevated: { prices: [0, 4, 6, 8, 10, 12, 14, 16], defaultPrice: 10 },
 };
 
 export function createDefaultModeFarePrices(): Record<TransitMode, number> {
@@ -1103,11 +1114,11 @@ export const MASTERPLAN_UPGRADES: MasterplanUpgradeDef[] = [
     tier: 1,
     prereqIds: [],
     name: 'Traffic Signals & Calming',
-    description: 'Cuts ambient road congestion across all cities (-12%/rank) and unlocks Tier 3 Separated Transitway in City Infrastructure at Rank 1.',
+    description: 'Cuts ambient road congestion across all cities (-15%/rank) and unlocks Tier 3 Separated Transitway in City Infrastructure at Rank 1.',
     maxRank: 4,
     baseCost: 1,
     costStep: 1,
-    perRankLabel: '-12% Traffic',
+    perRankLabel: '-15% Traffic',
   },
   {
     id: 'hub-clearing',
@@ -1497,13 +1508,51 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   },
 ];
 
+export const CITY_MASTERY_PERKS: CityMasteryPerkDef[] = [
+  {
+    cityId: 'vespera-bay',
+    title: 'Harbor Express',
+    effectLabel: '+10% Bus & Ferry speed',
+    kind: 'ferry-bus-speed',
+    bonus: 0.1,
+  },
+  {
+    cityId: 'aurelia-crossing',
+    title: 'Lagoon Heritage',
+    effectLabel: '+15% Tourism fares',
+    kind: 'tourism',
+    bonus: 0.15,
+  },
+  {
+    cityId: 'montclair-basin',
+    title: 'Alpine Engineering',
+    effectLabel: '+10% Tram & Cable cap',
+    kind: 'cable-tram-cap',
+    bonus: 0.1,
+  },
+  {
+    cityId: 'solara-peninsula',
+    title: 'Sunbelt Metro',
+    effectLabel: '+10% Metro & Ferry fares',
+    kind: 'coastal-metro-fare',
+    bonus: 0.1,
+  },
+  {
+    cityId: 'valenbrook-valley',
+    title: 'Continental Rail',
+    effectLabel: '+10% Elevated & Tram speed',
+    kind: 'rail-speed',
+    bonus: 0.1,
+  },
+];
+
 export const UPGRADE_COSTS = {
   concourseBase: 300,
-  concourseScale: 1.58,
+  concourseScale: 1.6,
   fleetBase: 350,
-  fleetScale: 1.62,
+  fleetScale: 1.6,
   hubBase: 300,
-  hubScale: 1.58,
+  hubScale: 1.6,
   stationBase: 300,
   stationScale: 1.38,
 };

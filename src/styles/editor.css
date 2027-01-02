@@ -62,7 +62,7 @@
 /* Unified Plan & Build Editor Tray */
 .console-pane.editor-active {
   overflow-y: auto;
-  max-height: min(56%, 410px);
+  max-height: min(64%, 490px);
 }
 
 .editor-tray {
@@ -70,6 +70,21 @@
   flex-direction: column;
   gap: 7px;
   padding: 2px;
+}
+
+@media (max-width: 768px) {
+  .console-pane.editor-active {
+    max-height: min(66%, 520px);
+  }
+
+  .editor-tray {
+    gap: 5px;
+  }
+
+  .editor-blank-hint {
+    font-size: 11px;
+    padding: 5px 8px;
+  }
 }
 
 .editor-head-row {

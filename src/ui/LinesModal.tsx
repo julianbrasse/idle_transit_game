@@ -52,7 +52,6 @@ interface LinesModalProps {
   onEditLineRoute: (lineId: string) => void;
   onStartBuildDepot?: (mode?: TransitMode) => void;
   onToggleLoop: (lineId: string) => void;
-  onToggleExpress?: (lineId: string) => void;
   onSetLineCode: (lineId: string, code: string) => void;
   onSetLineColor: (lineId: string, hex: string) => void;
   onReorderStop: (lineId: string, fromIdx: number, toIdx: number) => void;
@@ -85,7 +84,6 @@ export function LinesModal({
   onEditLineRoute,
   onStartBuildDepot,
   onToggleLoop,
-  onToggleExpress,
   onSetLineCode,
   onSetLineColor,
   onReorderStop,
@@ -100,12 +98,23 @@ export function LinesModal({
     initialExpandedLineId ?? null
   );
   const [filterMode, setFilterMode] = useState<'all' | TransitMode>('all');
+  const [sortMode, setSortMode] = useState<'code' | 'pressure' | 'income'>('code');
 
   const unlockedModes = MODE_ORDER.filter((m) =>
     (company.unlockedTechModes ?? ['bus']).includes(m)
   );
-  const visibleLines =
+  const filteredLines =
     filterMode === 'all' ? city.lines : city.lines.filter((l) => l.mode === filterMode);
+  const visibleLines = [...filteredLines].sort((a, b) => {
+    if (sortMode === 'pressure') {
+      const pDiff = (b.loadFactor ?? 0) - (a.loadFactor ?? 0);
+      if (Math.abs(pDiff) > 0.005) return pDiff;
+    } else if (sortMode === 'income') {
+      const iDiff = (b.cashPerMin ?? 0) - (a.cashPerMin ?? 0);
+      if (Math.abs(iDiff) > 0.1) return iDiff;
+    }
+    return a.code.localeCompare(b.code);
+  });
   const totalDepotBays = getCityDepotCapacity(city, company);
   const depotCount = city.depots?.length ?? 0;
 
@@ -129,37 +138,52 @@ export function LinesModal({
         </>
       }
     >
-      {/* Mode Filter Bar */}
-      <div className="lines-filter-row" role="tablist" aria-label="Filter lines by mode">
-        <button
-          id="lines-filter-all"
-          type="button"
-          className={`line-toggle-chip ${filterMode === 'all' ? 'active' : ''}`}
-          onClick={() => setFilterMode('all')}
-        >
-          All ({city.lines.length})
-        </button>
-        {unlockedModes.map((m) => {
-          const count = city.lines.filter((l) => l.mode === m).length;
-          const active = filterMode === m;
-          return (
+      {/* Mode Filter & Sort Bar */}
+      <div className="lines-filter-bar">
+        <div className="lines-filter-row" role="tablist" aria-label="Filter lines by mode">
+          <button
+            id="lines-filter-all"
+            type="button"
+            className={`line-toggle-chip ${filterMode === 'all' ? 'active' : ''}`}
+            onClick={() => setFilterMode('all')}
+          >
+            All ({city.lines.length})
+          </button>
+          {unlockedModes.map((m) => {
+            const count = city.lines.filter((l) => l.mode === m).length;
+            const active = filterMode === m;
+            return (
+              <button
+                key={m}
+                id={`lines-filter-${m}`}
+                type="button"
+                className={`line-toggle-chip ${active ? 'active' : ''}`}
+                style={
+                  active
+                    ? { borderColor: MODE_META[m].color, background: `${MODE_META[m].color}22` }
+                    : undefined
+                }
+                onClick={() => setFilterMode(m)}
+              >
+                <ModeIcon mode={m} size={13} />
+                {MODE_META[m].shortLabel} ({count})
+              </button>
+            );
+          })}
+        </div>
+        <div className="lines-sort-row" role="group" aria-label="Sort lines">
+          {(['code', 'pressure', 'income'] as const).map((s) => (
             <button
-              key={m}
-              id={`lines-filter-${m}`}
+              key={s}
+              id={`lines-sort-${s}`}
               type="button"
-              className={`line-toggle-chip ${active ? 'active' : ''}`}
-              style={
-                active
-                  ? { borderColor: MODE_META[m].color, background: `${MODE_META[m].color}22` }
-                  : undefined
-              }
-              onClick={() => setFilterMode(m)}
+              className={`pill-choice-btn ${sortMode === s ? 'is-active' : ''}`}
+              onClick={() => setSortMode(s)}
             >
-              <ModeIcon mode={m} size={13} />
-              {MODE_META[m].shortLabel} ({count})
+              {s === 'code' ? 'Code' : s === 'pressure' ? 'Pressure' : 'Income'}
             </button>
-          );
-        })}
+          ))}
+        </div>
       </div>
 
       {visibleLines.length === 0 && (
@@ -276,7 +300,6 @@ export function LinesModal({
                 onUpgradeVariant={onUpgradeVariant}
                 onPlaceOnLine={onPlaceOnLine}
                 onToggleLoop={onToggleLoop}
-                onToggleExpress={onToggleExpress}
                 onSetLineCode={onSetLineCode}
                 onSetLineColor={onSetLineColor}
                 onReorderStop={onReorderStop}

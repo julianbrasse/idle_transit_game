@@ -91,10 +91,10 @@ describe('Idle Transit v0.15.0 Simulation & Data', () => {
     expect(evs[0].kind).toBe('notice');
   });
 
-  it('decouples Research dedicated-lanes from city sharedLaneLevel and uses -12% traffic calming', () => {
+  it('decouples Research dedicated-lanes from city sharedLaneLevel and uses -15% traffic calming', () => {
     const mpDef = MASTERPLAN_UPGRADES.find((u) => u.id === 'dedicated-lanes')!;
     expect(mpDef.name).toBe('Traffic Signals & Calming');
-    expect(mpDef.perRankLabel).toBe('-12% Traffic');
+    expect(mpDef.perRankLabel).toBe('-15% Traffic');
 
     const state = makeStdGame();
     const city = state.cities['vespera-bay'];
@@ -273,11 +273,11 @@ describe('Idle Transit v0.15.0 Simulation & Data', () => {
       moraleDelta: 5,
       moraleLabel: 'Flat fare simplicity',
     });
-    expect(getTariffPolicyEffects({ model: 'zone', extraZoneStep: 0.5, distanceRatePerKm: 0.5 }).demandMult).toBe(0.89);
-    expect(getTariffPolicyEffects({ model: 'zone', extraZoneStep: 0.35, distanceRatePerKm: 0.5 }).moraleDelta).toBe(-3);
-    expect(getTariffPolicyEffects({ model: 'distance', extraZoneStep: 0.2, distanceRatePerKm: 0.5 }).moraleDelta).toBe(1);
-    expect(getTariffPolicyEffects({ model: 'distance', extraZoneStep: 0.2, distanceRatePerKm: 1.0 }).moraleDelta).toBe(-2);
-    expect(getTariffPolicyEffects({ model: 'distance', extraZoneStep: 0.2, distanceRatePerKm: 1.5 }).demandMult).toBe(0.88);
+    expect(getTariffPolicyEffects({ model: 'zone', extraZoneStep: 0.5, distanceRatePerKm: 0.5 }).demandMult).toBe(0.9);
+    expect(getTariffPolicyEffects({ model: 'zone', extraZoneStep: 0.35, distanceRatePerKm: 0.5 }).moraleDelta).toBe(-5);
+    expect(getTariffPolicyEffects({ model: 'distance', extraZoneStep: 0.2, distanceRatePerKm: 0.5 }).moraleDelta).toBe(0);
+    expect(getTariffPolicyEffects({ model: 'distance', extraZoneStep: 0.2, distanceRatePerKm: 1.0 }).moraleDelta).toBe(-5);
+    expect(getTariffPolicyEffects({ model: 'distance', extraZoneStep: 0.2, distanceRatePerKm: 1.5 }).demandMult).toBe(0.9);
 
     const state = makeStdGame();
     const city = state.cities['vespera-bay'];
@@ -312,7 +312,7 @@ describe('Idle Transit v0.15.0 Simulation & Data', () => {
     expect(buyVehicle(state, line.id).ok).toBe(true);
     const activeMorale = computeMoraleBreakdown(city, state.company);
     expect(activeMorale.factors.some((f) => f.label === 'Free fares')).toBe(true);
-    expect(activeMorale.factors.some((f) => f.label === 'Steep zone surcharge' && f.delta === -7)).toBe(true);
+    expect(activeMorale.factors.some((f) => f.label === 'Steep zone surcharge' && f.delta === -10)).toBe(true);
   });
 
   it('evaluates multi-objective scenarios including odConnected and netIncome', () => {

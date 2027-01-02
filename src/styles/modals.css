@@ -858,18 +858,34 @@
   background: rgba(34, 211, 238, 0.24);
 }
 
+.lines-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .lines-filter-row {
   display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: nowrap;
-  flex-shrink: 0;
+  flex: 1 1 200px;
+  min-width: 0;
   min-height: 38px;
   overflow-x: auto;
   overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
   padding: 2px 0;
   scrollbar-width: none;
+}
+
+.lines-sort-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
 }
 
 .lines-filter-row > .line-toggle-chip {

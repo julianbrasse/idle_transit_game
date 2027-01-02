@@ -9,6 +9,7 @@ import { formatMoney } from '../sim/engine';
 import type {
   CityState,
   CompanyState,
+  DepotPlacementEvaluation,
   NetworkDraft,
   NetworkDraftEvaluation,
   TransitMode,
@@ -50,8 +51,12 @@ interface NetworkEditorTrayProps {
   depotBuildActive?: boolean;
   depotBuildMode?: TransitMode;
   depotBuildCost?: number;
+  movingDepotId?: string | null;
+  stagedDepotEval?: DepotPlacementEvaluation | null;
   onToggleDepotBuild?: () => void;
   onSelectDepotBuildMode?: (mode: TransitMode) => void;
+  onClearStagedDepot?: () => void;
+  onConfirmDepotPlace?: () => void;
   canUndo?: boolean;
   canRedo?: boolean;
   onUndo?: () => void;
@@ -80,8 +85,12 @@ export function NetworkEditorTray({
   depotBuildActive = false,
   depotBuildMode = 'bus',
   depotBuildCost = 1100,
+  movingDepotId = null,
+  stagedDepotEval = null,
   onToggleDepotBuild,
   onSelectDepotBuildMode,
+  onClearStagedDepot,
+  onConfirmDepotPlace,
   canUndo = false,
   canRedo = false,
   onUndo,
@@ -93,6 +102,16 @@ export function NetworkEditorTray({
   );
   const canLoop = draft.stopRefs.length >= 3;
   const bendCount = Object.keys(draft.segmentWaypoints ?? {}).length;
+  const unlimitedCash = Boolean(company.ruleModifiers?.unlimitedCash);
+  const isRoadMode = draft.mode === 'bus' || draft.mode === 'tram';
+  const modeHint =
+    draft.mode === 'ferry'
+      ? 'Tap shoreline to add dock · Drag to move · Tap dot to toggle'
+      : draft.mode === 'cable' || draft.mode === 'metro' || draft.mode === 'elevated'
+        ? 'Tap map to add stop · Drag to move · Drag midpoint to bend'
+        : 'Tap land to add stop · Drag to move · Drag midpoint to bend';
+  const depotCostToConfirm = stagedDepotEval?.cost ?? depotBuildCost;
+  const canAffordDepot = !stagedDepotEval || unlimitedCash || city.cash >= stagedDepotEval.cost;
 
   const stopLabel = (ref: string): string => {
     const st = city.stations.find((s) => s.id === ref);
@@ -182,6 +201,7 @@ export function NetworkEditorTray({
                 key={m}
                 id={`editor-depot-mode-${m}`}
                 type="button"
+                disabled={Boolean(movingDepotId)}
                 className={`editor-mode-chip ${depotBuildMode === m ? 'active' : ''}`}
                 onClick={() => onSelectDepotBuildMode?.(m)}
               >
@@ -190,10 +210,56 @@ export function NetworkEditorTray({
               </button>
             ))}
           </div>
-          <div className="editor-status-line" style={{ marginTop: 4 }}>
-            {depotBuildMode === 'ferry'
-              ? `Tap coast, lake, or river bank to place ${MODE_DEPOT_META[depotBuildMode].name} (${formatMoney(depotBuildCost)})`
-              : `Tap land beside a road to place ${MODE_DEPOT_META[depotBuildMode].name} (${formatMoney(depotBuildCost)}) · Unlocks scheduling & bays`}
+          <div
+            className={`editor-status-line ${stagedDepotEval && !stagedDepotEval.valid ? 'warn' : ''}`}
+            style={{ marginTop: 4 }}
+          >
+            {stagedDepotEval ? (
+              stagedDepotEval.valid ? (
+                <>
+                  <strong>{stagedDepotEval.districtName ?? 'Valid site'}</strong>
+                  {' · '}Ready to {movingDepotId ? 'relocate' : 'build'} (
+                  {formatMoney(stagedDepotEval.cost)})
+                </>
+              ) : (
+                <span style={{ color: 'var(--signal-coral)' }}>
+                  {stagedDepotEval.reason ?? 'Invalid depot site'}
+                </span>
+              )
+            ) : movingDepotId ? (
+              `Tap a ${depotBuildMode === 'ferry' ? 'shoreline' : 'roadside'} site to preview relocation ($75)`
+            ) : depotBuildMode === 'ferry' ? (
+              `Tap shoreline to preview ${MODE_DEPOT_META[depotBuildMode].name} (${formatMoney(depotBuildCost)})`
+            ) : (
+              `Tap land beside a road to preview ${MODE_DEPOT_META[depotBuildMode].name} (${formatMoney(depotBuildCost)})`
+            )}
+          </div>
+          <div className="editor-actions-row" style={{ marginTop: 6 }}>
+            <div className="editor-util-btns">
+              <Button
+                id="editor-depot-clear-btn"
+                variant="surface"
+                size="sm"
+                disabled={!stagedDepotEval}
+                onClick={() => onClearStagedDepot?.()}
+              >
+                Clear
+              </Button>
+            </div>
+            <div className="editor-apply-group">
+              <Button
+                id="confirm-depot-place-btn"
+                variant="primary"
+                size="sm"
+                icon={<IconCheck size={14} />}
+                disabled={!stagedDepotEval || !stagedDepotEval.valid || !canAffordDepot}
+                onClick={() => onConfirmDepotPlace?.()}
+              >
+                {movingDepotId
+                  ? `Move Depot (${formatMoney(depotCostToConfirm)})`
+                  : `Build Depot (${formatMoney(depotCostToConfirm)})`}
+              </Button>
+            </div>
           </div>
         </div>
       ) : (
@@ -204,23 +270,25 @@ export function NetworkEditorTray({
             </div>
           )}
 
-          {/* Row 1b: Direct-manipulation hint + Road Snap toggle */}
+          {/* Row 1b: Single concise mode-aware hint + Road Snap toggle (Bus/Tram only) */}
           <div className="editor-tool-row" role="toolbar" aria-label="Editor snapping">
             <span style={{ fontSize: 11, color: 'var(--text-secondary)', flex: 1, minWidth: 0 }}>
-              Tap land: add · Drag stop: move · Tap stop: toggle · Drag dot: bend
+              {modeHint}
             </span>
 
-            <button
-              id="editor-snap-toggle"
-              type="button"
-              className={`editor-snap-btn ${snapToRoad ? 'active' : ''}`}
-              onClick={onToggleSnapToRoad}
-              aria-pressed={snapToRoad}
-              title={snapToRoad ? 'Road Snap ON: stations align to road centerline' : 'Free Placement: place anywhere on solid land'}
-            >
-              <IconMagnet size={13} />
-              <span>Snap: {snapToRoad ? 'Road' : 'Free'}</span>
-            </button>
+            {isRoadMode && (
+              <button
+                id="editor-snap-toggle"
+                type="button"
+                className={`editor-snap-btn ${snapToRoad ? 'active' : ''}`}
+                onClick={onToggleSnapToRoad}
+                aria-pressed={snapToRoad}
+                title={snapToRoad ? 'Road Snap ON: stations align to road centerline' : 'Free Placement: place anywhere on solid land'}
+              >
+                <IconMagnet size={13} />
+                <span>Snap: {snapToRoad ? 'Road' : 'Free'}</span>
+              </button>
+            )}
           </div>
 
           {/* Row 2: Mode chips (for new lines) + Free 10-char code + 12-color swatch picker */}
@@ -404,6 +472,11 @@ export function NetworkEditorTray({
           {evaluation.trackInfraCost > 0 && (
             <span>Infra {formatMoney(evaluation.trackInfraCost)}</span>
           )}
+          {(evaluation.terrainSurcharge ?? 0) > 0 && (
+            <span style={{ color: 'var(--signal-amber)' }}>
+              +Terrain {formatMoney(evaluation.terrainSurcharge ?? 0)}
+            </span>
+          )}
           {evaluation.sharedDiscount > 0 && (
             <span style={{ color: 'var(--signal-emerald)' }}>
               Shared -{formatMoney(evaluation.sharedDiscount)}
@@ -411,9 +484,6 @@ export function NetworkEditorTray({
           )}
         </div>
       )}
-      <div className="editor-hint" style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 4, textAlign: 'center' }}>
-        Tap stop to add/remove · Drag hub or Shift+Drag stop→stop to connect · Drag handle to bend
-      </div>
         </>
       )}
     </div>

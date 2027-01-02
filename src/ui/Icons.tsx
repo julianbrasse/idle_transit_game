@@ -66,7 +66,8 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import type { EmblemId, TransitMode } from '../sim/types';
+import type { CSSProperties } from 'react';
+import type { EmblemId, GatewayKind, TransitMode } from '../sim/types';
 
 export {
   AlertTriangle as IconWarning,
@@ -158,4 +159,27 @@ export function IconEmblem({ id, size = 20 }: { id: EmblemId; size?: number }) {
     default:
       return <Compass size={size} strokeWidth={2.2} />;
   }
+}
+
+export function GatewayIcon({
+  kind,
+  size = 15,
+  style,
+  className,
+}: {
+  kind: GatewayKind | 'rail-bridge';
+  size?: number;
+  style?: CSSProperties;
+  className?: string;
+}) {
+  if (kind === 'cruise-port') {
+    return <Ship size={size} strokeWidth={2.2} style={style} className={className} />;
+  }
+  if (kind === 'euro-rail' || kind === 'rail-bridge') {
+    return <TrainFront size={size} strokeWidth={2.2} style={style} className={className} />;
+  }
+  if (kind === 'highway-bridge') {
+    return <Route size={size} strokeWidth={2.2} style={style} className={className} />;
+  }
+  return <Plane size={size} strokeWidth={2.2} style={style} className={className} />;
 }

@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { CITY_MASTERY_PERKS } from '../sim/catalog';
 import { getAllCities, getCityDef } from '../sim/cities';
 import {
   formatMoney,
@@ -8,8 +9,8 @@ import {
 } from '../sim/engine';
 import type { CityId, GameState } from '../sim/types';
 import { CityMapPreview } from './CityMapPreview';
-import { IconGlobe, IconLock, IconPlane, IconTransfer, IconUpload } from './Icons';
-import { Modal } from './kit';
+import { GatewayIcon, IconGlobe, IconLock, IconTransfer, IconUpload } from './Icons';
+import { Badge, Modal } from './kit';
 
 interface CitiesModalProps {
   state: GameState;
@@ -62,7 +63,7 @@ export function CitiesModal({
                 className="btn-amber btn-sm"
                 onClick={onFocusGateway}
               >
-                <IconPlane size={14} />
+                <GatewayIcon kind={activeDef.gateway.kind} size={14} />
                 Go to {activeDef.gateway.name}
               </button>
             </div>
@@ -127,6 +128,10 @@ export function CitiesModal({
             const remainingWire = Math.max(0, transferCap - (activeCity.transfersSentTotal ?? 0));
             const wireChunk = Math.min(1500, remainingWire);
             const canWire = !isActive && switchingUnlocked && wireChunk > 0 && activeCity.cash >= wireChunk;
+            const masteryPerk = CITY_MASTERY_PERKS.find((p) => p.cityId === def.id);
+            const masteryUnlocked = Boolean(
+              masteryPerk && (company?.unlockedMasteryCityIds ?? []).includes(def.id)
+            );
 
             return (
               <div
@@ -185,6 +190,35 @@ export function CitiesModal({
                     {c.stations.length} stops · {c.vehicles.length} units · Happiness <strong style={{ color: c.morale < 50 ? 'var(--signal-crimson)' : 'var(--signal-emerald)' }}>{Math.round(c.morale)}%</strong>
                   </span>
                 </div>
+
+                {masteryPerk && (
+                  <div
+                    className="panel-row"
+                    style={{
+                      fontSize: 11.5,
+                      padding: '6px 8px',
+                      borderRadius: 8,
+                      background: 'var(--surface-well)',
+                      border: `1px solid ${masteryUnlocked ? 'var(--signal-emerald)' : 'var(--border-steel)'}`,
+                      gap: 8,
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <strong style={{ color: masteryUnlocked ? 'var(--signal-emerald)' : 'var(--text-primary)' }}>
+                        {masteryPerk.title}
+                      </strong>
+                      <span style={{ color: 'var(--text-secondary)' }}> · {masteryPerk.effectLabel}</span>
+                    </div>
+                    {masteryUnlocked ? (
+                      <Badge tone="emerald">Unlocked</Badge>
+                    ) : (
+                      <span className="mono" style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
+                        GW Lv 1 + 75% OD Connected
+                      </span>
+                    )}
+                  </div>
+                )}
 
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   <button

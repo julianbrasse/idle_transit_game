@@ -2,9 +2,9 @@ import {
   CATCHMENT_RADIUS,
   MIN_STATION_SPACING,
   MODE_INFRA_COST_PER_100PX,
+  MODE_STATION_COST,
   RELOCATION_COST,
   SHARED_CORRIDOR_DISCOUNT,
-  UPGRADE_COSTS,
   getVariantById,
   roundNiceCost,
 } from './catalog';
@@ -319,28 +319,106 @@ export function computePolylineLength(polyline: Vec2[]): number {
   return len;
 }
 
+const WATER_CROSSING_SURCHARGE: Record<TransitMode, number> = {
+  metro: 0.5,
+  elevated: 0.4,
+  tram: 0.25,
+  bus: 0.15,
+  cable: 0.1,
+  ferry: 0,
+};
+
+const ALPINE_TERRAIN_SURCHARGE: Record<TransitMode, number> = {
+  metro: 0.3,
+  bus: 0.25,
+  tram: 0.25,
+  elevated: 0.25,
+  cable: 0,
+  ferry: 0,
+};
+
+function isPointWaterForInfra(cityDef: CityDef, p: Vec2): boolean {
+  if (isPointInLake(cityDef, p)) return true;
+  if (cityDef.rivers && cityDef.rivers.length > 0) {
+    for (const rv of cityDef.rivers) {
+      const halfW = rv.width * 0.55;
+      for (let i = 0; i < rv.points.length - 1; i++) {
+        const proj = closestPointOnSegment(p, rv.points[i], rv.points[i + 1]);
+        if (dist(p, proj) <= halfW) return true;
+      }
+    }
+  }
+  if (cityDef.terrainMode !== 'landlocked') {
+    let onLand = false;
+    for (let i = 0; i < cityDef.landPolygons.length; i++) {
+      if (pointInPolygon(p, cityDef.landPolygons[i])) {
+        onLand = true;
+        break;
+      }
+    }
+    if (!onLand) return true;
+  }
+  return false;
+}
+
+function isPointAlpineForInfra(cityDef: CityDef, p: Vec2): boolean {
+  for (const d of cityDef.districts) {
+    if (d.modeRestriction === 'alpine-steep' && pointInPolygon(p, d.polygon)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function computeCorridorInfraCost(
-  _cityDef: CityDef,
+  cityDef: CityDef,
   city: CityState,
   mode: TransitMode,
   polyline: Vec2[],
   ignoreLineId?: string
 ): {
   rawCost: number;
+  terrainSurcharge: number;
   sharedFraction: number;
   sharedDiscount: number;
   finalCost: number;
 } {
   if (polyline.length < 2) {
-    return { rawCost: 0, sharedFraction: 0, sharedDiscount: 0, finalCost: 0 };
+    return { rawCost: 0, terrainSurcharge: 0, sharedFraction: 0, sharedDiscount: 0, finalCost: 0 };
   }
+  let totalWeight = 0;
+  let waterWeight = 0;
+  let alpineWeight = 0;
+  for (let i = 0; i < polyline.length - 1; i++) {
+    const a = polyline[i];
+    const b = polyline[i + 1];
+    const segLen = Math.hypot(b.x - a.x, b.y - a.y);
+    if (segLen < 1) continue;
+    const samples = Math.max(1, Math.min(20, Math.ceil(segLen / 40)));
+    const w = segLen / samples;
+    for (let s = 0; s < samples; s++) {
+      const t = (s + 0.5) / samples;
+      const pt: Vec2 = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+      totalWeight += w;
+      if (isPointWaterForInfra(cityDef, pt)) waterWeight += w;
+      if (isPointAlpineForInfra(cityDef, pt)) alpineWeight += w;
+    }
+  }
+  const waterFraction = totalWeight > 0 ? Math.min(1, waterWeight / totalWeight) : 0;
+  const alpineFraction = totalWeight > 0 ? Math.min(1, alpineWeight / totalWeight) : 0;
   const lengthPx = computePolylineLength(polyline);
   const ratePer100 = MODE_INFRA_COST_PER_100PX[mode] ?? 40;
-  const rawCost = roundNiceCost((lengthPx / 100) * ratePer100);
+  const baseLengthCost = roundNiceCost((lengthPx / 100) * ratePer100);
+  const waterMult = WATER_CROSSING_SURCHARGE[mode] ?? 0;
+  const alpineMult = ALPINE_TERRAIN_SURCHARGE[mode] ?? 0;
+  const terrainSurcharge = roundNiceCost(
+    baseLengthCost * (waterFraction * waterMult + alpineFraction * alpineMult)
+  );
+  const rawCost = baseLengthCost + terrainSurcharge;
   const sharedFraction = computeSharedCorridorFraction(city.lines, mode, polyline, ignoreLineId);
   const sharedDiscount = roundNiceCost(rawCost * sharedFraction * SHARED_CORRIDOR_DISCOUNT);
   const finalCost = Math.max(0, rawCost - sharedDiscount);
-  return { rawCost, sharedFraction, sharedDiscount, finalCost };
+  return { rawCost, terrainSurcharge, sharedFraction, sharedDiscount, finalCost };
 }
 
 export function isDistrictUnlockable(
@@ -587,9 +665,8 @@ export function snapToShoreline(cityDef: CityDef, worldPos: Vec2): { pos: Vec2; 
   };
 }
 
-export function getStationPlacementCost(cityState: CityState): number {
-  const placed = cityState.stationsPlacedCount;
-  return roundNiceCost(UPGRADE_COSTS.stationBase * Math.pow(UPGRADE_COSTS.stationScale, placed));
+export function getStationPlacementCost(_cityState: CityState, mode: TransitMode = 'bus'): number {
+  return MODE_STATION_COST[mode] ?? MODE_STATION_COST.bus;
 }
 
 function buildCurvedWaterArc(a: Vec2, b: Vec2, via?: Vec2, bendRatio = 0.12, maxOffset = 34): Vec2[] {
@@ -776,9 +853,15 @@ function minDistToLakeEdge(lake: Vec2[], p: Vec2): number {
   return best;
 }
 
-function findRiverLakeConnection(rv: RiverDef, lake: Vec2[]): RiverProjection | null {
+function findRiverLakeConnection(
+  rv: RiverDef,
+  lake: Vec2[],
+  nearAlongDist?: number
+): RiverProjection | null {
   if (rv.points.length < 2 || lake.length < 3) return null;
-  let best: { proj: RiverProjection; inside: boolean; d: number } | null = null;
+  const crossings: RiverProjection[] = [];
+  let best: { proj: RiverProjection; d: number } | null = null;
+  let prevInside: boolean | null = null;
   let accum = 0;
   for (let i = 0; i < rv.points.length - 1; i++) {
     const a = rv.points[i];
@@ -789,19 +872,33 @@ function findRiverLakeConnection(rv: RiverDef, lake: Vec2[]): RiverProjection | 
       const t = s / steps;
       const pt: Vec2 = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
       const inside = pointInPolygon(pt, lake);
-      const d = inside ? 0 : minDistToLakeEdge(lake, pt);
-      if (inside) {
-        return { river: rv, segIdx: i, t, proj: pt, centerDist: 0, alongDist: accum + t * segLen };
+      const alongDist = accum + t * segLen;
+      const proj: RiverProjection = { river: rv, segIdx: i, t, proj: pt, centerDist: 0, alongDist };
+      if (prevInside !== null && inside !== prevInside) {
+        crossings.push(proj);
       }
+      prevInside = inside;
+      const d = inside ? 0 : minDistToLakeEdge(lake, pt);
       if (!best || d < best.d) {
-        best = {
-          proj: { river: rv, segIdx: i, t, proj: pt, centerDist: 0, alongDist: accum + t * segLen },
-          inside,
-          d,
-        };
+        best = { proj, d };
       }
     }
     accum += segLen;
+  }
+  if (crossings.length > 0) {
+    if (nearAlongDist !== undefined) {
+      let chosen = crossings[0];
+      let minDelta = Math.abs(chosen.alongDist - nearAlongDist);
+      for (let i = 1; i < crossings.length; i++) {
+        const delta = Math.abs(crossings[i].alongDist - nearAlongDist);
+        if (delta < minDelta) {
+          minDelta = delta;
+          chosen = crossings[i];
+        }
+      }
+      return chosen;
+    }
+    return crossings[0];
   }
   if (best && best.d <= rv.width * 0.6 + 36) return best.proj;
   return null;
@@ -870,7 +967,7 @@ function buildFerryLeg(cityDef: CityDef, a: Vec2, b: Vec2, via?: Vec2): Vec2[] {
 
     // Case C: River A ↔ Lake B (connected)
     if (rA && lB !== -1) {
-      const mouth = findRiverLakeConnection(rA.river, lakes[lB]);
+      const mouth = findRiverLakeConnection(rA.river, lakes[lB], rA.alongDist);
       if (mouth) {
         const riverPts = extractRiverSlice(rA.river, rA, mouth);
         const arc = buildCurvedWaterArc(mouth.proj, b, undefined, 0.08, 22);
@@ -881,7 +978,7 @@ function buildFerryLeg(cityDef: CityDef, a: Vec2, b: Vec2, via?: Vec2): Vec2[] {
 
     // Case D: Lake A ↔ River B (connected)
     if (lA !== -1 && rB) {
-      const mouth = findRiverLakeConnection(rB.river, lakes[lA]);
+      const mouth = findRiverLakeConnection(rB.river, lakes[lA], rB.alongDist);
       if (mouth) {
         const arc = buildCurvedWaterArc(a, mouth.proj, undefined, 0.08, 22);
         const riverPts = extractRiverSlice(rB.river, mouth, rB);
@@ -1197,7 +1294,7 @@ export function evaluateStationPlacement(
     ? cityState.cash >= RELOCATION_COST
       ? RELOCATION_COST
       : 0
-    : getStationPlacementCost(cityState);
+    : getStationPlacementCost(cityState, mode);
 
   let snappedPos: Vec2;
   let roadSnapPos: Vec2 | undefined;

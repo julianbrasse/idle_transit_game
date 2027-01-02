@@ -1,4 +1,4 @@
-# Idle Transit — Style Guide (`v0.15.0`)
+# Idle Transit — Style Guide (`v0.16.0`)
 
 **Idle Transit** pairs two crisp cartographic control themes — **Midnight Metro Control** (default dark) and **Swiss Transit Atlas** (light) — deliberately rejecting default Material You / M3 app chrome, emojis, pastel bento boxes, decorative thick left borders, and CDN fonts.
 

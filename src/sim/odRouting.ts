@@ -1,4 +1,3 @@
-import { isExpressStop } from './economy';
 import type { CityDef, CityState, RushPhase, StationRole, StationState } from './types';
 
 export const PEDESTRIAN_LINK_MAX_DIST = 140;
@@ -95,7 +94,7 @@ function buildTopologyCacheKey(city: CityState): string {
     .sort()
     .join(';');
   const lnParts = city.lines
-    .map((l) => `${l.id}:${l.isLoop ? 1 : 0}:${l.expressMode ? 1 : 0}:${l.stopIds.join(',')}`)
+    .map((l) => `${l.id}:${l.isLoop ? 1 : 0}:${l.stopIds.join(',')}`)
     .sort()
     .join(';');
   return `${city.cityId}|${stParts}|${lnParts}`;
@@ -133,12 +132,9 @@ export function buildTransitRoutingTable(city: CityState): Map<string, Map<strin
     adjacency.get(b.id)?.push({ toId: a.id, lineId, distPx, districtChanged });
   };
 
-  // Add transit edges for active lines (respecting expressMode & isLoop)
+  // Add transit edges for active lines (respecting isLoop)
   for (const line of city.lines) {
-    const servedIds = line.stopIds.filter((sid) => {
-      if (!stationById.has(sid)) return false;
-      return !line.expressMode || isExpressStop(city, line, sid);
-    });
+    const servedIds = line.stopIds.filter((sid) => stationById.has(sid));
     if (servedIds.length < 2) continue;
 
     for (let i = 0; i < servedIds.length - 1; i++) {

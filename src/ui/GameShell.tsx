@@ -5,6 +5,7 @@ import { MODE_DEPOT_META, TRANSIT_COLORS, getVariantById } from '../sim/catalog'
 import { maybeRunScheduledAutoBackup } from '../sim/backups';
 import { getCityDef, registerCustomCityDefs } from '../sim/cities';
 import { loadCustomCityDefs, saveCustomCityDef, validateCustomCityDef } from '../sim/customMaps';
+import { getLineScheduleForecast } from '../sim/economy';
 import {
   cancelPendingNotifications,
   requestNotificationPermission,
@@ -32,7 +33,6 @@ import {
   resetCity,
   setCityTariffPolicy,
   toggleColorblindPalette,
-  toggleLineExpressMode,
   toggleUnlimitedCash,
   deleteStation,
   dismissOnboarding,
@@ -46,7 +46,9 @@ import {
   getVehicleDeployCost,
   moveDepot,
   placeDepot,
+  rebuildAllLines,
   recallVehicleToDepot,
+  recomputeCityTelemetry,
   removeStationFromLine,
   renameCompany,
   renameDepot,
@@ -98,6 +100,7 @@ import type {
   BottleneckStage,
   CityId,
   DepotPlacementEvaluation,
+  DepotState,
   FoundingConfig,
   GameState,
   NetworkDraft,
@@ -105,6 +108,7 @@ import type {
   DayPeriod,
   ScheduleFrequency,
   SchedulePresetId,
+  StationState,
   TariffPolicy,
   TransitMode,
   Vec2,
@@ -119,7 +123,6 @@ import { FoundingScreen } from './FoundingScreen';
 import { GazetteModal } from './GazetteModal';
 import { OnboardingGuide } from './OnboardingGuide';
 import {
-  IconHeatmap,
   IconMiniMap,
   IconMinus,
   IconPlus,
@@ -182,9 +185,29 @@ export function GameShell({
   const [draftFuture, setDraftFuture] = useState<NetworkDraft[]>([]);
   const [snapToRoad, setSnapToRoad] = useState(true);
   const [showMiniMap, setShowMiniMap] = useState(false);
-  const [showHeatmap, setShowHeatmap] = useState(false);
   const [replayingGuide, setReplayingGuide] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [undoDeleteState, setUndoDeleteState] = useState<
+    | {
+        kind: 'station';
+        cityId: CityId;
+        station: StationState;
+        refund: number;
+        lineRefs: Array<{
+          lineId: string;
+          index: number;
+          isLoop: boolean;
+          segmentWaypoints: Record<number, Vec2>;
+        }>;
+      }
+    | {
+        kind: 'depot';
+        cityId: CityId;
+        depot: DepotState;
+        refund: number;
+      }
+    | null
+  >(null);
 
   const pausedRef = useRef(false);
   const networkDraftRef = useRef<NetworkDraft | null>(null);
@@ -315,10 +338,115 @@ export function GameShell({
     setSurgeHolding(stateRef.current, false);
   };
 
-  const showToast = (msg: string) => {
+  const showToast = (msg: string, durationMs = 2600, keepUndo = false) => {
     setToast(msg);
+    if (!keepUndo) setUndoDeleteState(null);
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 2600);
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+      setUndoDeleteState(null);
+    }, durationMs);
+  };
+
+  const handleUndoDelete = () => {
+    if (!undoDeleteState) return;
+    const targetCity = stateRef.current.cities[undoDeleteState.cityId];
+    if (!targetCity) {
+      setUndoDeleteState(null);
+      setToast(null);
+      return;
+    }
+    const unlimited = Boolean(stateRef.current.company?.ruleModifiers?.unlimitedCash);
+    if (!unlimited && targetCity.cash < undoDeleteState.refund) {
+      showToast(`Need ${formatMoney(undoDeleteState.refund)} to undo deletion`);
+      return;
+    }
+    if (!unlimited) {
+      targetCity.cash -= undoDeleteState.refund;
+    }
+    if (undoDeleteState.kind === 'station') {
+      if (!targetCity.stations.some((s) => s.id === undoDeleteState.station.id)) {
+        targetCity.stations.push(undoDeleteState.station);
+      }
+      for (const ref of undoDeleteState.lineRefs) {
+        const line = targetCity.lines.find((l) => l.id === ref.lineId);
+        if (!line || line.stopIds.includes(undoDeleteState.station.id)) continue;
+        const insertAt = Math.max(0, Math.min(line.stopIds.length, ref.index));
+        line.stopIds.splice(insertAt, 0, undoDeleteState.station.id);
+        line.isLoop = ref.isLoop;
+        line.segmentWaypoints = { ...ref.segmentWaypoints };
+      }
+      const def = getCityDef(undoDeleteState.cityId);
+      rebuildAllLines(def, targetCity);
+      recomputeCityTelemetry(targetCity, stateRef.current.company);
+      setSelectedStationId(undoDeleteState.station.id);
+      sfx.playPlaceStation();
+      setUndoDeleteState(null);
+      showToast(`Restored ${undoDeleteState.station.name}`);
+    } else {
+      if (!Array.isArray(targetCity.depots)) targetCity.depots = [];
+      if (!targetCity.depots.some((d) => d.id === undoDeleteState.depot.id)) {
+        targetCity.depots.push(undoDeleteState.depot);
+      }
+      recomputeCityTelemetry(targetCity, stateRef.current.company);
+      setSelectedDepotId(undoDeleteState.depot.id);
+      stageRef.current?.setSelectedDepotId(undoDeleteState.depot.id);
+      sfx.playPlaceStation();
+      setUndoDeleteState(null);
+      showToast(`Restored ${undoDeleteState.depot.name}`);
+    }
+    persistState(stateRef.current);
+    forceUiSync();
+  };
+
+  const performDeleteStation = (id: string) => {
+    const curCity = stateRef.current.cities[stateRef.current.activeCityId];
+    const st = curCity.stations.find((s) => s.id === id);
+    const snapshot = st
+      ? {
+          station: {
+            ...st,
+            pos: { ...st.pos },
+            roadSnapPos: st.roadSnapPos ? { ...st.roadSnapPos } : undefined,
+            queuesByDest: st.queuesByDest ? { ...st.queuesByDest } : undefined,
+            pedestrianLinkIds: st.pedestrianLinkIds ? [...st.pedestrianLinkIds] : undefined,
+          },
+          lineRefs: curCity.lines
+            .map((line) => ({ line, idx: line.stopIds.indexOf(id) }))
+            .filter((x) => x.idx >= 0)
+            .map(({ line, idx }) => ({
+              lineId: line.id,
+              index: idx,
+              isLoop: line.isLoop,
+              segmentWaypoints: Object.fromEntries(
+                Object.entries(line.segmentWaypoints ?? {}).map(([k, v]) => [k, { ...v }])
+              ),
+            })),
+        }
+      : null;
+    const res = deleteStation(stateRef.current, id);
+    handleSimEvents(res.events);
+    if (res.ok) {
+      setSelectedStationId((cur) => (cur === id ? null : cur));
+      if (!networkDraftRef.current && snapshot) {
+        setUndoDeleteState({
+          kind: 'station',
+          cityId: stateRef.current.activeCityId,
+          station: snapshot.station,
+          refund: res.refund,
+          lineRefs: snapshot.lineRefs,
+        });
+        showToast(
+          `Demolished ${snapshot.station.name} (+${formatMoney(res.refund)})`,
+          5000,
+          true
+        );
+      }
+    } else if (res.reason) {
+      showToast(res.reason);
+    }
+    persistState(stateRef.current);
+    forceUiSync();
   };
 
   // Handle PWA shortcut deep links (e.g. /?open=stats or /?open=contracts)
@@ -418,20 +546,13 @@ export function GameShell({
       const k = e.key.toLowerCase();
       if (k === 'p') {
         handleTogglePause();
-      } else if ((k === 'b' || k === 'c') && !activeModal) {
+      } else if ((k === 'e' || k === 'b' || k === 'c') && !activeModal) {
         if (networkDraftRef.current) {
           closeEditor();
         } else {
           const curCity = stateRef.current.cities[stateRef.current.activeCityId];
           openEditor(curCity.lines[0]?.id ?? 'new');
         }
-      } else if (k === 'h') {
-        sfx.playClick();
-        setShowHeatmap((prev) => {
-          const next = !prev;
-          stageRef.current?.setHeatmapEnabled(next);
-          return next;
-        });
       } else if (k === 'u') {
         setActiveModal((prev) => (prev === 'city' ? null : 'city'));
       } else if (k === 'l') {
@@ -1088,10 +1209,7 @@ export function GameShell({
       const res = moveDepot(stateRef.current, relocateId, pos);
       handleSimEvents(res.events);
       if (res.ok) {
-        clearStagedDepot();
-        setDepotPlaceMode(false);
-        setMovingDepotId(null);
-        stageRef.current?.setDepotPlaceMode(false);
+        closeEditor();
         setSelectedDepotId(relocateId);
         stageRef.current?.setSelectedDepotId(relocateId);
         persistState(stateRef.current);
@@ -1144,6 +1262,10 @@ export function GameShell({
     setMovingDepotId(null);
     setDepotPlaceMode((prev) => {
       const next = !prev;
+      if (next) {
+        setSelectedDepotId(null);
+        stageRef.current?.setSelectedDepotId(null);
+      }
       stageRef.current?.setDepotPlaceMode(next, depotBuildModeRef.current);
       return next;
     });
@@ -1153,6 +1275,8 @@ export function GameShell({
     sfx.playClick();
     clearStagedDepot();
     setMovingDepotId(null);
+    setSelectedDepotId(null);
+    stageRef.current?.setSelectedDepotId(null);
     setDepotBuildMode(mode);
     setDepotPlaceMode(true);
     stageRef.current?.setDepotPlaceMode(true, mode);
@@ -1164,13 +1288,27 @@ export function GameShell({
     const mode = dp.mode ?? 'bus';
     sfx.playClick();
     clearStagedDepot();
+    setActiveModal(null);
+    setSelectedStationId(null);
+    setSelectedDistrictId(null);
     setSelectedDepotId(null);
     stageRef.current?.setSelectedDepotId(null);
+    if (!networkDraftRef.current) {
+      const chosen = city.lines[0]?.id ?? 'new';
+      const nextDraft = buildDraftForTarget(chosen);
+      resetDraftHistory();
+      setNetworkDraft(nextDraft);
+      networkDraftRef.current = nextDraft;
+      stageRef.current?.setNetworkDraft(
+        nextDraft,
+        evaluateNetworkDraft(stateRef.current, nextDraft)
+      );
+    }
     setMovingDepotId(depotId);
     setDepotBuildMode(mode);
     setDepotPlaceMode(true);
     stageRef.current?.setDepotPlaceMode(true, mode);
-    showToast(`Tap a new site to preview moving ${dp.name} ($75)`);
+    showToast(`Tap a new site to move ${dp.name} ($75)`);
   };
 
   const handleRecallVehicle = (vehicleId: string) => {
@@ -1226,11 +1364,34 @@ export function GameShell({
   };
 
   const handleDeleteDepot = (depotId: string) => {
+    const curCity = stateRef.current.cities[stateRef.current.activeCityId];
+    const dp = curCity.depots?.find((d) => d.id === depotId);
+    const snapshot = dp
+      ? {
+          ...dp,
+          pos: { ...dp.pos },
+          drivewayPos: dp.drivewayPos ? { ...dp.drivewayPos } : undefined,
+          roadSnapPos: dp.roadSnapPos ? { ...dp.roadSnapPos } : undefined,
+        }
+      : null;
     const res = deleteDepot(stateRef.current, depotId);
     handleSimEvents(res.events);
     if (res.ok) {
       setSelectedDepotId(null);
       stageRef.current?.setSelectedDepotId(null);
+      if (!networkDraftRef.current && snapshot) {
+        setUndoDeleteState({
+          kind: 'depot',
+          cityId: stateRef.current.activeCityId,
+          depot: snapshot,
+          refund: res.refund,
+        });
+        showToast(
+          `Demolished ${snapshot.name} (+${formatMoney(res.refund)})`,
+          5000,
+          true
+        );
+      }
     } else if (res.reason) {
       showToast(res.reason);
     }
@@ -1338,7 +1499,7 @@ export function GameShell({
   };
 
   return (
-    <div className="game-shell">
+    <div className={`game-shell ${networkDraft ? 'is-editing' : ''}`}>
       <TopBar
         company={company}
         city={city}
@@ -1365,6 +1526,12 @@ export function GameShell({
               const loadPct = Math.round(line.loadFactor * 100);
               const canDeploy = count < cap && city.cash >= deployCost;
               const isEditing = networkDraft?.targetLineId === line.id;
+              const forecast = getLineScheduleForecast(city, company, line);
+              const pressureTone = line.congested
+                ? 'coral'
+                : forecast.underScheduledRush
+                  ? 'amber'
+                  : null;
               return (
                 <div key={line.id} className={`route-hud-pill ${isEditing ? 'editing' : ''}`}>
                   <button
@@ -1379,6 +1546,21 @@ export function GameShell({
                       {line.code}
                     </span>
                   </button>
+                  {pressureTone && (
+                    <span
+                      className={`route-pressure-dot ${pressureTone}`}
+                      title={
+                        line.congested
+                          ? `${line.code} is congested`
+                          : `${line.code} is under-scheduled for rush hour`
+                      }
+                      aria-label={
+                        line.congested
+                          ? `${line.code} congested`
+                          : `${line.code} under-scheduled`
+                      }
+                    />
+                  )}
                   <span className="route-unit-count" title={`${count}/${cap} active ${line.mode} units`}>
                     <ModeIcon mode={line.mode} size={13} />
                     {count}/{cap}
@@ -1460,23 +1642,6 @@ export function GameShell({
               aria-label="Zoom out"
             >
               <IconMinus size={16} />
-            </button>
-            <button
-              id="heatmap-toggle-btn"
-              type="button"
-              className={`map-ctrl-btn ${showHeatmap ? 'active-heat' : ''}`}
-              onClick={() => {
-                sfx.playClick();
-                setShowHeatmap((prev) => {
-                  const next = !prev;
-                  stageRef.current?.setHeatmapEnabled(next);
-                  return next;
-                });
-              }}
-              aria-label={showHeatmap ? 'Hide crowd heatmap' : 'Show crowd heatmap'}
-              title="Toggle live crowd & demand heatmap"
-            >
-              <IconHeatmap size={16} />
             </button>
             <button
               id="minimap-toggle-btn"
@@ -1569,17 +1734,7 @@ export function GameShell({
                 openEditor(st?.lineId ?? city.lines[0]?.id ?? 'new');
                 showToast(`Drag ${st?.name ?? 'station'} on the map to move`);
               }}
-              onDeleteStation={(id) => {
-                const res = deleteStation(stateRef.current, id);
-                handleSimEvents(res.events);
-                if (res.ok) {
-                  setSelectedStationId(null);
-                } else if (res.reason) {
-                  showToast(res.reason);
-                }
-                persistState(stateRef.current);
-                forceUiSync();
-              }}
+              onDeleteStation={performDeleteStation}
               onRenameStation={(id, name) => {
                 const res = renameStation(stateRef.current, id, name);
                 handleSimEvents(res.events);
@@ -1628,61 +1783,6 @@ export function GameShell({
             />
           )}
 
-          {depotPlaceMode && (() => {
-            const unlimitedCash = Boolean(company.ruleModifiers?.unlimitedCash);
-            const canAffordStaged =
-              !stagedDepotEval || unlimitedCash || city.cash >= stagedDepotEval.cost;
-            return (
-              <div className={`depot-place-banner ${stagedDepotEval && !stagedDepotEval.valid ? 'is-invalid' : ''}`}>
-                <span className="depot-place-msg">
-                  {stagedDepotEval ? (
-                    stagedDepotEval.valid ? (
-                      <>
-                        <strong>{stagedDepotEval.districtName ?? 'Valid site'}</strong>
-                        {' · '}Ready to {movingDepotId ? 'relocate' : 'build'} ({formatMoney(stagedDepotEval.cost)})
-                      </>
-                    ) : (
-                      <span style={{ color: 'var(--signal-coral)' }}>
-                        {stagedDepotEval.reason ?? 'Invalid depot site'}
-                      </span>
-                    )
-                  ) : movingDepotId ? (
-                    `Tap a new ${depotBuildMode === 'ferry' ? 'shoreline' : 'roadside'} site to preview relocation ($75)`
-                  ) : (
-                    `Tap an unlocked ${depotBuildMode === 'ferry' ? 'shoreline' : 'roadside'} site to preview ${MODE_DEPOT_META[depotBuildMode].name}`
-                  )}
-                </span>
-                <div className="depot-place-actions">
-                  {stagedDepotEval && (
-                    <button
-                      id="confirm-depot-place-btn"
-                      type="button"
-                      className="btn-primary btn-sm"
-                      disabled={!stagedDepotEval.valid || !canAffordStaged}
-                      onClick={handleConfirmStagedDepot}
-                    >
-                      {movingDepotId
-                        ? `Move Depot (${formatMoney(stagedDepotEval.cost)})`
-                        : `Build Depot (${formatMoney(stagedDepotEval.cost)})`}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="btn-secondary btn-sm"
-                    onClick={() => {
-                      clearStagedDepot();
-                      setDepotPlaceMode(false);
-                      setMovingDepotId(null);
-                      stageRef.current?.setDepotPlaceMode(false);
-                    }}
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            );
-          })()}
-
           {selectedDepotId && (() => {
             const dp = city.depots?.find((d) => d.id === selectedDepotId);
             if (!dp) return null;
@@ -1728,7 +1828,21 @@ export function GameShell({
             );
           })()}
 
-          {toast && <div className="toast-banner">{toast}</div>}
+          {toast && (
+            <div className={`toast-banner ${undoDeleteState ? 'has-action' : ''}`}>
+              <span className="toast-msg">{toast}</span>
+              {undoDeleteState && (
+                <button
+                  id="toast-undo-btn"
+                  type="button"
+                  className="toast-undo-btn"
+                  onClick={handleUndoDelete}
+                >
+                  Undo
+                </button>
+              )}
+            </div>
+          )}
         </main>
 
         <CommandConsole
@@ -1852,11 +1966,15 @@ export function GameShell({
           onServiceTrack={handleServiceTrack}
           onSetAutoRecall={handleSetAutoRecall}
           onSetNightFareSurcharge={handleSetNightFareSurcharge}
-          depotBuildActive={depotPlaceMode && !movingDepotId}
+          depotBuildActive={depotPlaceMode}
           depotBuildMode={depotBuildMode}
           depotBuildCost={getNextDepotBuildCost(city, depotBuildMode)}
+          movingDepotId={movingDepotId}
+          stagedDepotEval={stagedDepotEval}
           onToggleDepotBuild={handleToggleDepotBuild}
           onSelectDepotBuildMode={handleSelectDepotBuildMode}
+          onClearStagedDepot={clearStagedDepot}
+          onConfirmDepotPlace={handleConfirmStagedDepot}
           onStartBuildDepot={handleStartBuildDepot}
           onFocusDepot={(depotId) => {
             const dp = city.depots?.find((d) => d.id === depotId);
@@ -1875,13 +1993,6 @@ export function GameShell({
           onDispatchAllParked={() => {
             const r = dispatchAllParkedVehicles(stateRef.current);
             showToast(r.count > 0 ? `Dispatched ${r.count} ready unit${r.count > 1 ? 's' : ''}` : 'No rested units (>=50%) parked');
-            persistState(stateRef.current);
-            forceUiSync();
-          }}
-          onToggleExpress={(lineId) => {
-            const r = toggleLineExpressMode(stateRef.current, lineId);
-            if (!r.ok && r.reason) showToast(r.reason);
-            else showToast(r.enabled ? 'Express Skip-Stop enabled (+35% speed, +20% fare)' : 'Express Skip-Stop disabled');
             persistState(stateRef.current);
             forceUiSync();
           }}
@@ -1965,17 +2076,7 @@ export function GameShell({
             persistState(stateRef.current);
             forceUiSync();
           }}
-          onDeleteStation={(id) => {
-            const res = deleteStation(stateRef.current, id);
-            handleSimEvents(res.events);
-            if (res.ok) {
-              setSelectedStationId((cur) => (cur === id ? null : cur));
-            } else if (res.reason) {
-              showToast(res.reason);
-            }
-            persistState(stateRef.current);
-            forceUiSync();
-          }}
+          onDeleteStation={performDeleteStation}
           onOpenStats={openStatsModal}
           onOpenLines={() => {
             setExpandedLineId(null);
@@ -2092,13 +2193,6 @@ export function GameShell({
             const res = toggleLineLoop(stateRef.current, lineId);
             handleSimEvents(res.events);
             if (!res.ok && res.reason) showToast(res.reason);
-            persistState(stateRef.current);
-            forceUiSync();
-          }}
-          onToggleExpress={(lineId) => {
-            const res = toggleLineExpressMode(stateRef.current, lineId);
-            if (!res.ok && res.reason) showToast(res.reason);
-            else showToast(res.enabled ? 'Express Skip-Stop enabled (+35% speed, +20% fare)' : 'Express Skip-Stop disabled');
             persistState(stateRef.current);
             forceUiSync();
           }}

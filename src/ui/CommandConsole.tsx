@@ -26,6 +26,7 @@ import type {
   CityState,
   CompanyState,
   DayPeriod,
+  DepotPlacementEvaluation,
   NetworkDraft,
   NetworkDraftEvaluation,
   ScenarioProgress,
@@ -106,14 +107,17 @@ interface CommandConsoleProps {
   depotBuildActive?: boolean;
   depotBuildMode?: TransitMode;
   depotBuildCost?: number;
+  movingDepotId?: string | null;
+  stagedDepotEval?: DepotPlacementEvaluation | null;
   onToggleDepotBuild?: () => void;
   onSelectDepotBuildMode?: (mode: TransitMode) => void;
+  onClearStagedDepot?: () => void;
+  onConfirmDepotPlace?: () => void;
   onStartBuildDepot?: (mode?: TransitMode) => void;
   onFocusDepot?: (depotId: string) => void;
   onMoveDepot?: (depotId: string) => void;
   onRecallWorn?: () => void;
   onDispatchAllParked?: () => void;
-  onToggleExpress?: (lineId: string) => void;
   onFocusStation: (stationId: string) => void;
   onRenameStation: (stationId: string, name: string) => void;
   onBoostStation: (stationId: string) => void;
@@ -185,14 +189,17 @@ export function CommandConsole({
   depotBuildActive,
   depotBuildMode,
   depotBuildCost,
+  movingDepotId,
+  stagedDepotEval,
   onToggleDepotBuild,
   onSelectDepotBuildMode,
+  onClearStagedDepot,
+  onConfirmDepotPlace,
   onStartBuildDepot,
   onFocusDepot,
   onMoveDepot,
   onRecallWorn,
   onDispatchAllParked,
-  onToggleExpress,
   onFocusStation,
   onRenameStation,
   onBoostStation,
@@ -293,8 +300,12 @@ export function CommandConsole({
           depotBuildActive={depotBuildActive}
           depotBuildMode={depotBuildMode}
           depotBuildCost={depotBuildCost}
+          movingDepotId={movingDepotId}
+          stagedDepotEval={stagedDepotEval}
           onToggleDepotBuild={onToggleDepotBuild}
           onSelectDepotBuildMode={onSelectDepotBuildMode}
+          onClearStagedDepot={onClearStagedDepot}
+          onConfirmDepotPlace={onConfirmDepotPlace}
           canUndo={canUndo}
           canRedo={canRedo}
           onUndo={onUndo}
@@ -405,7 +416,6 @@ export function CommandConsole({
                   onUnlockVariant={onUnlockVariant}
                   onUpgradeVariant={onUpgradeVariant}
                   onToggleLoop={onToggleLoop}
-                  onToggleExpress={onToggleExpress}
                   onSetLineCode={onSetLineCode}
                   onSetLineColor={onSetLineColor}
                   onReorderStop={onReorderStop}
@@ -555,10 +565,10 @@ export function CommandConsole({
 
   const curCapPct = Math.round((city.concourseLevel - 1) * 25);
   const nextCapPct = Math.round(city.concourseLevel * 25);
-  const curSpdMult = Math.pow(1.12, city.fleetLevel - 1).toFixed(2);
-  const nextSpdMult = Math.pow(1.12, city.fleetLevel).toFixed(2);
-  const curHubPct = Math.round((city.hubLevel - 1) * 30);
-  const nextHubPct = Math.round(city.hubLevel * 30);
+  const curSpdMult = Math.pow(1.15, city.fleetLevel - 1).toFixed(2);
+  const nextSpdMult = Math.pow(1.15, city.fleetLevel).toFixed(2);
+  const curHubPct = Math.round((city.hubLevel - 1) * 25);
+  const nextHubPct = Math.round(city.hubLevel * 25);
 
   const stages: Array<{
     key: BottleneckStage;
@@ -573,17 +583,17 @@ export function CommandConsole({
     {
       key: 'concourse',
       label: 'Platforms',
-      fullTitle: 'Station Platforms (+25% Cap · +8% Fares/lv)',
+      fullTitle: 'Station Platforms (+25% cap · +10% fare)',
       rate: concourseRate,
       level: city.concourseLevel,
       cost: getUpgradeCost('concourse', city.concourseLevel),
-      delta: `+${curCapPct}→${nextCapPct}% · +8% fare`,
+      delta: `+${curCapPct}→${nextCapPct}% · +10% fare`,
       icon: <IconConcourse size={12} />,
     },
     {
       key: 'fleet',
       label: 'Speed',
-      fullTitle: 'Fleet Speed (×1.12 Speed · -5% Dwell/lv)',
+      fullTitle: 'Fleet Speed (+15% speed · -5% dwell)',
       rate: fleetRate,
       level: city.fleetLevel,
       cost: getUpgradeCost('fleet', city.fleetLevel),
@@ -593,7 +603,7 @@ export function CommandConsole({
     {
       key: 'hub',
       label: 'Hub',
-      fullTitle: 'Hub Clearing (+30% Clear · +5% Transfer/lv)',
+      fullTitle: 'Hub Clearing (+25% clear · +5% xfer)',
       rate: hubRate,
       level: city.hubLevel,
       cost: getUpgradeCost('hub', city.hubLevel),

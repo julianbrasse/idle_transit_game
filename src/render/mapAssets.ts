@@ -918,8 +918,9 @@ export function drawLandmarkAsset(
 }
 
 /**
- * Physical Fleet Depot building silhouette (Lv 1–5) with bay doors,
- * occupancy bar, and level pips. Zero Graphics.arc() calls.
+ * Physical Fleet Depot architectural silhouettes (Lv 1–5) tailored to each
+ * transit mode, with crisp dark/light contrast, occupancy bar, and level pips.
+ * Zero Graphics.arc() calls.
  */
 const DEPOT_MODE_ACCENTS: Record<TransitMode, number> = {
   bus: 0x38bdf8,
@@ -929,6 +930,35 @@ const DEPOT_MODE_ACCENTS: Record<TransitMode, number> = {
   metro: 0xa78bfa,
   elevated: 0xfbbf24,
 };
+
+function drawDepotStatusFooter(
+  g: import('pixi.js').Graphics,
+  cx: number,
+  barY: number,
+  barW: number,
+  bayRatio: number,
+  clampedLv: number,
+  accent: number,
+  dark: boolean
+): void {
+  const fillW = Math.max(0, Math.min(barW, barW * bayRatio));
+  const barColor = bayRatio > 1 ? 0xef4444 : bayRatio >= 0.8 ? 0xf59e0b : 0x22c55e;
+  g.beginPath();
+  g.roundRect(cx - barW * 0.5, barY, barW, 4.5, 2);
+  g.fill(dark ? 0x0f172a : 0xcbd5e1);
+  if (fillW > 0.5) {
+    g.beginPath();
+    g.roundRect(cx - barW * 0.5, barY, fillW, 4.5, 2);
+    g.fill(barColor);
+  }
+
+  const pipSpan = (clampedLv - 1) * 6.5;
+  for (let i = 0; i < clampedLv; i++) {
+    g.beginPath();
+    g.circle(cx - pipSpan * 0.5 + i * 6.5, barY + 8.5, 2.0);
+    g.fill(accent);
+  }
+}
 
 export function drawDepotAsset(
   g: import('pixi.js').Graphics,
@@ -941,70 +971,507 @@ export function drawDepotAsset(
 ): void {
   const { x, y } = pos;
   const dark = theme === 'dark';
-  const w = 44 + Math.min(5, Math.max(1, level)) * 4;
-  const h = 30;
+  const clampedLv = Math.max(1, Math.min(5, level));
+  const w = 48 + clampedLv * 5;
+  const h = 30 + (clampedLv - 1) * 1.5;
   const modeAccent = DEPOT_MODE_ACCENTS[mode] ?? 0x22d3ee;
   const accent = selected ? 0x38bdf8 : modeAccent;
+  const outlineW = selected ? 2.8 : 1.9;
+  const shadowCol = 0x02060c;
+  const shadowAlpha = dark ? 0.44 : 0.16;
+  const roofMain = dark ? 0x1e293b : 0xf8fafc;
+  const roofAlt = dark ? 0x27364c : 0xe2e8f0;
+  const steel = dark ? 0x64748b : 0x475569;
+  const steelLight = dark ? 0x94a3b8 : 0x64748b;
 
-  // Drop shadow
-  g.beginPath();
-  g.roundRect(x - w * 0.5 + 3, y - h * 0.5 + 4, w, h, 7);
-  g.fill({ color: 0x02060c, alpha: dark ? 0.42 : 0.16 });
+  if (mode === 'bus') {
+    // ── BUS: Tarmac apron, angled yellow bay markings, sawtooth canopies, dispatch roof ──
+    const apronW = w + 14;
+    const apronH = h + 20;
+    const apronTop = y - h * 0.5 - 6;
 
-  // Outer apron pad (or Marine Drydock twin pier apron for ferry)
-  g.beginPath();
-  g.roundRect(x - w * 0.5 - 5, y - h * 0.5 - 5, w + 10, h + 10, 9);
-  g.fill({ color: dark ? (mode === 'ferry' ? 0x12323d : 0x162438) : 0xe2e8f0, alpha: 0.9 });
-  g.stroke({ width: selected ? 2.8 : 2.0, color: accent, alpha: selected ? 1 : 0.85 });
+    // Ground shadow
+    g.beginPath();
+    g.roundRect(x - apronW * 0.5 + 3, apronTop + 4, apronW, apronH, 8);
+    g.fill({ color: shadowCol, alpha: shadowAlpha });
+
+    // Tarmac apron pad
+    g.beginPath();
+    g.roundRect(x - apronW * 0.5, apronTop, apronW, apronH, 7);
+    g.fill({ color: dark ? 0x131d2b : 0xd1d9e4, alpha: 0.96 });
+    g.stroke({ width: outlineW, color: accent, alpha: selected ? 1 : 0.82 });
+
+    // Angled painted yellow parking bay markings on south tarmac apron
+    const bayCount = 2 + clampedLv;
+    const baySpan = w - 6;
+    const bayStep = baySpan / bayCount;
+    const stripeTop = y + h * 0.2;
+    const stripeBot = apronTop + apronH - 3.5;
+    g.beginPath();
+    for (let i = 0; i <= bayCount; i++) {
+      const bx = x - baySpan * 0.5 + i * bayStep;
+      g.moveTo(bx, stripeTop).lineTo(bx + 4.5, stripeBot);
+    }
+    g.stroke({ width: 1.5, color: dark ? 0xfbbf24 : 0xd97706, alpha: 0.88, cap: 'round' });
+
+    // Sawtooth cantilevered bay canopies along south facade
+    const canopyTop = y + 3;
+    const canopyH = 9.5;
+    for (let i = 0; i < Math.min(5, 2 + clampedLv); i++) {
+      const cCount = Math.min(5, 2 + clampedLv);
+      const cw = w / cCount;
+      const cx0 = x - w * 0.5 + i * cw;
+      g.beginPath();
+      g.poly(
+        [cx0, canopyTop, cx0 + cw - 1, canopyTop, cx0 + cw + 2, canopyTop + canopyH, cx0 + 2, canopyTop + canopyH - 3],
+        true
+      );
+      g.fill(dark ? 0x26415c : 0xe0f2fe);
+      g.stroke({ width: 1.3, color: modeAccent, alpha: 0.9 });
+    }
+
+    // Main dispatch hall roof
+    const mainH = 21 + (clampedLv - 1) * 1.0;
+    const mainTop = y - h * 0.5 - 2;
+    g.beginPath();
+    g.roundRect(x - w * 0.5, mainTop, w, mainH, 4.5);
+    g.fill(roofMain);
+    g.stroke({ width: 2.0, color: accent });
+
+    // Skylight band across dispatch roof
+    g.beginPath();
+    g.roundRect(x - w * 0.4, mainTop + 2.5, w * 0.48, 4.8, 1.5);
+    g.fill({ color: 0x38bdf8, alpha: dark ? 0.56 : 0.42 });
+
+    // Rooftop HVAC vent units
+    const hvacCount = clampedLv >= 4 ? 3 : 2;
+    for (let i = 0; i < hvacCount; i++) {
+      const hx = x + w * 0.14 + i * 7.5;
+      if (hx + 5.5 < x + w * 0.5 - 2) {
+        g.beginPath();
+        g.roundRect(hx, mainTop + 2.2, 5.5, 5.2, 1);
+        g.fill(steel);
+        g.stroke({ width: 1, color: dark ? 0x0f172a : 0x334155 });
+      }
+    }
+
+    drawDepotStatusFooter(g, x, mainTop + 9.2, w - 12, bayRatio, clampedLv, accent, dark);
+    return;
+  }
+
+  if (mode === 'tram') {
+    // ── TRAM: Ballast yard, 3 parallel steel tracks, gabled skylight carbarn, catenary gantries ──
+    const yardW = w + 16;
+    const yardH = h + 22;
+    const yardTop = y - h * 0.5 - 7;
+
+    // Shadow
+    g.beginPath();
+    g.roundRect(x - yardW * 0.5 + 3, yardTop + 4, yardW, yardH, 7);
+    g.fill({ color: shadowCol, alpha: shadowAlpha });
+
+    // Gravel ballast yard
+    g.beginPath();
+    g.roundRect(x - yardW * 0.5, yardTop, yardW, yardH, 6);
+    g.fill({ color: dark ? 0x20282e : 0xd9d6d0, alpha: 0.96 });
+    g.stroke({ width: outlineW, color: accent, alpha: selected ? 1 : 0.8 });
+
+    // 3 parallel stabling tracks fanning from south apron into carbarn
+    const barnBottom = y + 3;
+    const trackBot = yardTop + yardH - 2;
+    const trackOffsets = [-w * 0.28, 0, w * 0.28];
+    for (const off of trackOffsets) {
+      const txIn = x + off * 0.9;
+      const txOut = x + off * 1.05;
+      // Timber sleepers
+      g.beginPath();
+      for (let t = 0.15; t <= 0.9; t += 0.22) {
+        const sx = txIn + (txOut - txIn) * t;
+        const sy = barnBottom + (trackBot - barnBottom) * t;
+        g.moveTo(sx - 5.5, sy).lineTo(sx + 5.5, sy);
+      }
+      g.stroke({ width: 1.5, color: dark ? 0x3b3530 : 0x78716c, alpha: 0.8 });
+      // Twin steel rails
+      g.beginPath();
+      g.moveTo(txIn - 2.6, barnBottom).lineTo(txOut - 2.6, trackBot);
+      g.moveTo(txIn + 2.6, barnBottom).lineTo(txOut + 2.6, trackBot);
+      g.stroke({ width: 1.4, color: steelLight, alpha: 0.95 });
+    }
+
+    // Overhead catenary gantry crossbar spanning tracks
+    const gantryY = barnBottom + (trackBot - barnBottom) * 0.55;
+    g.beginPath();
+    g.moveTo(x - yardW * 0.44, gantryY).lineTo(x + yardW * 0.44, gantryY);
+    g.stroke({ width: 2.2, color: modeAccent, alpha: 0.9 });
+    for (const mx of [-yardW * 0.44, yardW * 0.44]) {
+      g.beginPath();
+      g.circle(x + mx, gantryY, 2.3);
+      g.fill(dark ? 0x0f172a : 0x334155);
+      g.stroke({ width: 1.2, color: modeAccent });
+    }
+
+    // Gabled skylight carbarn roof (split slope lighting)
+    const barnH = 23 + (clampedLv - 1) * 1.0;
+    const barnTop = y - h * 0.5 - 4;
+    // Upper slope
+    g.beginPath();
+    g.roundRect(x - w * 0.5, barnTop, w, barnH * 0.5, 3);
+    g.fill(roofMain);
+    // Lower slope
+    g.beginPath();
+    g.roundRect(x - w * 0.5, barnTop + barnH * 0.5, w, barnH * 0.5, 3);
+    g.fill(roofAlt);
+    // Outer frame & center gable ridge
+    g.beginPath();
+    g.roundRect(x - w * 0.5, barnTop, w, barnH, 4);
+    g.stroke({ width: 2.0, color: accent });
+    g.beginPath();
+    g.moveTo(x - w * 0.5 + 2, barnTop + barnH * 0.5).lineTo(x + w * 0.5 - 2, barnTop + barnH * 0.5);
+    g.stroke({ width: 2.0, color: modeAccent, alpha: 0.92 });
+
+    // Skylight glazing strips along upper ridge
+    const skyCount = 2 + Math.floor(clampedLv * 0.6);
+    const skySpan = w - 14;
+    const skyStep = skySpan / skyCount;
+    for (let i = 0; i < skyCount; i++) {
+      const sx = x - skySpan * 0.5 + i * skyStep + 1.5;
+      g.beginPath();
+      g.roundRect(sx, barnTop + 2.2, Math.max(5, skyStep - 3), 3.8, 1);
+      g.fill({ color: 0x6ee7b7, alpha: dark ? 0.55 : 0.65 });
+    }
+
+    // Carbarn door portals
+    for (const off of trackOffsets) {
+      g.beginPath();
+      g.roundRect(x + off * 0.9 - 5, barnTop + barnH - 4, 10, 4, 1);
+      g.fill(dark ? 0x0f172a : 0x334155);
+    }
+
+    drawDepotStatusFooter(g, x, barnTop + 7.2, w - 14, bayRatio, clampedLv, accent, dark);
+    return;
+  }
 
   if (mode === 'ferry') {
-    // Slipway dock fingers
+    // ── FERRY: Concrete quay apron, twin slipway fingers, drydock rails, marine gantry crane ──
+    const quayW = w + 14;
+    const quayH = 22 + (clampedLv - 1) * 1.0;
+    const quayTop = y - h * 0.5 - 4;
+    const slipTop = quayTop + quayH - 1;
+    const slipLen = 22 + clampedLv * 2;
+    const fingerW = 8;
+    const fingerSpan = w * 0.42;
+
+    // Shadow under quay
     g.beginPath();
-    g.roundRect(x - w * 0.42, y + h * 0.5 + 2, 7, 12, 2);
-    g.roundRect(x + w * 0.42 - 7, y + h * 0.5 + 2, 7, 12, 2);
-    g.fill(dark ? 0x475569 : 0x94a3b8);
+    g.roundRect(x - quayW * 0.5 + 3, quayTop + 4, quayW, quayH, 6);
+    g.fill({ color: shadowCol, alpha: shadowAlpha });
+
+    // Twin timber/steel slipway fingers extending south
+    for (const side of [-1, 1]) {
+      const fx = x + side * fingerSpan - fingerW * 0.5;
+      g.beginPath();
+      g.roundRect(fx + 2, slipTop + 3, fingerW, slipLen, 2.5);
+      g.fill({ color: shadowCol, alpha: shadowAlpha * 0.85 });
+      g.beginPath();
+      g.roundRect(fx, slipTop, fingerW, slipLen, 2.5);
+      g.fill(dark ? 0x3b4958 : 0xb8a894);
+      g.stroke({ width: 1.5, color: dark ? 0x64748b : 0x78716c });
+      // Cross planks
+      g.beginPath();
+      for (let py = slipTop + 5; py < slipTop + slipLen - 4; py += 5) {
+        g.moveTo(fx + 1, py).lineTo(fx + fingerW - 1, py);
+      }
+      g.stroke({ width: 1, color: dark ? 0x1e293b : 0x8c7862, alpha: 0.65 });
+      // Mooring bollard at tip
+      g.beginPath();
+      g.circle(fx + fingerW * 0.5, slipTop + slipLen - 3.5, 2.4);
+      g.fill(modeAccent);
+    }
+
+    // Drydock submerged cradle rails between the two fingers
+    const dockW = fingerSpan * 2 - fingerW - 6;
+    g.beginPath();
+    g.rect(x - dockW * 0.5, slipTop, dockW, slipLen - 3);
+    g.fill({ color: dark ? 0x0b2230 : 0x0ea5e9, alpha: dark ? 0.65 : 0.24 });
+    g.beginPath();
+    for (const rx of [-dockW * 0.26, dockW * 0.26]) {
+      g.moveTo(x + rx, slipTop).lineTo(x + rx, slipTop + slipLen - 4);
+    }
+    g.stroke({ width: 1.6, color: dark ? 0x5eead4 : 0x0f766e, alpha: 0.85 });
+    // Cradle crossbars
+    g.beginPath();
+    for (let cy = slipTop + 6; cy < slipTop + slipLen - 5; cy += 7) {
+      g.moveTo(x - dockW * 0.34, cy).lineTo(x + dockW * 0.34, cy);
+    }
+    g.stroke({ width: 1.2, color: steelLight, alpha: 0.72 });
+
+    // Overhead yellow/cyan marine gantry crane bridge straddling the slipway
+    const craneY = slipTop + slipLen * 0.46;
+    const craneW = fingerSpan * 2 + fingerW + 6;
+    g.beginPath();
+    g.roundRect(x - craneW * 0.5, craneY - 4, craneW, 8, 2);
+    g.fill(dark ? 0xfbbf24 : 0xeab308);
+    g.stroke({ width: 1.5, color: dark ? 0x0f172a : 0x854d0e });
+    // Cyan crane trolley cab
+    g.beginPath();
+    g.roundRect(x - 6, craneY - 5, 12, 10, 2);
+    g.fill(modeAccent);
+    g.stroke({ width: 1.2, color: dark ? 0x0f172a : 0xffffff });
+
+    // Concrete coastal quay apron
+    g.beginPath();
+    g.roundRect(x - quayW * 0.5, quayTop, quayW, quayH, 6);
+    g.fill({ color: dark ? 0x13303b : 0xe2e8f0, alpha: 0.96 });
+    g.stroke({ width: outlineW, color: accent, alpha: selected ? 1 : 0.88 });
+
+    // Harbourmaster ops building roof on quay
+    g.beginPath();
+    g.roundRect(x - w * 0.46, quayTop + 3, w * 0.92, quayH - 6, 4);
+    g.fill(roofMain);
+    g.stroke({ width: 1.6, color: modeAccent });
+
+    drawDepotStatusFooter(g, x, quayTop + 5.5, w - 16, bayRatio, clampedLv, accent, dark);
+    return;
   }
 
-  // Main shed roof
+  if (mode === 'cable') {
+    // ── CABLE: Octagonal/circular bullwheel drive house, twin tension cables, gondola storage shed ──
+    const totalW = w + 18;
+    const padH = h + 14;
+    const padTop = y - padH * 0.5;
+    const wheelR = 14 + clampedLv * 0.9;
+    const wheelX = x - totalW * 0.24;
+    const wheelY = y - 1;
+
+    // Shadow
+    g.beginPath();
+    g.roundRect(x - totalW * 0.5 + 3, padTop + 4, totalW, padH, 8);
+    g.fill({ color: shadowCol, alpha: shadowAlpha });
+
+    // Concrete mountain plinth apron
+    g.beginPath();
+    g.roundRect(x - totalW * 0.5, padTop, totalW, padH, 7);
+    g.fill({ color: dark ? 0x201c28 : 0xe2e8f0, alpha: 0.95 });
+    g.stroke({ width: outlineW, color: accent, alpha: selected ? 1 : 0.84 });
+
+    // Twin angled steel tension cable guides fanning out from bullwheel
+    g.beginPath();
+    g.moveTo(wheelX - 2, wheelY - wheelR * 0.72).lineTo(wheelX - wheelR * 1.45, wheelY - wheelR * 1.25);
+    g.moveTo(wheelX - 2, wheelY + wheelR * 0.72).lineTo(wheelX - wheelR * 1.45, wheelY + wheelR * 1.25);
+    g.stroke({ width: 2.0, color: steelLight, alpha: 0.92, cap: 'round' });
+    // Pulley sheave nodes on cable guides
+    for (const sy of [-1, 1]) {
+      g.beginPath();
+      g.circle(wheelX - wheelR * 1.45, wheelY + sy * wheelR * 1.25, 2.5);
+      g.fill(modeAccent);
+      g.stroke({ width: 1.2, color: dark ? 0x0f172a : 0x334155 });
+    }
+
+    // Gondola storage bay shed on right side
+    const shedW = totalW * 0.44;
+    const shedH = padH - 10;
+    const shedX = x + totalW * 0.04;
+    const shedY = padTop + 5;
+    g.beginPath();
+    g.roundRect(shedX, shedY, shedW, shedH, 4);
+    g.fill(roofMain);
+    g.stroke({ width: 1.8, color: accent });
+    // Corrugated roof ribs
+    g.beginPath();
+    for (let rx = shedX + 5; rx < shedX + shedW - 4; rx += 5.5) {
+      g.moveTo(rx, shedY + 2).lineTo(rx, shedY + shedH - 18.5);
+    }
+    g.stroke({ width: 1.1, color: dark ? 0x475569 : 0x94a3b8, alpha: 0.7 });
+    // Gondola bay doors along bottom of shed
+    const doorCount = Math.min(3, 1 + Math.ceil(clampedLv * 0.5));
+    const doorGap = (shedW - 6) / doorCount;
+    for (let i = 0; i < doorCount; i++) {
+      g.beginPath();
+      g.roundRect(shedX + 3 + i * doorGap + 1, shedY + shedH - 5, Math.max(4, doorGap - 2), 4.5, 1);
+      g.fill(dark ? 0x0f172a : 0x475569);
+    }
+
+    // Octagonal structural bullwheel housing collar (zero Graphics arc calls)
+    const octPts: number[] = [];
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+      octPts.push(wheelX + Math.cos(a) * (wheelR + 2.5), wheelY + Math.sin(a) * (wheelR + 2.5));
+    }
+    g.beginPath();
+    g.poly(octPts, true);
+    g.fill(roofAlt);
+    g.stroke({ width: 1.8, color: accent });
+
+    // Circular bullwheel drive ring (uses circle primitive, never arc)
+    g.beginPath();
+    g.circle(wheelX, wheelY, wheelR - 1.5);
+    g.fill(dark ? 0x1e293b : 0xf8fafc);
+    g.stroke({ width: 2.6, color: modeAccent });
+    // Inner bullwheel spokes
+    g.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      g.moveTo(wheelX, wheelY).lineTo(wheelX + Math.cos(a) * (wheelR - 2.5), wheelY + Math.sin(a) * (wheelR - 2.5));
+    }
+    g.stroke({ width: 1.4, color: steelLight, alpha: 0.9 });
+    // Drive axle hub
+    g.beginPath();
+    g.circle(wheelX, wheelY, 3.6);
+    g.fill(modeAccent);
+    g.stroke({ width: 1.2, color: dark ? 0x0f172a : 0xffffff });
+
+    drawDepotStatusFooter(g, shedX + shedW * 0.5, shedY + shedH - 17, shedW - 8, bayRatio, clampedLv, accent, dark);
+    return;
+  }
+
+  if (mode === 'metro') {
+    // ── METRO: Concrete headhouse, louvered vents, twin dark tunnel portal ramps, bollards, signals ──
+    const padW = w + 16;
+    const padH = h + 22;
+    const padTop = y - h * 0.5 - 6;
+
+    // Shadow
+    g.beginPath();
+    g.roundRect(x - padW * 0.5 + 3, padTop + 4, padW, padH, 7);
+    g.fill({ color: shadowCol, alpha: shadowAlpha });
+
+    // Reinforced concrete plaza pad
+    g.beginPath();
+    g.roundRect(x - padW * 0.5, padTop, padW, padH, 6);
+    g.fill({ color: dark ? 0x181c2c : 0xdce1ea, alpha: 0.96 });
+    g.stroke({ width: outlineW, color: accent, alpha: selected ? 1 : 0.85 });
+
+    // Headhouse superstructure roof
+    const headH = 24 + (clampedLv - 1) * 1.0;
+    const headTop = padTop + 3.5;
+    g.beginPath();
+    g.roundRect(x - w * 0.5, headTop, w, headH, 4);
+    g.fill(roofMain);
+    g.stroke({ width: 2.0, color: accent });
+
+    // Louvered ventilation grille slots on headhouse roof
+    const ventW = w - 14;
+    g.beginPath();
+    g.roundRect(x - ventW * 0.5, headTop + 2.5, ventW, 5.5, 1.5);
+    g.fill(dark ? 0x0f172a : 0x64748b);
+    g.beginPath();
+    for (let lx = x - ventW * 0.5 + 3.5; lx < x + ventW * 0.5 - 2; lx += 4.5) {
+      g.moveTo(lx, headTop + 3.4).lineTo(lx, headTop + 7.2);
+    }
+    g.stroke({ width: 1.2, color: dark ? 0x64748b : 0xe2e8f0, alpha: 0.88 });
+
+    // Twin dark recessed tunnel portal ramps extending south
+    const portalTop = headTop + headH + 1.5;
+    const portalBot = padTop + padH - 3.5;
+    const portalW = Math.min(18, (w - 12) * 0.44);
+    for (const side of [-1, 1]) {
+      const px = x + side * (portalW * 0.5 + 4);
+      // Retaining wall frame
+      g.beginPath();
+      g.roundRect(px - portalW * 0.5 - 1.5, portalTop, portalW + 3, portalBot - portalTop, 2);
+      g.fill(dark ? 0x334155 : 0x94a3b8);
+      // Deep tunnel ramp void
+      g.beginPath();
+      g.poly(
+        [
+          px - portalW * 0.46, portalTop + 1,
+          px + portalW * 0.46, portalTop + 1,
+          px + portalW * 0.38, portalBot - 1,
+          px - portalW * 0.38, portalBot - 1,
+        ],
+        true
+      );
+      g.fill(0x050814);
+      // Steel rails emerging from portal
+      g.beginPath();
+      g.moveTo(px - 2.4, portalTop + 2).lineTo(px - 2.4, portalBot);
+      g.moveTo(px + 2.4, portalTop + 2).lineTo(px + 2.4, portalBot);
+      g.stroke({ width: 1.2, color: steelLight, alpha: 0.72 });
+    }
+
+    // Striped safety bollards flanking portals
+    const bollardXs = [-w * 0.48, 0, w * 0.48];
+    for (const bxOff of bollardXs) {
+      g.beginPath();
+      g.circle(x + bxOff, portalBot - 1.5, 2.3);
+      g.fill(0xfbbf24);
+      g.stroke({ width: 1.2, color: 0x0f172a });
+    }
+
+    // Signal mast lights flanking portal mouths
+    g.beginPath();
+    g.circle(x - portalW * 0.5 - 4, portalTop + 2.2, 2.1);
+    g.fill(0x22c55e);
+    g.beginPath();
+    g.circle(x + portalW * 0.5 + 4, portalTop + 2.2, 2.1);
+    g.fill(0xef4444);
+
+    drawDepotStatusFooter(g, x, headTop + 10.0, w - 12, bayRatio, clampedLv, accent, dark);
+    return;
+  }
+
+  // ── ELEVATED: Viaduct concrete deck pad, corrugated ops shed with skylight ribs, twin tracks, gantry ──
+  const deckW = w + 24;
+  const deckH = h + 14;
+  const deckTop = y - deckH * 0.5;
+
+  // Deep elevated drop shadow
   g.beginPath();
-  g.roundRect(x - w * 0.5, y - h * 0.5, w, h, 6);
-  g.fill(dark ? 0x1e293b : 0xf8fafc);
+  g.roundRect(x - deckW * 0.5 + 4, deckTop + 6, deckW, deckH, 6);
+  g.fill({ color: shadowCol, alpha: dark ? 0.52 : 0.22 });
+
+  // Concrete viaduct deck pad + parapet borders
+  g.beginPath();
+  g.roundRect(x - deckW * 0.5, deckTop, deckW, deckH, 5);
+  g.fill({ color: dark ? 0x222c3c : 0xdde3eb, alpha: 0.96 });
+  g.stroke({ width: outlineW, color: accent, alpha: selected ? 1 : 0.86 });
+
+  // Twin track lead-ins spanning east-west across elevated deck
+  for (const tyOff of [-8.5, 8.5]) {
+    const ty = y + tyOff;
+    // Sleepers
+    g.beginPath();
+    for (let sx = x - deckW * 0.5 + 3; sx <= x + deckW * 0.5 - 3; sx += 5.5) {
+      g.moveTo(sx, ty - 3.5).lineTo(sx, ty + 3.5);
+    }
+    g.stroke({ width: 1.3, color: dark ? 0x475569 : 0x64748b, alpha: 0.72 });
+    // Twin rails
+    g.beginPath();
+    g.moveTo(x - deckW * 0.5 + 1, ty - 2).lineTo(x + deckW * 0.5 - 1, ty - 2);
+    g.moveTo(x - deckW * 0.5 + 1, ty + 2).lineTo(x + deckW * 0.5 - 1, ty + 2);
+    g.stroke({ width: 1.5, color: steelLight, alpha: 0.95 });
+  }
+
+  // Long corrugated rail ops shed straddling central deck
+  const shedW = w - 2;
+  const shedH = 28 + (clampedLv - 1) * 1.5;
+  const shedTop = y - shedH * 0.5;
+  g.beginPath();
+  g.roundRect(x - shedW * 0.5, shedTop, shedW, shedH, 4);
+  g.fill(roofMain);
   g.stroke({ width: 2.0, color: accent });
 
-  // Mode identity roof stripe
+  // Transverse skylight ribs across corrugated roof
+  const ribCount = 2 + clampedLv;
+  const ribSpan = shedW - 10;
+  const ribStep = ribSpan / (ribCount - 1);
+  for (let i = 0; i < ribCount; i++) {
+    const rx = x - ribSpan * 0.5 + i * ribStep;
+    g.beginPath();
+    g.moveTo(rx, shedTop + 2).lineTo(rx, shedTop + shedH - 15.5);
+    g.stroke({ width: i % 2 === 0 ? 2.4 : 1.4, color: i % 2 === 0 ? 0xfde68a : steel, alpha: i % 2 === 0 ? (dark ? 0.7 : 0.85) : 0.55 });
+  }
+
+  // Steel transfer gantry frame straddling the west lead-in apron
+  const gx = x - shedW * 0.5 - 6;
   g.beginPath();
-  g.roundRect(x - w * 0.5 + 3, y - h * 0.5 + 2, w - 6, 4.5, 2);
-  g.fill({ color: modeAccent, alpha: 0.9 });
-
-  // Bay doors along south facade
-  const doorCount = Math.min(5, 2 + Math.floor(level * 0.8));
-  const doorGap = (w - 10) / doorCount;
-  for (let i = 0; i < doorCount; i++) {
-    const dx = x - (w - 10) * 0.5 + i * doorGap + 1.5;
-    g.beginPath();
-    g.roundRect(dx, y + h * 0.5 - 8, Math.max(4, doorGap - 3), 7, 1.5);
-    g.fill(dark ? 0x0f172a : 0x64748b);
-  }
-
-  // Mode bay occupancy bar across roof
-  const barW = w - 12;
-  const fillW = Math.max(0, Math.min(barW, barW * bayRatio));
-  const barColor = bayRatio > 1 ? 0xef4444 : bayRatio >= 0.8 ? 0xf59e0b : 0x22c55e;
+  g.rect(gx - 2.2, deckTop + 2, 4.4, deckH - 4);
+  g.fill(modeAccent);
+  g.stroke({ width: 1.1, color: dark ? 0x0f172a : 0x78350f });
   g.beginPath();
-  g.roundRect(x - barW * 0.5, y - 4, barW, 5, 2);
-  g.fill(dark ? 0x0f172a : 0xcbd5e1);
-  if (fillW > 0.5) {
-    g.beginPath();
-    g.roundRect(x - barW * 0.5, y - 4, fillW, 5, 2);
-    g.fill(barColor);
-  }
+  g.moveTo(gx - 3.5, deckTop + 5).lineTo(gx + 3.5, deckTop + 12);
+  g.moveTo(gx + 3.5, deckTop + 5).lineTo(gx - 3.5, deckTop + 12);
+  g.stroke({ width: 1.1, color: dark ? 0x0f172a : 0x78350f, alpha: 0.75 });
 
-  // Level pips
-  const clampedLv = Math.max(1, Math.min(5, level));
-  const pipSpan = (clampedLv - 1) * 7;
-  for (let i = 0; i < clampedLv; i++) {
-    g.beginPath();
-    g.circle(x - pipSpan * 0.5 + i * 7, y + 4.5, 2.1);
-    g.fill(accent);
-  }
+  drawDepotStatusFooter(g, x, shedTop + shedH - 13.5, shedW - 10, bayRatio, clampedLv, accent, dark);
 }

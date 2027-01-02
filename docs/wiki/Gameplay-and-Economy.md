@@ -4,9 +4,9 @@
 
 Every city balances three coupled throughput rates (`riders/min`):
 
-1. **Platforms (`concourseLevel`):** **`+25%` station queue capacity** and **`+8%` ticket fare yield** per level.
-2. **Speed (`fleetLevel`):** Compounding **`×1.12` fleet speed** and **`-5%` station dwell time** per level (capped at `-40%`).
-3. **Hub (`hubLevel`):** **`+30%` Central Hub clearing rate** and **`+5%` transfer bonus** per level on `2+` line stops.
+1. **Platforms (`concourseLevel`):** **`+25%` station queue capacity** and **`+10%` ticket fare yield** per level.
+2. **Speed (`fleetLevel`):** Compounding **`×1.15` fleet speed (`+15%/lv`)** and **`-5%` station dwell time** per level (capped at `-40%`).
+3. **Hub (`hubLevel`):** **`+25%` Central Hub clearing rate** and **`+5%` transfer bonus** per level on `2+` line stops.
 
 The tightest stage is highlighted automatically as the **Bottleneck** in the Command Console.
 
@@ -18,8 +18,8 @@ Separate Platform Boost and Interchange Level are merged into one **Station Leve
 
 ## 3. Dynamic Infrastructure & Shared Priority Lanes
 
-- **Distance-Based Corridor Pricing:** New and moved corridors scale with route length multiplied by each mode's infrastructure rate per `100px`.
-- **Shared-Corridor Discount (`-45%`):** Overlapping an existing same-mode line's corridor (within `36px`) grants up to a **`45%` discount** on track construction.
+- **Flat Station & Distance-Based Corridor Pricing:** Stations charge flat per-mode prices (`MODE_STATION_COST`, Bus `$300` → Elevated `$1,300`). New and moved corridors scale with route length multiplied by each mode's infrastructure rate per `100px` plus terrain surcharges (`+Terrain $X`).
+- **Shared-Corridor Discount (`-50%`):** Overlapping an existing same-mode line's corridor (within `36px`) grants up to a **`50%` discount** on track construction, with gentle scaling on additional lines and depots.
 - **City-Wide Surface Priority Lanes (Bus & Tram):** Upgrade `city.sharedLaneLevel` inside **City Hub → Infrastructure** across **all Bus & Tram lines** in the city:
   - `0` **Mixed Traffic** (`0%` delay cut)
   - `1` **Painted Transit Lane** (`-35%`)
@@ -31,12 +31,12 @@ Separate Platform Boost and Interchange Level are merged into one **Station Leve
 
 Idle Transit charges **`$0` passive cash upkeep** — fleet logistics revolve around physical map planning and scheduling:
 
-- **Physical Fleet Depots (`Lv 1–5`) & Staged Placement:** Build, move, rename, and upgrade Depots on the map inside unlocked districts. Tapping a roadside or shoreline site stages a live preview showing district validity and exact cost before you confirm **Build Depot** or **Move Depot**.
+- **Physical Fleet Depots (`Lv 1–5`) & Unified Build Tray:** Build, move, rename, and upgrade Depots directly inside the unified Build Editor tray (`#editor-depot-panel`) with mode chips (locked when moving), live district validity and cost status, `Clear`, and **`Build Depot ($X)` / `Move Depot ($X)`** confirmation.
   - New cities start completely blank with **4 baseline fleet bays** (`+2` per *Fleet Dispatch Slots* Research); building your first **Depot (`Lv 1`)** adds dedicated bays (`+2` per level).
   - **Lv 2+ Depots** automatically repair stalled vehicles over time (`0` cash cost), and **Lv 3+** enables automatic track maintenance.
-  - **Fleet Quick Actions:** Trigger bulk **Recall Worn** and **Dispatch All** straight from the **Depot Inspector** to manage fleet condition with one tap.
-- **Express Skip-Stop (`EXP`):** Toggle **Express** mode on any line with **3+ stops** to skip local non-interchange stops at **`+35%` speed** and **`+20%` ticket fare (`1.20×`)**, shown cleanly in the **Fare Receipt** and live map line badge.
-- **Time-of-Day Schedule Matrix (per line):** Choose from **5 presets** (*Balanced*, *Commuter Peak*, *Night Owl*, *All-Out*, *Saver*) or dial individual frequencies across 4 periods (**Morning**, **Midday**, **Evening**, **Night**). Each line displays its live rolling **`$/m`** earnings readout plus estimated wear rate (`%/min`).
+  - **Fleet Quick Actions:** Trigger bulk **Recall Worn** and **Dispatch All** from the desktop **Build → `+ Depot`** panel to manage fleet condition with one tap.
+- **Automatic Build Heatmap & Delete Undo:** The live crowd & demand heatmap turns on automatically inside Build Mode (no manual toggle button). Mobile (`<= 768px`) hides the Gazette strip & top quick-bar while editing. Deleting a station or depot outside Build Mode displays a **5-second Undo toast** (`#toast-undo-btn`).
+- **Time-of-Day Schedule Matrix & Sorting:** Choose from **5 presets** (*Balanced*, *Commuter Peak*, *Night Owl*, *All-Out*, *Saver*) or dial individual frequencies across 4 periods (**Morning**, **Midday**, **Evening**, **Night**). Quick-bar pills display subtle amber/coral pressure dots for congested or under-scheduled rush lines, and **Lines** supports sorting by **`Code | Pressure | Income`**.
 
 ## 5. Adjacency District Charters
 
@@ -46,10 +46,10 @@ Outer districts expand outward organically from unlocked areas via **adjacency c
 
 - **Switchable Tariff Policy (per city):** Choose your fare model inside **Fares & Finance** with a live **3-pill Yield / Demand / Happiness** trade-off strip:
   - **Flat:** Flat per-mode fares across all districts and route lengths; grants a **`+5 Happiness`** simplicity bonus.
-  - **Zone (Multi-Zone Passes):** Tunable extra-zone step (**`+20%` | `+35%` | `+50%`** per extra district crossed), plus **`+0.35×`** when serving an **International Gateway Hub** and **`1.20×`** in **Express** mode.
+  - **Zone (Multi-Zone Passes):** Tunable extra-zone step (**`+20%` | `+35%` | `+50%`** per extra district crossed), plus **`+0.35×`** when serving an **International Gateway Hub**.
   - **Distance:** Tunable per-kilometer rate (**`$0.50/km` | `$1.00/km` | `$1.50/km`**, `1,000px = 1.0 km`).
-- **Clean `$0.25` Fare Steps & Receipts:** Mode base fares step in crisp **`$0.25` increments below `$10`** and whole dollars `>= $10` (Elevated Rail starts at `$10`). Tap the **Fare Receipt** pill inside **Line Details** or any row inside **Fares & Finance** to inspect the exact breakdown (`Base → Zone/Distance Pass → Express → Global Mults → Rapid R&D → Night Surcharge = Net Fare`).
-- **Multi-Timeframe Sparklines & Transparent Telemetry:** **Fares & Finance** displays switchable **`5m | 1h | 24h`** cash/rider **History Sparklines**, plus per-line **`5m` trend sparklines** inside **Line Details → Schedule** and per-mode **`Est. $/m`** projections. **Commuter Happiness** displays exact live simulation metrics: **Boarding rate (`/s`)**, **Stop Dwell (`s`)**, **Traffic Relief (`%`)**, and **Walk Catchment (`175m` base, visually highlighted when selecting a station)**.
+- **Whole-Dollar Fares, `OD` Bonus & Receipts:** All mode base fares use clean **whole-dollar steps**. Connecting `50%–100%` of origin-destination stop pairs adds up to **`+30%` bonus fares** directly in your ticket multipliers. Tap the **Fare Receipt** pill inside **Line Details** or any row inside **Fares & Finance** to inspect the exact breakdown (`Base → Zone/Distance Pass → Global Mults (incl. OD Bonus) → Rapid R&D → Night Surcharge = Net Fare`).
+- **Multi-Timeframe Sparklines & Transparent Telemetry:** **Fares & Finance** compares **`Actual (30s)`** real fares collected against **`Fleet Ceiling`** (max active capacity) and displays switchable **`5m | 1h | 24h`** cash/rider **History Sparklines**, plus per-line **`5m` trend sparklines** inside **Line Details → Schedule**. **Commuter Happiness** displays **Boarding rate (`/s`)**, **Stop Dwell (`s`)**, **Traffic Relief (`%`)**, **Walk Catchment (`175m` base)**, **`OD Connected %` (+ fare bonus chip)**, and unlocked **Civic Mastery Perks**.
 - Non-Hub stops pay fares immediately on alighting; Central Hub fares escrow into `hubPendingCash` and clear through the Hub gates.
 - **Per-Mode Ticket Pricing & Accessibility:** Tune ticket prices per mode with demand elasticity and live Happiness impact hints (`+10` free / `+5` affordable / `-6` higher / `-12` premium). Toggle the **Okabe-Ito colorblind-safe transit palette** (`CB Palette`) inside **Settings & HQ → Preferences**.
 - **Hold-to-Boost:** Holding Boost (or **`Space`**) ramps smoothly up to **`+100%`** base (higher with *Dispatch Overdrive*), boosting speed, Hub clearing, and fare income; sustains a **25% floor** when energy depletes.
@@ -60,14 +60,14 @@ Outer districts expand outward organically from unlocked areas via **adjacency c
 - **Unified City Hub (`U`):** One tabbed dialog for **Infrastructure** (Surface Priority Lanes, International Gateway, Core City Operations), sorted **District Charters**, and **Stations & Depots**.
 - **International Gateways:** Upgrading to Lv 1 (`$2,500`) unlocks switching across all 5 built-in cities + custom maps in **Worlds** and enables cash wires (`$3,000`–`$250,000` cap).
 - **Daily Contracts:** 4 deterministic daily objectives (`Easy`, `Standard`, `Hard`, `Major`) + **Daily Sweep Bonus (`$3,500 · +4 BP`)**.
-- **Whole-Company Prestige:** Requires 3+ cities with active Gateways (`Lv >= 1`) plus lifetime rider/cash thresholds; resets all cities for permanent Blueprints and **`+35%` global fares per Prestige**.
+- **Multi-City Civic Mastery Perks & Whole-Company Prestige:** Reach **GW Lv 1 + 75% OD Connected** in any built-in city to unlock its permanent network-wide **Civic Mastery Perk** (tracked in **Worlds** and **City Status**). **Research → Prestige** features progress bars for **Active Gateways**, **Lifetime Riders** (plus next `+2 BP` milestone), and **Lifetime Cash**, with Keep vs. Reset summary pills; resetting all cities grants permanent Blueprints and **`+35%` global fares per Prestige**.
 
 ## 8. Game Modes, Multi-Objective Scenarios, Save Safety & Starter Guide
 
 - **4 Game Modes & 4 Scenarios:** Start a company in **Standard** (`$6,000` start), **Hard** (`$4,000` start, `1.35×` demand, `7s` crisis grace, steeper fines/wear/costs), **Smooth** (zero crises/wear, all 6 modes + 24 vehicles + districts + gateways Lv 1 unlocked, toggleable **Unlimited Cash**), or **Scenario** (4 multi-objective challenge charters awarding permanent Charter Ribbons).
 - **6 Save Slots, Overwrite Confirmation & Reset City:** Manage up to 6 independent save slots (`Load`, `Clone`, `Delete`, `+ New Slot`) inside **Settings & HQ**. Restoring saves from File Import, Paste JSON, Auto-Backup Snapshot, or GitHub Gist Pull always shows a side-by-side **Overwrite Confirmation** dialog first. **Reset City** resets only that city to blank while keeping Research, Blueprints, modes, vehicles, Achievements, Prestige & other cities.
-- **Build View Undo/Redo:** Every Build draft mutation pushes onto a 30-step Undo/Redo stack (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`, `Ctrl+Y`) with compact tray buttons and always-visible Depot placement banners and error toasts.
-- **6-Step Interactive Starter Guide:** Step 1 guides blank-city founding (open **Build**, preview & confirm a **Depot**, place **2–3 stops** connected to Central Hub, deploy your first vehicle), followed by Hold to Boost/Drones, live Build Editor, Lines/Express/Schedules, Depots/Zone Fares, and City Hub/Research/Worlds. Collapsible, hidden after **City Switch** or **Prestige**, and replayable anytime via **Settings & HQ → Starter Guide**.
+- **Build View Undo/Redo:** Every Build draft mutation pushes onto a 30-step Undo/Redo stack (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`, `Ctrl+Y`) with compact tray buttons and unified Depot Build Tray controls.
+- **6-Step Interactive Starter Guide:** Step 1 guides blank-city founding (open **Build**, preview & confirm a **Depot**, place **2–3 stops** connected to Central Hub, deploy your first vehicle), followed by Hold to Boost/Drones, live Build Editor, Lines/Schedules/Pressure dots, Depots/Zone Fares, and City Hub/Research/Worlds. Collapsible, hidden after **City Switch** or **Prestige**, and replayable anytime via **Settings & HQ → Starter Guide**.
 - **Android Tactile Haptics & PWA Shortcuts:** Native Android builds trigger subtle haptics (`@capacitor/haptics`) on Boost surge, drone collection, station/depot placement, applying build drafts, claims, and prestige. Long-press the installed PWA icon for quick jumps (`Map Studio`, `Fares`, `Contracts`).
 
 ## 9. Passenger OD Flows, Multi-Line Transfers & Pedestrian Walkways (`v0.14.0`)

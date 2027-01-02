@@ -139,9 +139,9 @@ export function ResearchModal({
     );
   };
 
-  const citiesPct = Math.min(100, (pStatus.unlockedCities / pStatus.requiredCities) * 100);
-  const ridersPct = Math.min(100, (pStatus.totalRiders / Math.max(1, pStatus.requiredRiders)) * 100);
-  const cashPct = Math.min(100, (pStatus.totalCash / Math.max(1, pStatus.requiredCash)) * 100);
+  const citiesPct = pStatus.citiesProgressPct;
+  const ridersPct = pStatus.ridersProgressPct;
+  const cashPct = pStatus.cashProgressPct;
 
   return (
     <Modal
@@ -299,14 +299,19 @@ export function ResearchModal({
               <strong>+{pStatus.nextFareMultPct}%</strong>.
             </div>
 
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <Badge tone="emerald">Keep: BP · Research · Modes · Models · Achievements</Badge>
+              <Badge tone="coral">Reset: Cash · Lines · Stations · Gateways</Badge>
+            </div>
+
             <div className="prestige-checklist">
               <div className="prestige-check-item">
                 <div className="panel-row" style={{ fontSize: 12 }}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                     {pStatus.unlockedCities >= pStatus.requiredCities && <IconCheck size={13} style={{ color: 'var(--signal-emerald)' }} />}
-                    Unlock International Gateways (3+ cities)
+                    Active Gateways
                   </span>
-                  <span className="mono">{pStatus.unlockedCities}/{pStatus.requiredCities}</span>
+                  <span className="mono">{pStatus.unlockedCities}/{pStatus.requiredCities} ({citiesPct}%)</span>
                 </div>
                 <StatBar pct={citiesPct} color={citiesPct >= 100 ? 'var(--signal-emerald)' : 'var(--signal-amber)'} height={5} />
               </div>
@@ -315,20 +320,23 @@ export function ResearchModal({
                 <div className="panel-row" style={{ fontSize: 12 }}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                     {pStatus.totalRiders >= pStatus.requiredRiders && <IconCheck size={13} style={{ color: 'var(--signal-emerald)' }} />}
-                    Cumulative riders across all cities
+                    Lifetime Riders
                   </span>
-                  <span className="mono">{pStatus.totalRiders.toLocaleString()}/{pStatus.requiredRiders.toLocaleString()}</span>
+                  <span className="mono">{pStatus.totalRiders.toLocaleString()}/{pStatus.requiredRiders.toLocaleString()} ({ridersPct}%)</span>
                 </div>
                 <StatBar pct={ridersPct} color={ridersPct >= 100 ? 'var(--signal-emerald)' : 'var(--signal-cyan)'} height={5} />
+                <div className="mono" style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
+                  Next +2 BP bonus at {pStatus.nextBpAtRiders.toLocaleString()} lifetime riders
+                </div>
               </div>
 
               <div className="prestige-check-item">
                 <div className="panel-row" style={{ fontSize: 12 }}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                     {pStatus.totalCash >= pStatus.requiredCash && <IconCheck size={13} style={{ color: 'var(--signal-emerald)' }} />}
-                    Cumulative cash earned across all cities
+                    Lifetime Cash
                   </span>
-                  <span className="mono">{formatMoney(pStatus.totalCash)}/{formatMoney(pStatus.requiredCash)}</span>
+                  <span className="mono">{formatMoney(pStatus.totalCash)}/{formatMoney(pStatus.requiredCash)} ({cashPct}%)</span>
                 </div>
                 <StatBar pct={cashPct} color={cashPct >= 100 ? 'var(--signal-emerald)' : 'var(--signal-cyan)'} height={5} />
               </div>

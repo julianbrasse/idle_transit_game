@@ -27,7 +27,6 @@ import {
   getLineTrackServiceCost,
   getLineVehicleCap,
   getLineWearRateInfo,
-  isExpressStop,
   getLineZoneInfo,
   getModeDepotCapacity,
   getVariantEffectiveStats,
@@ -76,7 +75,6 @@ export interface LineDetailsPanelProps {
   onUpgradeVariant?: (variantId: string) => void;
   onPlaceOnLine?: (lineId: string) => void;
   onToggleLoop: (lineId: string) => void;
-  onToggleExpress?: (lineId: string) => void;
   onSetLineCode: (lineId: string, code: string) => void;
   onSetLineColor: (lineId: string, hex: string) => void;
   onReorderStop: (lineId: string, fromIdx: number, toIdx: number) => void;
@@ -107,7 +105,6 @@ export function LineDetailsPanel({
   onSelectVariant,
   onPlaceOnLine,
   onToggleLoop,
-  onToggleExpress,
   onSetLineCode,
   onSetLineColor,
   onReorderStop,
@@ -152,8 +149,6 @@ export function LineDetailsPanel({
   const nightSurcharge = line.nightFareSurchargePct ?? 0;
   const forecast = getLineScheduleForecast(city, company, line);
   const wearInfo = getLineWearRateInfo(city, company, line);
-  const servedStopsCount = line.stopIds.filter((sid) => isExpressStop(city, line, sid)).length;
-  const skippedStopsCount = Math.max(0, line.stopIds.length - servedStopsCount);
   const nonHubStops = line.stopIds.filter(
     (id) => !city.stations.find((s) => s.id === id)?.isHub
   ).length;
@@ -269,12 +264,6 @@ export function LineDetailsPanel({
                     <div className="receipt-line">
                       <span>Rapid R&amp;D</span>
                       <span className="mono">{receipt.rapidMult.toFixed(2)}×</span>
-                    </div>
-                  )}
-                  {receipt.expressMult > 1.001 && (
-                    <div className="receipt-line">
-                      <span>Express Skip-Stop</span>
-                      <span className="mono">{receipt.expressMult.toFixed(2)}×</span>
                     </div>
                   )}
                   {receipt.nightMult > 1.001 && (
@@ -616,27 +605,6 @@ export function LineDetailsPanel({
               </Stack>
             )}
 
-            {onToggleExpress && (
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '8px 10px', borderRadius: 8, background: 'var(--surface-well)', border: '1px solid var(--border-steel)' }}>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontWeight: 800, fontSize: 12.5 }}>Express Skip-Stop</div>
-                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                    {line.expressMode
-                      ? `+35% speed · +20% fare · serves ${servedStopsCount}/${line.stopIds.length} (skips ${skippedStopsCount})`
-                      : 'Skips single-line intermediate stops for +35% speed & +20% fare.'}
-                  </div>
-                </div>
-                <Button
-                  id={`express-toggle-${line.code}`}
-                  size="sm"
-                  variant={line.expressMode ? 'primary' : 'surface'}
-                  disabled={!line.expressMode && line.stopIds.length < 3}
-                  onClick={() => onToggleExpress(line.id)}
-                >
-                  {line.expressMode ? 'EXP ON' : 'Enable'}
-                </Button>
-              </div>
-            )}
             {/* Stop Sequence */}
             <Stack gap={1}>
               <span className="section-label">Stop Sequence ({line.stopIds.length})</span>

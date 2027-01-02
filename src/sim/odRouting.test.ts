@@ -59,7 +59,6 @@ function makeLine(
     color: TRANSIT_COLORS[0].hex,
     variantId: mode === 'ferry' ? 'damen-waterbus' : 'solaris-urbino-12',
     isLoop: opts?.isLoop ?? false,
-    expressMode: opts?.expressMode ?? false,
     loadFactor: 0,
     stopIds,
     segmentWaypoints: {},

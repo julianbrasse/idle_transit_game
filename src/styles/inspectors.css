@@ -65,6 +65,21 @@
   backdrop-filter: blur(8px);
 }
 
+.route-pressure-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.route-pressure-dot.amber {
+  background: var(--signal-amber);
+}
+
+.route-pressure-dot.coral {
+  background: var(--signal-coral);
+}
+
 .route-code {
   display: inline-flex;
   align-items: center;
@@ -191,6 +206,9 @@
   right: 54px;
   bottom: 12px;
   margin: 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   width: fit-content;
   max-width: calc(100% - 66px);
   padding: 7px 14px;
@@ -200,12 +218,38 @@
   font-size: 12px;
   font-weight: 800;
   color: var(--text-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   z-index: 32;
   pointer-events: none;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+}
+
+.toast-banner.has-action {
+  pointer-events: auto;
+  padding-right: 8px;
+}
+
+.toast-msg {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.toast-undo-btn {
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--signal-cyan);
+  background: var(--signal-cyan-soft);
+  color: var(--signal-cyan);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.toast-undo-btn:hover {
+  background: var(--signal-cyan);
+  color: var(--surface-console);
 }
 
 /* Floating Inspectors (StationInspector, DepotInspector & DistrictCharterCard) */
@@ -440,44 +484,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
-}
-
-.depot-place-banner {
-  position: absolute;
-  top: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 26;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 8px 10px;
-  max-width: calc(100% - 20px);
-  padding: 8px 12px;
-  border-radius: var(--radius-md);
-  background: var(--surface-card);
-  border: 1.5px solid var(--signal-cyan);
-  color: var(--text-primary);
-  font-size: 12px;
-  font-weight: 700;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
-}
-
-.depot-place-banner.is-invalid {
-  border-color: var(--signal-coral);
-}
-
-.depot-place-msg {
-  line-height: 1.3;
-  text-align: center;
-}
-
-.depot-place-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
 }
 
 @media (max-width: 520px) {

@@ -3,6 +3,25 @@
 All notable changes to **Idle Transit** are documented in this file.
 This project follows a pre-1.0 semantic versioning cadence while core systems are refined.
 
+## [0.16.0] — 2027-01-02 (Pre-release)
+
+### Added
+- **Unified Depot Build Tray:** Relocating (`Move`) or building a depot now uses the unified `NetworkEditorTray` (`#editor-depot-panel`) with mode chips (locked during Move), live district validity/cost status, `Clear`, and **`Build Depot ($X)` / `Move Depot ($X)`** confirmation.
+- **Mode-Aware `<GatewayIcon />`:** Exported `GatewayIcon` mapping `airport`, `cruise-port`, `euro-rail`/`rail-bridge`, and `highway-bridge` gateways across `StationInspector`, `CitiesModal`, and `CityHubModal`.
+- **OD Connectivity Bonus & Multi-City Civic Mastery Perks:** Displayed `+{odConnectivityBonusPct}% Fares` alongside `OD Connected %` and active `Civic Mastery Perks` in `CityStatsModal`, plus per-city Mastery Perk progress/unlocked badges (`GW Lv 1 + 75% OD Connected`) in `CitiesModal`.
+- **Prestige Progress Bars & Keep/Reset Pills:** Wired `getCompanyPrestigeStatus` percentages (`Active Gateways`, `Lifetime Riders` + next `+2 BP` milestone, `Lifetime Cash`) and concise Keep vs. Reset summary pills in `ResearchModal`.
+- **Quick-Bar Pressure Dots, Lines Sorting & 5s Delete Undo Toast:** Added amber/coral pressure indicator dots on route quick-bar pills for congested or under-scheduled rush lines, compact `Code | Pressure | Income` sorting in `LinesModal`, and a 5-second **Undo** toast (`#toast-undo-btn`) when deleting a station or depot outside Build Mode.
+
+### Changed
+- **Flat Station Pricing, Terrain Surcharges & Whole-Dollar Fares:** Switched to flat per-mode station prices (`MODE_STATION_COST`), `+Terrain $X` surcharge display in the Build cost breakdown, `-50%` shared-corridor discount, gentle line/depot scaling, whole-dollar fares across all modes, and clean `5%` authored upgrade constants (`+25% cap · +10% fare`, `+15% speed · -5% dwell`, `+25% clear · +5% xfer`, `Traffic Signals & Calming` `-15%` traffic/rank).
+- **Build Tray & Mobile Polish:** Collapsed duplicate Build Tray hints into one concise mode-aware hint, hid `Snap: Road` for non-road modes, and hid the Gazette strip & top route quick-bar on mobile (`<= 768px`) during Build Mode.
+- **Telemetry Labels:** Renamed `Projected` → **`Fleet Ceiling`** (`Max active capacity`) and `Actual (15s)` → **`Actual (30s)`** inside `CityStatsModal`.
+- Bumped `package.json` version to `0.16.0` and `public/sw.js` cache to `idle-transit-v0-16-0`.
+
+### Removed
+- Removed Express Skip-Stop toggle, receipt lines, and copy from UI & docs.
+- Removed `#heatmap-toggle-btn`, `showHeatmap` state, hotkey `H`, and floating `.depot-place-banner` (crowd/demand heatmap now activates automatically in Build Mode).
+
 ## [0.15.0] — 2027-01-01 (Pre-release)
 
 ### Added

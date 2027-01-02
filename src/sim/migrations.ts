@@ -3,6 +3,8 @@ import {
   MAX_DEPOT_LEVEL,
   MAX_LINE_LANE_LEVEL,
   MAX_STATION_LEVEL,
+  MODE_FARE_PRESETS,
+  MODE_ORDER,
   createDefaultModeFarePrices,
   createDefaultScheduleMatrix,
   createEmptyMasterplanRanks,
@@ -206,6 +208,9 @@ export function migrateParsedGameState(outer: Record<string, unknown>): GameStat
     if (!parsed.company.achievementTiers || typeof parsed.company.achievementTiers !== 'object') {
       parsed.company.achievementTiers = {};
     }
+    if (!Array.isArray(parsed.company.unlockedMasteryCityIds)) {
+      parsed.company.unlockedMasteryCityIds = [];
+    }
     if (!parsed.company.theme) parsed.company.theme = 'dark';
     if (!VALID_EMBLEMS.includes(parsed.company.emblem)) {
       parsed.company.emblem = 'compass';
@@ -341,6 +346,24 @@ export function migrateParsedGameState(outer: Record<string, unknown>): GameStat
       c.modeFarePrices = createDefaultModeFarePrices();
     } else {
       c.modeFarePrices = { ...createDefaultModeFarePrices(), ...c.modeFarePrices };
+      for (const m of MODE_ORDER) {
+        const raw = Number(c.modeFarePrices[m]);
+        const preset = MODE_FARE_PRESETS[m];
+        if (!Number.isFinite(raw)) {
+          c.modeFarePrices[m] = preset.defaultPrice;
+        } else if (!Number.isInteger(raw)) {
+          let nearest = preset.prices[0];
+          let minDiff = Math.abs(raw - nearest);
+          for (const p of preset.prices) {
+            const d = Math.abs(raw - p);
+            if (d < minDiff) {
+              minDiff = d;
+              nearest = p;
+            }
+          }
+          c.modeFarePrices[m] = nearest;
+        }
+      }
     }
     if (!c.tariffPolicy || typeof c.tariffPolicy !== 'object') {
       c.tariffPolicy = { ...DEFAULT_TARIFF_POLICY };
@@ -447,6 +470,7 @@ export function migrateParsedGameState(outer: Record<string, unknown>): GameStat
       const legacyLine = l as unknown as Record<string, unknown>;
       delete legacyLine.fareClass;
       delete legacyLine.schedule;
+      delete legacyLine.expressMode;
       if (!l.scheduleMatrix || typeof l.scheduleMatrix !== 'object') {
         l.scheduleMatrix = createDefaultScheduleMatrix();
       }

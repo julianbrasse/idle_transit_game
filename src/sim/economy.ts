@@ -2,6 +2,7 @@ import {
   ACHIEVEMENTS,
   BASE_LINE_VEHICLE_CAP,
   CATCHMENT_RADIUS,
+  CITY_MASTERY_PERKS,
   COMPANY_PRESTIGE_REQ,
   DAY_PERIODS,
   DEFAULT_TARIFF_POLICY,
@@ -20,6 +21,7 @@ import {
   MODE_DEPOT_META,
   MODE_FARE_PRESETS,
   MODE_META,
+  MODE_STATION_COST,
   NEW_LINE_COST,
   OFFLINE_CAP_TIERS_SEC,
   PRIORITY_LANE_COSTS,
@@ -33,6 +35,7 @@ import {
 } from './catalog';
 import type {
   BottleneckStage,
+  CityMasteryPerkDef,
   CityState,
   CompanyState,
   DayPeriod,
@@ -113,7 +116,7 @@ export function getCityPriorityLaneCost(
 export function getNewLineCost(city: CityState, mode: TransitMode): number {
   const existing = city.lines.filter((l) => l.mode === mode).length;
   const base = MODE_BASE_LINE_COST[mode] ?? NEW_LINE_COST;
-  return roundNiceCost(base * Math.pow(1.45, existing));
+  return roundNiceCost(base * Math.pow(1.25, existing));
 }
 
 export function getLineUpgradeCost(
@@ -185,14 +188,22 @@ export function getLineModeChangeCost(
   const vehDiff = targetVar
     ? Math.max(0, targetVar.vehicleCost - oldVar.vehicleCost) * vehCount * 0.75
     : 0;
-  return roundNiceCost(Math.max(180, baseLineDiff * 0.7 + vehDiff));
+  const nonHubStops = city
+    ? line.stopIds.filter((sid) => {
+        const st = city.stations.find((s) => s.id === sid);
+        return st && !st.isHub && !st.isInternationalGateway;
+      }).length
+    : Math.max(1, line.stopIds.length - 1);
+  const stationDiff =
+    Math.max(0, MODE_STATION_COST[targetMode] - MODE_STATION_COST[line.mode]) * nonHubStops * 0.75;
+  return roundNiceCost(Math.max(180, baseLineDiff * 0.7 + vehDiff + stationDiff));
 }
 
 // Physical Per-Mode Depots (bay capacity, scheduling unlock, auto-recall & Lv 3+ track auto-maintenance)
 export function getNextDepotBuildCost(city: CityState, mode: TransitMode = 'bus'): number {
   const modeCount = (city.depots ?? []).filter((d) => (d.mode ?? 'bus') === mode).length;
   const base = MODE_DEPOT_META[mode]?.baseCost ?? DEPOT_BUILD_BASE_COST;
-  return roundNiceCost(base * Math.pow(1.8, modeCount));
+  return roundNiceCost(base * Math.pow(1.65, modeCount));
 }
 
 export function getDepotUpgradeCost(level: number): number {
@@ -285,6 +296,29 @@ export function getVariantEffectiveStats(
   };
 }
 
+export function getUnlockedCityMasteryPerks(
+  company?: CompanyState | null,
+): CityMasteryPerkDef[] {
+  const unlocked = company?.unlockedMasteryCityIds ?? [];
+  if (unlocked.length === 0) return [];
+  return CITY_MASTERY_PERKS.filter((perk) => unlocked.includes(perk.cityId));
+}
+
+export function getOdConnectivityBonusPct(city: CityState): number {
+  const servedNonHub = city.stations.filter(
+    (s) => !s.isHub && city.lines.some((l) => l.stopIds.includes(s.id)),
+  ).length;
+  if (servedNonHub < 2) return 0;
+  const pct = city.telemetry?.odConnectedPct ?? 0;
+  if (pct >= 100) return 30;
+  if (pct >= 95) return 25;
+  if (pct >= 90) return 20;
+  if (pct >= 80) return 15;
+  if (pct >= 65) return 10;
+  if (pct >= 50) return 5;
+  return 0;
+}
+
 export function getLineEffectiveCapacity(
   line: TransitLineState,
   variantCap: number,
@@ -293,8 +327,18 @@ export function getLineEffectiveCapacity(
   const legacyCapLvl = line.upgrades?.capacity ?? 0;
   const researchCapRank = company?.masterplanRanks?.['unit-capacity'] ?? 0;
   const vRank = company?.variantRanks?.[line.variantId] ?? 0;
+  const capMasteryMult =
+    line.mode === 'tram' || line.mode === 'cable'
+      ? getUnlockedCityMasteryPerks(company)
+          .filter((p) => p.kind === 'cable-tram-cap')
+          .reduce((acc, p) => acc * (1 + p.bonus), 1)
+      : 1;
   return Math.round(
-    variantCap * (1 + vRank * 0.15) * (1 + legacyCapLvl * 0.2) * (1 + researchCapRank * 0.15)
+    variantCap *
+      (1 + vRank * 0.15) *
+      (1 + legacyCapLvl * 0.2) *
+      (1 + researchCapRank * 0.15) *
+      capMasteryMult
   );
 }
 
@@ -517,6 +561,10 @@ export function getCompanyPrestigeStatus(state: GameState): {
   eligible: boolean;
   rewardBp: number;
   nextFareMultPct: number;
+  nextBpAtRiders: number;
+  ridersProgressPct: number;
+  cashProgressPct: number;
+  citiesProgressPct: number;
 } {
   const company = state.company;
   const pCount = company?.prestigeCount ?? 0;
@@ -533,6 +581,13 @@ export function getCompanyPrestigeStatus(state: GameState): {
     totalCash >= requiredCash;
   const baseBp = 10 + pCount * 5 + Math.floor(totalRiders / 10000) * 2;
   const researchMult = getMasterplanBonus(company ?? null, 'charter-prestige', 0.25);
+  const nextBpAtRiders = (Math.floor(totalRiders / 10000) + 1) * 10000;
+  const ridersProgressPct = Math.min(100, Math.round((totalRiders / Math.max(1, requiredRiders)) * 100));
+  const cashProgressPct = Math.min(100, Math.round((totalCash / Math.max(1, requiredCash)) * 100));
+  const citiesProgressPct = Math.min(
+    100,
+    Math.round((unlockedCities / Math.max(1, COMPANY_PRESTIGE_REQ.minCitiesActive)) * 100),
+  );
   return {
     unlockedCities,
     requiredCities: COMPANY_PRESTIGE_REQ.minCitiesActive,
@@ -543,6 +598,10 @@ export function getCompanyPrestigeStatus(state: GameState): {
     eligible,
     rewardBp: Math.round(baseBp * researchMult),
     nextFareMultPct: (pCount + 1) * 35,
+    nextBpAtRiders,
+    ridersProgressPct,
+    cashProgressPct,
+    citiesProgressPct,
   };
 }
 
@@ -554,9 +613,17 @@ export function getGlobalFareBreakdown(
   const moraleMult = getMoraleMultiplier(city.morale);
   factors.push({ label: 'Commuter Happiness', mult: moraleMult });
 
-  const concourseFareMult = Math.round((1 + Math.max(0, (city.concourseLevel ?? 1) - 1) * 0.08) * 100) / 100;
+  const concourseFareMult = Math.round((1 + Math.max(0, (city.concourseLevel ?? 1) - 1) * 0.1) * 100) / 100;
   if (concourseFareMult > 1.001) {
     factors.push({ label: `Platforms Lv ${city.concourseLevel}`, mult: concourseFareMult });
+  }
+
+  const odBonusPct = getOdConnectivityBonusPct(city);
+  if (odBonusPct > 0) {
+    factors.push({
+      label: `OD Connectivity (${odBonusPct}%)`,
+      mult: Math.round((1 + odBonusPct / 100) * 100) / 100,
+    });
   }
 
   const achMult = getAchievementFareMultiplier(company);
@@ -574,8 +641,17 @@ export function getGlobalFareBreakdown(
     factors.push({ label: `Legacy Charter T${city.charterTier}`, mult: Math.round(legacyMult * 100) / 100 });
   }
 
-  const tourismFareMult = Math.round((1 + Math.max(0, (city.tourismIndex ?? 25) - 25) / 187.5) * 100) / 100;
-  if (tourismFareMult > 1.001) factors.push({ label: 'Tourism', mult: tourismFareMult });
+  const tourismMasteryMult = getUnlockedCityMasteryPerks(company)
+    .filter((p) => p.kind === 'tourism')
+    .reduce((acc, p) => acc * (1 + p.bonus), 1);
+  const tourismBase = 1 + Math.max(0, (city.tourismIndex ?? 25) - 25) / 187.5;
+  const tourismFareMult = Math.round(tourismBase * tourismMasteryMult * 100) / 100;
+  if (tourismFareMult > 1.001) {
+    factors.push({
+      label: tourismMasteryMult > 1 ? 'Tourism + Lagoon Heritage' : 'Tourism',
+      mult: tourismFareMult,
+    });
+  }
 
   const surgeMult = Math.round((1 + (city.surgeBoostPct ?? 0) / 100) * 100) / 100;
   if (surgeMult > 1.001) {
@@ -602,7 +678,7 @@ export function getTariffPolicyEffects(policy?: TariffPolicy): TariffPolicyEffec
     if (step <= 0.21) {
       return {
         yieldHint: '+20%/zone',
-        demandMult: 0.98,
+        demandMult: 0.95,
         moraleDelta: 0,
         moraleLabel: 'Zone fare balance',
       };
@@ -610,15 +686,15 @@ export function getTariffPolicyEffects(policy?: TariffPolicy): TariffPolicyEffec
     if (step <= 0.36) {
       return {
         yieldHint: '+35%/zone',
-        demandMult: 0.94,
-        moraleDelta: -3,
+        demandMult: 0.95,
+        moraleDelta: -5,
         moraleLabel: 'Zone fare surcharge',
       };
     }
     return {
       yieldHint: '+50%/zone',
-      demandMult: 0.89,
-      moraleDelta: -7,
+      demandMult: 0.9,
+      moraleDelta: -10,
       moraleLabel: 'Steep zone surcharge',
     };
   }
@@ -627,23 +703,23 @@ export function getTariffPolicyEffects(policy?: TariffPolicy): TariffPolicyEffec
     if (rate <= 0.55) {
       return {
         yieldHint: '$0.50/km',
-        demandMult: 0.99,
-        moraleDelta: 1,
+        demandMult: 1.0,
+        moraleDelta: 0,
         moraleLabel: 'Fair distance pricing',
       };
     }
     if (rate <= 1.05) {
       return {
         yieldHint: '$1.00/km',
-        demandMult: 0.94,
-        moraleDelta: -2,
+        demandMult: 0.95,
+        moraleDelta: -5,
         moraleLabel: 'Distance fare cost',
       };
     }
     return {
       yieldHint: '$1.50/km',
-      demandMult: 0.88,
-      moraleDelta: -6,
+      demandMult: 0.9,
+      moraleDelta: -10,
       moraleLabel: 'High distance rate',
     };
   }
@@ -711,6 +787,16 @@ export function getLineZoneInfo(
   return { zones, zoneMult, hasGateway, label, model: 'zone', distanceKm };
 }
 
+function getCoastalMetroFarePerkMult(
+  mode: TransitMode,
+  company?: CompanyState | null,
+): number {
+  if (mode !== 'metro' && mode !== 'ferry') return 1;
+  return getUnlockedCityMasteryPerks(company)
+    .filter((p) => p.kind === 'coastal-metro-fare')
+    .reduce((acc, p) => acc * (1 + p.bonus), 1);
+}
+
 export function getLineTicketFare(
   city: CityState,
   company: CompanyState | null,
@@ -724,8 +810,8 @@ export function getLineTicketFare(
   const rapidMult = isRapidMode(line.mode) ? expressMpMult : 1;
   const isNight = getDayPeriodForHour(city.clockHour ?? 7.5) === 'night';
   const nightMult = isNight ? 1 + (line.nightFareSurchargePct ?? 0) / 100 : 1;
-  const expressMult = line.expressMode ? 1.2 : 1.0;
-  return basePrice * zone.zoneMult * totalMult * rapidMult * nightMult * expressMult;
+  const masteryFareMult = getCoastalMetroFarePerkMult(line.mode, company);
+  return basePrice * zone.zoneMult * totalMult * rapidMult * nightMult * masteryFareMult;
 }
 
 /**
@@ -774,7 +860,7 @@ export function computeOdTripFare(
   const rapidMult = isRapidMode(line.mode) ? expressMpMult : 1;
   const isNight = getDayPeriodForHour(city.clockHour ?? 7.5) === 'night';
   const nightMult = isNight ? 1 + (line.nightFareSurchargePct ?? 0) / 100 : 1;
-  const expressMult = line.expressMode ? 1.2 : 1.0;
+  const masteryFareMult = getCoastalMetroFarePerkMult(line.mode, company);
   const transferBonus = options?.transferred
     ? Math.max(1.2, options?.interchangeBoost ?? 1.2)
     : 1.0;
@@ -785,7 +871,7 @@ export function computeOdTripFare(
     totalMult *
     rapidMult *
     nightMult *
-    expressMult *
+    masteryFareMult *
     transferBonus
   );
 }
@@ -802,7 +888,6 @@ export function getLineFareReceipt(
   globalMult: number;
   rapidMult: number;
   nightMult: number;
-  expressMult: number;
   rawNetFare: number;
   displayFare: number;
 } {
@@ -814,9 +899,9 @@ export function getLineFareReceipt(
   const rapidMult = isRapidMode(line.mode) ? expressMpMult : 1;
   const isNight = getDayPeriodForHour(city.clockHour ?? 7.5) === 'night';
   const nightMult = isNight ? 1 + (line.nightFareSurchargePct ?? 0) / 100 : 1;
-  const expressMult = line.expressMode ? 1.2 : 1.0;
+  const masteryFareMult = getCoastalMetroFarePerkMult(line.mode, company);
   const rawNetFare =
-    basePrice * zone.zoneMult * global.totalMult * rapidMult * nightMult * expressMult;
+    basePrice * zone.zoneMult * global.totalMult * rapidMult * nightMult * masteryFareMult;
   return {
     basePrice,
     zoneLabel: zone.label,
@@ -825,7 +910,6 @@ export function getLineFareReceipt(
     globalMult: global.totalMult,
     rapidMult: Math.round(rapidMult * 100) / 100,
     nightMult: Math.round(nightMult * 100) / 100,
-    expressMult,
     rawNetFare,
     displayFare: roundDisplayFare(rawNetFare),
   };
@@ -846,7 +930,7 @@ export function getCityHiddenStats(
   const boardingRatePerSec = Math.round((12 + (fleetLv - 1) * 2) * 10) / 10;
   const rawRelief = Math.min(35, city.stations.length * 1.8 + city.vehicles.length * 1.4);
   const laneRank = company?.masterplanRanks?.['dedicated-lanes'] ?? 0;
-  const laneMult = Math.max(0.45, 1 - laneRank * 0.12);
+  const laneMult = Math.max(0.4, 1 - laneRank * 0.15);
   const trafficReliefPct = Math.round(
     Math.min(75, rawRelief + (1 - laneMult) * 100 * 0.45),
   );
@@ -881,7 +965,7 @@ export function computeTrafficIndex(city: CityState, company: CompanyState | nul
   const popAdd = Math.min(15, Math.max(0, ((city.population ?? 120000) - 120000) / 80000));
   const relief = Math.min(35, city.stations.length * 1.8 + city.vehicles.length * 1.4);
   const laneRank = company?.masterplanRanks?.['dedicated-lanes'] ?? 0;
-  const laneMult = Math.max(0.45, 1 - laneRank * 0.12);
+  const laneMult = Math.max(0.4, 1 - laneRank * 0.15);
   return Math.max(15, Math.min(95, Math.round((rushBase + popAdd - relief) * laneMult)));
 }
 
@@ -985,21 +1069,6 @@ export function computeMoraleBreakdown(
   return { target, factors };
 }
 
-export function isExpressStop(
-  city: CityState,
-  line: TransitLineState,
-  stationId: string,
-): boolean {
-  if (!line.expressMode) return true;
-  const idx = line.stopIds.indexOf(stationId);
-  if (idx === 0 || idx === line.stopIds.length - 1) return true;
-  const st = city.stations.find((s) => s.id === stationId);
-  if (!st) return false;
-  if (st.isHub || st.isInternationalGateway) return true;
-  const servingCount = city.lines.filter((l) => l.stopIds.includes(stationId)).length;
-  return servingCount >= 2;
-}
-
 export function getLineWearRateInfo(
   city: CityState,
   company: CompanyState | null,
@@ -1041,13 +1110,14 @@ export function getModeEstimatedCashPerMin(
   if (modeLines.length === 0) return 0;
   const { totalMult } = getGlobalFareBreakdown(city, company);
   const elasticity = getModeFareElasticity(mode, price);
+  const masteryFareMult = getCoastalMetroFarePerkMult(mode, company);
   let totalPerMin = 0;
   for (const ln of modeLines) {
     const zone = getLineZoneInfo(city, ln);
     const vehs = city.vehicles.filter((v) => v.lineId === ln.id && !v.brokenDown && v.serviceState !== 'parked').length;
     const cap = getLineEffectiveCapacity(ln, getVariantById(ln.variantId).capacity, company);
     const estRidersPerMin = Math.max(0.5, vehs * cap * Math.max(0.25, ln.loadFactor || 0.45) * elasticity * 0.55);
-    const ticket = price * zone.zoneMult * totalMult * (ln.expressMode ? 1.2 : 1.0);
+    const ticket = price * zone.zoneMult * totalMult * masteryFareMult;
     totalPerMin += estRidersPerMin * ticket;
   }
   return Math.round(totalPerMin);

@@ -547,4 +547,12 @@
   color: var(--text-primary);
 }
 
+/* v0.16.0 Mobile Build Mode space saving */
+@media (max-width: 768px) {
+  .game-shell.is-editing .gazette-strip,
+  .game-shell.is-editing .map-badges-floating {
+    display: none;
+  }
+}
+
 

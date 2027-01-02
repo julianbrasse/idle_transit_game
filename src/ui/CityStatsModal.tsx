@@ -19,7 +19,9 @@ import {
   getLineTrafficSpeedMult,
   getModeEstimatedCashPerMin,
   getModeFareElasticity,
+  getOdConnectivityBonusPct,
   getTariffPolicyEffects,
+  getUnlockedCityMasteryPerks,
 } from '../sim/engine';
 import type { CityState, CompanyState, TariffModel, TariffPolicy, TransitMode } from '../sim/types';
 import { IconAnalytics, IconChevronDown, IconChevronUp, IconLock, IconMinus, IconPlus, ModeIcon } from './Icons';
@@ -70,6 +72,8 @@ export function CityStatsModal({
         : city.historyBuckets;
   const historyBadge =
     historyRange === '1h' ? 'Rolling 2m' : historyRange === '24h' ? 'Rolling 48m' : 'Rolling 10s';
+  const odBonusPct = t.odConnectivityBonusPct ?? getOdConnectivityBonusPct(city);
+  const unlockedPerks = getUnlockedCityMasteryPerks(company);
 
   return (
     <Modal
@@ -168,6 +172,9 @@ export function CityStatsModal({
                   {Math.round(t.odConnectedPct ?? 0)}%
                 </span>
                 <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Reachable pairs</span>
+                <div style={{ marginTop: 4 }}>
+                  <Badge tone={odBonusPct > 0 ? 'emerald' : 'muted'}>+{odBonusPct}% Fares</Badge>
+                </div>
               </div>
               <div className="stats-kpi">
                 <span className="stats-kpi-label">Transfers/min</span>
@@ -239,6 +246,36 @@ export function CityStatsModal({
             </div>
           </Card>
 
+          <Card id="stats-mastery-perks-card">
+            <div className="panel-row">
+              <span className="section-label">Civic Mastery Perks</span>
+              <Badge tone={unlockedPerks.length > 0 ? 'emerald' : 'muted'}>
+                {unlockedPerks.length}/5 Active
+              </Badge>
+            </div>
+            {unlockedPerks.length === 0 ? (
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                No mastery perks unlocked yet. Open <strong>Worlds</strong> to reach GW Lv 1 + 75% OD Connected in each city for permanent network bonuses.
+              </div>
+            ) : (
+              <div className="factor-list">
+                {unlockedPerks.map((perk) => (
+                  <div key={perk.cityId} className="factor-row">
+                    <span style={{ fontWeight: 800, color: 'var(--signal-emerald)' }}>{perk.title}</span>
+                    <span className="mono" style={{ fontSize: 11.5, color: 'var(--text-primary)' }}>
+                      {perk.effectLabel}
+                    </span>
+                  </div>
+                ))}
+                {unlockedPerks.length < 5 && (
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
+                    Open <strong>Worlds</strong> to unlock more city mastery perks.
+                  </div>
+                )}
+              </div>
+            )}
+          </Card>
+
           <Card>
             <div className="panel-row">
               <span className="section-label">District Charters</span>
@@ -296,18 +333,18 @@ export function CityStatsModal({
         <>
           <div className="stats-kpi-grid">
             <div className="stats-kpi">
-              <span className="stats-kpi-label">Actual (15s)</span>
+              <span className="stats-kpi-label">Actual (30s)</span>
               <span className="stats-kpi-val" style={{ color: 'var(--signal-emerald)' }}>
                 {formatRate(t.actualCashPerSec)}
               </span>
               <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Real fares paid</span>
             </div>
             <div className="stats-kpi">
-              <span className="stats-kpi-label">Projected</span>
+              <span className="stats-kpi-label">Fleet Ceiling</span>
               <span className="stats-kpi-val" style={{ color: 'var(--signal-cyan)' }}>
                 {formatRate(t.projectedCashPerSec)}
               </span>
-              <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Fleet capacity</span>
+              <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Max active capacity</span>
             </div>
             <div className="stats-kpi">
               <span className="stats-kpi-label">Hub Escrow</span>
@@ -478,7 +515,7 @@ export function CityStatsModal({
               <Badge tone="cyan">{t.globalFareMult.toFixed(2)}× Mult</Badge>
             </div>
             <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
-              Fares use clean $0.25 steps below $10. Lower fares raise demand &amp; Happiness; higher fares boost ticket yield.
+              Whole-dollar fares across all modes. Lower fares raise demand &amp; Happiness; higher fares boost ticket yield.
             </div>
             <div className="factor-list">
               {activeModes.map((m) => {
@@ -596,12 +633,6 @@ export function CityStatsModal({
                           <div className="receipt-line">
                             <span>Express Routing R&amp;D</span>
                             <span className="mono">{receipt.rapidMult.toFixed(2)}×</span>
-                          </div>
-                        )}
-                        {receipt.expressMult > 1.001 && (
-                          <div className="receipt-line">
-                            <span>Express Skip-Stop</span>
-                            <span className="mono">{receipt.expressMult.toFixed(2)}×</span>
                           </div>
                         )}
                         {receipt.nightMult > 1.001 && (

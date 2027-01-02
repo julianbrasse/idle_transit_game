@@ -1,6 +1,6 @@
-# Idle Transit — Game Design Document (`v0.15.0` Pre-release)
+# Idle Transit — Game Design Document (`v0.16.0` Pre-release)
 
-> **Single source of truth.** Previous per-release patch logs (`v1–v10`) have been consolidated into this accurate `v0.15.0` specification, with a concise milestone history table at the bottom.
+> **Single source of truth.** Previous per-release patch logs (`v1–v10`) have been consolidated into this accurate `v0.16.0` specification, with a concise milestone history table at the bottom.
 
 ---
 
@@ -19,43 +19,47 @@
 
 All modes are grounded in real urban transit engineering (`elevated` consolidates Commuter Rail / HSR / Maglev):
 
-| Mode | Infra / `100px` | Research Unlock | Default Fare | Fare Steps (`$0.25` `< $10`) | Traffic Rule |
-| --- | ---: | --- | ---: | --- | --- |
-| **Bus** | `$40` | Starter | **`$3.75`** | `$0, 1.50, 2.25, 3, 3.75, 4.50, 5.50, 6.50` | Road graph · Shared Priority Lanes |
-| **Tram** | `$75` | `1 BP + $1,000` | **`$5`** | `$0, 2, 2.75, 3.50, 4.25, 5, 6, 7` | Road graph · Shared Priority Lanes |
-| **Ferry** | `$45` | `2 BP + $2,000` | **`$6.50`** | `$0, 2.50, 3.50, 4.50, 5.50, 6.50, 7.50, 9` | Coasts, lakes & winding rivers (free) |
-| **Cable Car** | `$95` | `2 BP + $2,500` | **`$7`** | `$0, 3, 4, 5, 6, 7, 8.50, 10` | Direct aerial span (free) |
-| **Metro** | `$185` | `4 BP + $5,000` | **`$7.50`** | `$0, 3.50, 4.50, 5.50, 6.50, 7.50, 9, 11` | Underground tunnel (free) |
-| **Elevated Rail** | `$140` | `6 BP + $10,000` | **`$10`** | `$0, 4.50, 6, 7.50, 9, 10, 12, 14` | Viaduct express (free) |
+| Mode | Station Cost | Infra / `100px` | Research Unlock | Default Fare | Traffic Rule |
+| --- | ---: | ---: | --- | ---: | --- |
+| **Bus** | `$300` | `$40` | Starter | **`$4`** | Road graph · Shared Priority Lanes |
+| **Tram** | `$450` | `$95` | `1 BP + $1,000` | **`$5`** | Road graph · Shared Priority Lanes |
+| **Ferry** | `$600` | `$55` | `2 BP + $2,000` | **`$6`** | Coasts, lakes & winding rivers (free) |
+| **Cable Car** | `$750` | `$135` | `2 BP + $2,500` | **`$7`** | Direct aerial span (free) |
+| **Metro** | `$1,100` | `$260` | `4 BP + $5,000` | **`$8`** | Underground tunnel (free) |
+| **Elevated Rail** | `$1,300` | `$200` | `6 BP + $10,000` | **`$10`** | Viaduct express (free) |
 
 - Each mode ships **4 real-world vehicle models** (2 starter unlocked, 2 unlocked with Blueprints + Cash), permanently upgradable `Mk I–VI`.
-- **Flat Vehicle Pricing:** Units deploy at their listed flat cost (no escalating curve). Switching a line's vehicle model charges `75%` of any positive unit price delta across its fleet (`$0` if equal/cheaper).
-- **Shared-Corridor Discount (`-45%`):** Overlapping same-mode corridors (within `36px`) discount track construction up to `45%`.
-- **Express Skip-Stop (`EXP`):** Available on any `3+` stop line — skips single-line intermediate stops for **`+35%` speed** and **`1.20×` fare**.
+- **Flat Station & Vehicle Pricing:** Stations charge flat per-mode prices (`MODE_STATION_COST`), and units deploy at their listed flat cost (no escalating curve). Switching a line's vehicle model charges `75%` of any positive unit price delta across its fleet (`$0` if equal/cheaper).
+- **Terrain Surcharges & Shared-Corridor Discount (`-50%`):** Corridors include terrain surcharges shown in the Build cost breakdown (`+Terrain $X`), while overlapping same-mode corridors (within `36px`) discount track construction up to **`50%`**. Gentle scaling applies to additional lines and depots.
 
 ---
 
 ## 3. Core Gameplay Systems
 
-### 3.1 Three-Stage Throughput Pipeline
-- **Platforms (`concourseLevel`):** `+25%` station queue capacity & `+8%` fare yield per level.
-- **Speed (`fleetLevel`):** Compounding `×1.12` fleet speed & `-5%` station dwell time per level (capped `-40%`).
-- **Hub (`hubLevel`):** `+30%` Central Hub clearing rate & `+5%` transfer bonus per level on `2+` line stops.
+### 3.1 Three-Stage Throughput Pipeline (Clean `5%` Authored Steps)
+- **Platforms (`concourseLevel`):** `+25%` station queue capacity & `+10%` fare yield per level.
+- **Speed (`fleetLevel`):** Compounding `×1.15` fleet speed (`+15%/lv`) & `-5%` station dwell time per level (capped `-40%`).
+- **Hub (`hubLevel`):** `+25%` Central Hub clearing rate & `+5%` transfer bonus per level on `2+` line stops.
 
-### 3.2 Zone Tariff Models & Live Fare Receipts
+### 3.2 Zone Tariff Models, Whole-Dollar Fares & Live Fare Receipts
+- Whole-dollar fares across all modes (`MODE_FARE_PRESETS`) for crisp mental math.
 - Per-city tunable tariff models in **Fares & Finance**:
   - **Flat:** Uniform mode fares across districts/lengths; grants **`+5 Happiness`** simplicity bonus.
-  - **Zone (Multi-Zone Passes):** Tunable extra-zone step (`+20% | +35% | +50%` per extra district), plus **`+0.35×`** for an active International Gateway and **`1.20×`** in Express mode.
+  - **Zone (Multi-Zone Passes):** Tunable extra-zone step (`+20% | +35% | +50%` per extra district), plus **`+0.35×`** for an active International Gateway.
   - **Distance:** Tunable distance rate (`$0.50 | $1.00 | $1.50` per km, `1,000px = 1 km`).
-- Expandable **Fare Receipts** break down `Base → Zone/Distance Pass → Express → Global Mults → Rapid R&D → Night Surcharge = Net Fare`.
+- **OD Connectivity Bonus:** Connecting `50%–100%` of origin-destination stop pairs adds up to **`+30%` bonus fares** directly in ticket multipliers.
+- Expandable **Fare Receipts** break down `Base → Zone/Distance Pass → Global Mults (incl. OD Bonus) → Rapid R&D → Night Surcharge = Net Fare`.
+- **Fares & Finance** compares **`Actual (30s)`** real fares collected against **`Fleet Ceiling`** (max active capacity).
 - A live **3-pill Trade-Off Preview** (**Yield**, **Demand**, **Happiness**) summarizes the exact impact of the selected Tariff Policy (`getTariffPolicyEffects`).
 
-### 3.3 Unified City Hub, Station Levels, Per-Mode Depots, Priority Lanes & Schedules
+### 3.3 Unified City Hub, Unified Depot Build Tray, Priority Lanes & Schedules
 - **Unified City Hub (`CityHubModal.tsx`, shortcut `U`):** Centralizes **Infrastructure** (`Surface Priority Lanes`, `International Gateway`, `Platforms / Fleet Speed / Hub Clearing`), sorted **Districts** (`Unlocked → Ready-to-Charter → Locked`), and **Stations & Depots** in one modal accessible from the `City` dock button (with an affordable-upgrade badge).
+- **Unified Depot Build Tray:** Building or relocating (`Move`) a depot opens the unified `NetworkEditorTray` (`#editor-depot-panel`) with mode chips (locked when moving), live district validity/cost status, `Clear`, and **`Build Depot ($X)` / `Move Depot ($X)`** confirmation (replacing the legacy floating banner).
+- **Build Mode UX & Automatic Heatmap:** One concise mode-aware hint per mode; `Snap: Road` appears only for Bus/Tram; live crowd/demand heatmap turns on automatically during Build Mode (no manual toggle button); mobile (`<= 768px`) hides the Gazette strip and top route quick-bar while editing. Deleting a station or depot outside Build Mode offers a **5-second Undo toast**.
 - **Unified Station Level (`Lv 0–8`):** `+16` platform capacity and automatic `+12%` transfer bonus on `2+` line stops. Selecting a station reveals its live **`175m` catchment ring**.
-- **City-Wide Surface Priority Lanes (`Lv 0–3`):** Upgraded inside **City Hub → Infrastructure** (`Mixed → Painted -35% → Signals -70% → Transitway 100% immune`). Tier 3 requires Rank 1 of **Traffic Signals & Calming** (`dedicated-lanes`, `-12%` road traffic/rank) in Research.
-- **Per-Mode Physical Depots (`Lv 1–5`):** Built & moved inside Build mode beside roads (or waterfronts for *Marine Drydock*) using **staged placement preview & confirmation** (`evaluateDepotPlacement` + `setStagedDepotPos` + explicit **Build Depot / Move Depot** button). Provide fleet bay capacity, `Lv 2+` auto-repair, `Lv 3+` auto-track maintenance, and bulk **`Recall Worn` / `Dispatch All`** controls. Soft bay cap accelerates wear `1.5×` if exceeded.
-- **Time-of-Day Schedule Matrix:** 5 presets + 4-period matrix (`Morning`, `Midday`, `Evening`, `Night` at `35% / 65% / 85% / 100%`) + **Night Fare Surcharges** (`Off | +25% | +50% | +75%`).
+- **City-Wide Surface Priority Lanes (`Lv 0–3`):** Upgraded inside **City Hub → Infrastructure** (`Mixed → Painted -35% → Signals -70% → Transitway 100% immune`). Tier 3 requires Rank 1 of **Traffic Signals & Calming** (`dedicated-lanes`, `-15%` road traffic/rank) in Research.
+- **Per-Mode Physical Depots (`Lv 1–5`):** Provide fleet bay capacity, `Lv 2+` auto-repair, `Lv 3+` auto-track maintenance, and bulk **`Recall Worn` / `Dispatch All`** controls. Soft bay cap accelerates wear `1.5×` if exceeded.
+- **Time-of-Day Schedule Matrix & Sorting:** 5 presets + 4-period matrix (`Morning`, `Midday`, `Evening`, `Night` at `35% / 65% / 85% / 100%`) + **Night Fare Surcharges** (`Off | +25% | +50% | +75%`). Top route quick-bar pills display subtle amber/coral pressure dots when congested or under-scheduled for rush hour, and `LinesModal` adds **`Code | Pressure | Income`** sorting.
 - **Multi-Timeframe Telemetry:** `5m` (`30 × 10s`), `1h`, and `24h` city sparklines plus per-line `5m` `historyBuckets` inside Line Details → Schedule (stripped from lean backups).
 
 ### 3.4 Game Modes, Multi-Objective Scenarios, Save Slots & Onboarding
@@ -95,8 +99,9 @@ Every built-in city has **7 balanced, non-overlapping districts** (`maxArea / mi
 
 ## 5. Multi-City, Gateways, Prestige & Persistence
 
-- **International Gateways (`Lv 1–5`):** Lv 1 (`$2,500`) unlocks switching across all 5 cities + custom maps, drives Population/Tourism growth, and unlocks inter-city cash wires.
-- **Whole-Company Prestige:** Requires `3+` cities with `Lv 1+` Gateways plus rider/cash targets. Resets all cities for permanent Blueprints and **`+35%` global fares per Prestige**. Research, unlocked modes, vehicle models/ranks, and Achievements persist forever.
+- **International Gateways (`Lv 1–5`):** Lv 1 (`$2,500`) unlocks switching across all 5 cities + custom maps, drives Population/Tourism growth, and unlocks inter-city cash wires. Mode-aware `<GatewayIcon />` matches each city's `airport`, `cruise-port`, `euro-rail`, or `highway-bridge` gateway.
+- **Multi-City Civic Mastery Perks (`CITY_MASTERY_PERKS`):** Reaching **GW Lv 1 + 75% OD Connected** in any built-in city unlocks its permanent company-wide perk (e.g. *Harbor Express*, *Lagoon Heritage*, *Alpine Engineering*, *Sunbelt Metro*, *Continental Rail*), shown in **Worlds** and **City Status**.
+- **Whole-Company Prestige:** Requires `3+` cities with `Lv 1+` Gateways plus rider/cash targets. **Research → Prestige** displays progress bars (`Active Gateways`, `Lifetime Riders` + next `+2 BP` milestone, `Lifetime Cash`) and Keep vs. Reset summary pills. Resets all cities for permanent Blueprints and **`+35%` global fares per Prestige**. Research, unlocked modes, vehicle models/ranks, and Achievements persist forever.
 - **Save Schema `v14` (`idle-transit.save.v14`):** Migrates `v1–v13` saves seamlessly; supports lean file export/import (`@capacitor/filesystem` + `@capacitor/share` / Web picker), rolling Auto-Backup (`Off | Daily | Weekly | Monthly`), and optional GitHub Gist sync.
 - **Tactile Haptics & PWA Shortcuts:** Native Android builds trigger subtle haptics (`@capacitor/haptics`) on Boost surge, drone collection, station/depot placement, applying build drafts, claims, and prestige; PWA adds manifest long-press shortcuts (`Map Studio`, `Fares`, `Contracts`).
 
@@ -115,4 +120,5 @@ Every built-in city has **7 balanced, non-overlapping districts** (`maxArea / mi
 | `v0.12.0` | Aurelia Cruise Port water-only fix + auto-orient guard, clean borderless icon/mipmaps, legacy home-screen & rail mini-cards retired, 47 dead CSS rules pruned, `@capacitor/haptics`, Biome lint + CI, automated GitHub Pages deploy & Dependabot, Vite `manualChunks` & network-first HTML `sw.js`, modular extractions, Map Studio Undo/Redo + Live Style Health, dedicated `roadGraph` & `maps-and-backups` test suites. |
 | `v0.13.0` | Game Modes (Standard, Hard, Smooth w/ Unlimited Cash toggle), 4 Scenarios w/ Charter Ribbons, 6 Save Slots (`Load/Clone/Delete/+New`), Reset City + blank-city recovery banner, Build View 30-step Undo/Redo, always-visible Depot banner & toasts, tunable Flat/Zone/Distance Tariff Policy, city-wide Surface Priority Lanes (`Lv 0–3`), multi-timeframe (`5m/1h/24h`) & per-line sparklines, updated Starter Guide Step 1, 4-stage multi-agent workflow documented. |
 | `v0.14.0` | Per-Station Passenger OD Flows (6 station roles, time-of-day demand buckets, Top Destinations inspector & live flow arcs), Multi-Line Interchange Transfers (mid-trip line switching with interchange bonus & Transfers Waiting badge), Automatic Pedestrian Transfer Walkways (`<= 140px`, dashed teal connectors & clickable Walk link chips), and City Status OD Telemetry (`OD Connected %`, `Transfers/min`, `Avg Trip Hops`). |
-| **`v0.15.0`** | **Streamlined core loop with unified `CityHubModal` (`U`) & `Worlds` dock (`Build \| Lines \| City \| Research \| Contracts \| Worlds`), decoupled Research `Traffic Signals & Calming` (`-12%` traffic/rank) from city `Surface Priority Lanes`, tuned starting cash (`$6,000` Standard / `$4,000` Hard), added Tariff Policy 3-pill Yield/Demand/Happiness preview, multi-objective Scenario checklists, Save Slot Overwrite Confirmation modal, and staged Depot placement preview/confirm UX.** |
+| `v0.15.0` | Streamlined core loop with unified `CityHubModal` (`U`) & `Worlds` dock (`Build \| Lines \| City \| Research \| Contracts \| Worlds`), decoupled Research `Traffic Signals & Calming` from city `Surface Priority Lanes`, tuned starting cash (`$6,000` Standard / `$4,000` Hard), Tariff Policy 3-pill Yield/Demand/Happiness preview, multi-objective Scenario checklists, Save Slot Overwrite Confirmation modal, and staged Depot placement preview/confirm UX. |
+| **`v0.16.0`** | **Flat per-mode station pricing (`MODE_STATION_COST`), terrain surcharges & `-50%` shared-corridor discount, gentle line/depot scaling, whole-dollar fares & clean `5%` core upgrade constants (`+25% cap / +10% fare`, `+15% speed / -5% dwell`, `+25% clear / +5% xfer`), `dedicated-lanes` `-15%` Traffic/rank, Express Skip-Stop & manual heatmap toggle retired (auto-heatmap in Build Mode), unified Depot Build Tray, mobile Build Mode space saving, mode-aware `GatewayIcon`, `Fleet Ceiling` vs `Actual (30s)`, OD Connectivity Bonus (up to `+30%` fares), Multi-City Civic Mastery Perks, Prestige progress bars, quick-bar pressure dots, Lines sorting (`Code \| Pressure \| Income`), and 5s Delete Undo toast.** |
